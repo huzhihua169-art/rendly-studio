@@ -1,0 +1,416 @@
+{
+  "studioName": "Rendly — AI Modular Desk Design Studio",
+  "roomSpec": {
+    "id": "dual-gaming-288x263",
+    "name": "2.88m × 2.63m 无桌双人电竞房样板",
+    "dimensionsM": {
+      "w": 2.88,
+      "d": 2.63
+    },
+    "subtitle": "Editorial Furniture Moodboard · Dual-Setup Modular Architecture",
+    "keywords": [
+      "Warm Industrial",
+      "Editorial Collage",
+      "Tactile Walnut & Oak",
+      "Matte Steel"
+    ],
+    "referenceSwatches": [
+      {
+        "id": "wall",
+        "label": "墙面基调",
+        "enLabel": "Limewash Plaster Wall",
+        "defaultHex": "#DFD8CC",
+        "presets": [
+          { "label": "暖灰石灰壁", "hex": "#DFD8CC" },
+          { "label": "燕麦微水泥", "hex": "#E9E2D5" },
+          { "label": "烟熏石膏灰", "hex": "#CFC8BC" },
+          { "label": "浅卡其砂岩", "hex": "#D5C6B0" }
+        ]
+      },
+      {
+        "id": "floor",
+        "label": "地板材质",
+        "enLabel": "Smoked Oak Flooring",
+        "defaultHex": "#A68868",
+        "presets": [
+          { "label": "烟熏橡木地板", "hex": "#A68868" },
+          { "label": "浅原木人字拼", "hex": "#C2A382" },
+          { "label": "深胡桃实木板", "hex": "#6B503B" },
+          { "label": "暖调水磨石", "hex": "#B8B0A4" }
+        ]
+      }
+    ]
+  },
+  "items": [
+    {
+      "sku_id": "RND-TOP-210",
+      "name": "实木长桌面 210",
+      "editorialLabel": "210cm Solid Timber Desk Top",
+      "category": "desk_top",
+      "categoryLabel": "桌板",
+      "dimensionsCm": { "w": 210, "d": 80, "h": 3.2 },
+      "variants": [
+        {
+          "id": "walnut",
+          "label": "北美胡桃木",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "哑光木蜡油 / 清晰山纹"
+        },
+        {
+          "id": "oak",
+          "label": "北欧浅橡木",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "清漆封孔 / 温润直纹"
+        }
+      ],
+      "defaultVariantId": "walnut",
+      "priceUsd": 420,
+      "mountType": "frame_mounted",
+      "zone": "structure",
+      "compatibleWith": ["desk_frame"],
+      "allowMultiple": false,
+      "defaultEnabled": false,
+      "defaultPosition": { "x": 21, "y": 49 },
+      "annotationOffset": { "dx": -12, "dy": -52, "align": "left" },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-TOP-220",
+      "name": "实木长桌面 220",
+      "editorialLabel": "220cm Solid Timber Desk Top",
+      "category": "desk_top",
+      "categoryLabel": "桌板",
+      "dimensionsCm": { "w": 220, "d": 80, "h": 3.2 },
+      "variants": [
+        {
+          "id": "walnut",
+          "label": "北美胡桃木",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "哑光木蜡油 / 清晰山纹"
+        },
+        {
+          "id": "oak",
+          "label": "北欧浅橡木",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "清漆封孔 / 温润直纹"
+        }
+      ],
+      "defaultVariantId": "walnut",
+      "priceUsd": 460,
+      "mountType": "frame_mounted",
+      "zone": "structure",
+      "compatibleWith": ["desk_frame"],
+      "allowMultiple": false,
+      "defaultEnabled": true,
+      "defaultPosition": { "x": 21, "y": 49 },
+      "annotationOffset": { "dx": -12, "dy": -52, "align": "left" },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-FRM-DUAL",
+      "name": "双人承重金属桌架",
+      "editorialLabel": "Heavy-Duty Steel Desk Frame",
+      "category": "desk_frame",
+      "categoryLabel": "桌架",
+      "dimensionsCm": { "w": 196, "d": 72, "h": 72 },
+      "variants": [
+        {
+          "id": "matte_black",
+          "label": "哑光黑金属",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "细砂粉体烤漆"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "拉丝银金属",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "阳极氧化拉丝铝"
+        }
+      ],
+      "defaultVariantId": "matte_black",
+      "priceUsd": 340,
+      "mountType": "floor_support",
+      "zone": "structure",
+      "compatibleWith": ["desk_top"],
+      "allowMultiple": false,
+      "defaultEnabled": true,
+      "defaultPosition": { "x": 21, "y": 82 },
+      "annotationOffset": { "dx": -10, "dy": 58, "align": "left" },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-RSR-120",
+      "name": "宽幅显示器增高架 120",
+      "editorialLabel": "120cm Dual Monitor Riser",
+      "category": "monitor_riser",
+      "categoryLabel": "显示器增高架",
+      "dimensionsCm": { "w": 120, "d": 24, "h": 10 },
+      "variants": [
+        {
+          "id": "walnut",
+          "label": "北美胡桃木",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "胡桃贴面配钢脚"
+        },
+        {
+          "id": "oak",
+          "label": "北欧浅橡木",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "浅橡木面配钢脚"
+        }
+      ],
+      "defaultVariantId": "walnut",
+      "priceUsd": 145,
+      "mountType": "desktop",
+      "zone": "surface",
+      "compatibleWith": ["desk_top"],
+      "allowMultiple": true,
+      "defaultEnabled": true,
+      "defaultPosition": { "x": 55, "y": 49 },
+      "annotationOffset": { "dx": 4, "dy": -48, "align": "center" },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-PEG-8040",
+      "name": "模块化洞洞板 80×40",
+      "editorialLabel": "80×40 Modular Pegboard",
+      "category": "pegboard",
+      "categoryLabel": "模块化洞洞板",
+      "dimensionsCm": { "w": 80, "d": 3, "h": 40 },
+      "variants": [
+        {
+          "id": "matte_black",
+          "label": "哑光黑金属",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "冲孔冷轧钢板"
+        },
+        {
+          "id": "warm_white",
+          "label": "暖米白烤漆",
+          "enLabel": "Warm Ivory Coat",
+          "colorHex": "#F2ECE1",
+          "materialRole": "neutral",
+          "finishNote": "柔和蛋壳面烤漆"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "拉丝银金属",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "拉丝不锈钢冲孔"
+        }
+      ],
+      "defaultVariantId": "matte_black",
+      "priceUsd": 110,
+      "mountType": "wall_or_clamp",
+      "zone": "overhead",
+      "compatibleWith": ["desk_top"],
+      "allowMultiple": true,
+      "defaultEnabled": true,
+      "defaultPosition": { "x": 53, "y": 18 },
+      "annotationOffset": { "dx": 0, "dy": -56, "align": "center" },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-SHF-100",
+      "name": "桌面立柱悬浮层板 100",
+      "editorialLabel": "100cm Overhead Pillar Shelf",
+      "category": "overhead_shelf",
+      "categoryLabel": "上方立柱层板",
+      "dimensionsCm": { "w": 100, "d": 24, "h": 38 },
+      "variants": [
+        {
+          "id": "walnut",
+          "label": "北美胡桃木",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "胡桃木层板+细黑立柱"
+        },
+        {
+          "id": "matte_black",
+          "label": "哑光黑金属",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "全黑折弯钢板"
+        }
+      ],
+      "defaultVariantId": "walnut",
+      "priceUsd": 168,
+      "mountType": "wall_or_clamp",
+      "zone": "overhead",
+      "compatibleWith": ["desk_top"],
+      "allowMultiple": true,
+      "defaultEnabled": true,
+      "defaultPosition": { "x": 20, "y": 18 },
+      "annotationOffset": { "dx": -14, "dy": -40, "align": "left" },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-HOK-01",
+      "name": "便携耳机挂架",
+      "editorialLabel": "Magnetic Headphone Hook",
+      "category": "headphone_hook",
+      "categoryLabel": "耳机挂架",
+      "dimensionsCm": { "w": 6, "d": 10, "h": 12 },
+      "variants": [
+        {
+          "id": "matte_black",
+          "label": "哑光黑金属",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "折弯钢+硅胶护垫"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "拉丝银金属",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "CNC拉丝铝合金"
+        }
+      ],
+      "defaultVariantId": "matte_black",
+      "priceUsd": 28,
+      "mountType": "pegboard_or_desk_edge",
+      "zone": "accessory",
+      "compatibleWith": ["pegboard", "desk_top"],
+      "allowMultiple": true,
+      "defaultEnabled": true,
+      "defaultPosition": { "x": 84, "y": 50 },
+      "annotationOffset": { "dx": -8, "dy": -42, "align": "right" },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-TRY-01",
+      "name": "桌面极简收纳托盘",
+      "editorialLabel": "Sculpted Valet Desk Tray",
+      "category": "desk_tray",
+      "categoryLabel": "桌面收纳托盘",
+      "dimensionsCm": { "w": 28, "d": 18, "h": 2.5 },
+      "variants": [
+        {
+          "id": "walnut",
+          "label": "北美胡桃木",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "整木CNC挖槽"
+        },
+        {
+          "id": "matte_black",
+          "label": "哑光黑金属",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "哑黑铝+植绒衬垫"
+        }
+      ],
+      "defaultVariantId": "walnut",
+      "priceUsd": 54,
+      "mountType": "desktop",
+      "zone": "surface",
+      "compatibleWith": ["desk_top"],
+      "allowMultiple": true,
+      "defaultEnabled": true,
+      "defaultPosition": { "x": 55, "y": 82 },
+      "annotationOffset": { "dx": 0, "dy": 44, "align": "center" },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-LMP-WARM",
+      "name": "建筑感暖光桌灯",
+      "editorialLabel": "Warm Architect Desk Lamp",
+      "category": "ambient_gear",
+      "categoryLabel": "氛围配件与占位件",
+      "dimensionsCm": { "w": 18, "d": 18, "h": 46 },
+      "variants": [
+        {
+          "id": "matte_black",
+          "label": "哑光黑金属",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "2700K 暖光无频闪"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "拉丝银金属",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "拉丝铝灯臂 2700K"
+        }
+      ],
+      "defaultVariantId": "matte_black",
+      "priceUsd": 95,
+      "isOwnedPlaceholder": false,
+      "mountType": "desktop",
+      "zone": "surface",
+      "compatibleWith": ["desk_top"],
+      "allowMultiple": true,
+      "defaultEnabled": true,
+      "defaultPosition": { "x": 83, "y": 18 },
+      "annotationOffset": { "dx": 10, "dy": -50, "align": "right" },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-OWN-MARSHALL",
+      "name": "Marshall 桌面音箱",
+      "editorialLabel": "Marshall Speaker (Owned Gear)",
+      "category": "ambient_gear",
+      "categoryLabel": "氛围配件与占位件",
+      "dimensionsCm": { "w": 26, "d": 16, "h": 15 },
+      "variants": [
+        {
+          "id": "cream_brass",
+          "label": "复古奶油金",
+          "enLabel": "Vintage Cream & Brass",
+          "colorHex": "#EAE2D3",
+          "materialRole": "owned",
+          "finishNote": "已有设备占位 · 荔枝纹"
+        },
+        {
+          "id": "black_brass",
+          "label": "经典黑金",
+          "enLabel": "Classic Black & Brass",
+          "colorHex": "#24211E",
+          "materialRole": "owned",
+          "finishNote": "已有设备占位 · 经典黑"
+        }
+      ],
+      "defaultVariantId": "cream_brass",
+      "priceUsd": 0,
+      "isOwnedPlaceholder": true,
+      "mountType": "desktop",
+      "zone": "surface",
+      "compatibleWith": ["desk_top"],
+      "allowMultiple": false,
+      "defaultEnabled": true,
+      "defaultPosition": { "x": 82, "y": 82 },
+      "annotationOffset": { "dx": 6, "dy": 46, "align": "right" },
+      "imageUrl": null
+    }
+  ]
+}

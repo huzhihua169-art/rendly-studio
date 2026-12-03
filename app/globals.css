@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+:root {
+  --bg-paper: #f6f1e7;
+  --bg-card: #fbf8f2;
+  --bg-vellum: #f1eadc;
+  --ink-primary: #24211e;
+  --ink-secondary: #7a746c;
+  --hairline: #e2dacb;
+  --wood-walnut: #6e4b35;
+  --wood-oak: #c7a47c;
+  --metal-black: #1f1f1f;
+  --metal-silver: #c9cdd1;
+}
+
+@theme inline {
+  --color-background: var(--bg-paper);
+  --color-foreground: var(--ink-primary);
+  --font-serif: var(--font-serif), "Playfair Display", Georgia, serif;
+  --font-hand: var(--font-hand), "Caveat", cursive;
+  --font-sans: var(--font-inter), var(--font-noto-sc), system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--bg-paper);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+}
+
+.font-editorial {
+  font-family: var(--font-serif);
+}
+
+.font-handwriting {
+  font-family: var(--font-hand);
+}
+
+/* 细腻暖米白纸张肌理底纹（无外部请求，兼容 html-to-image PNG 导出） */
+.paper-grain {
+  background-color: #f6f1e7;
+  background-image:
+    radial-gradient(rgba(36, 33, 30, 0.03) 1px, transparent 0),
+    radial-gradient(rgba(110, 75, 53, 0.025) 1px, transparent 0),
+    linear-gradient(180deg, rgba(251, 248, 242, 0.55) 0%, rgba(246, 241, 231, 0.25) 100%);
+  background-size: 22px 22px, 13px 13px, 100% 100%;
+  background-position: 0 0, 7px 11px, 0 0;
+}
+
+.card-paper {
+  background-color: #fbf8f2;
+}
+
+/* 极简杂志风滚动条 */
+.editorial-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.editorial-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.editorial-scroll::-webkit-scrollbar-thumb {
+  background: rgba(122, 116, 108, 0.28);
+  border-radius: 999px;
+}
+
+.editorial-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(122, 116, 108, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
