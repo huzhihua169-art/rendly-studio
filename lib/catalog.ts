@@ -1,5 +1,10 @@
 import rawCatalog from "@/data/catalog.json";
-import type { CatalogData, CatalogItem, CategoryId } from "@/types/catalog";
+import type {
+  CatalogData,
+  CatalogItem,
+  DockTabId,
+  RoomPreset,
+} from "@/types/catalog";
 
 export const catalogData: CatalogData = rawCatalog as CatalogData;
 
@@ -7,27 +12,12 @@ export const catalogItemsBySku: Record<string, CatalogItem> = Object.fromEntries
   catalogData.items.map((item) => [item.sku_id, item])
 );
 
-export const CATEGORY_ORDER: CategoryId[] = [
-  "desk_top",
-  "desk_frame",
-  "monitor_riser",
-  "pegboard",
-  "overhead_shelf",
-  "headphone_hook",
-  "desk_tray",
-  "ambient_gear",
+export const DOCK_TABS: { id: DockTabId; label: string }[] = [
+  { id: "pillars_frames", label: "立柱与框架" },
+  { id: "shelves_boards", label: "层板与洞洞板" },
+  { id: "hooks_smalls", label: "挂件与小物" },
+  { id: "desk_devices", label: "桌面设备与氛围" },
 ];
-
-export const CATEGORY_LABELS: Record<CategoryId, string> = {
-  desk_top: "桌板",
-  desk_frame: "桌架",
-  monitor_riser: "显示器增高架",
-  pegboard: "模块化洞洞板",
-  overhead_shelf: "上方立柱层板",
-  headphone_hook: "耳机挂架",
-  desk_tray: "桌面收纳托盘",
-  ambient_gear: "氛围配件与占位件",
-};
 
 export function getVariant(item: CatalogItem, variantId: string) {
   return (
@@ -35,4 +25,70 @@ export function getVariant(item: CatalogItem, variantId: string) {
     item.variants.find((v) => v.id === item.defaultVariantId) ??
     item.variants[0]
   );
+}
+
+export function getRoomPreset(id: RoomPreset["id"]): RoomPreset {
+  return (
+    catalogData.roomPresets.find((p) => p.id === id) ??
+    catalogData.roomPresets[0]
+  );
+}
+
+/**
+ * 读取用户上传的房间照，返回 DataURL 及采样的主墙面参考色值
+ */
+export async function processRoomPhoto(file: File): Promise<{
+  dataUrl: string;
+  sampledHex: string;
+  isDark: boolean;
+}> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("读取图片失败"));
+    reader.readAsDataURL(file);
+  });
+
+  const { hex, isDark } = await new Promise<{ hex: string; isDark: boolean }>(
+    (resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = 24;
+          canvas.height = 24;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            resolve({ hex: "#E5DDD0", isDark: false });
+            return;
+          }
+          ctx.drawImage(img, 0, 0, 24, 24);
+          // 采样上半部分墙面区域（行 2..12）平均色
+          const pixels = ctx.getImageData(2, 2, 20, 10).data;
+          let r = 0;
+          let g = 0;
+          let b = 0;
+          const count = pixels.length / 4;
+          for (let i = 0; i < pixels.length; i += 4) {
+            r += pixels[i];
+            g += pixels[i + 1];
+            b += pixels[i + 2];
+          }
+          const avgR = Math.round(r / count);
+          const avgG = Math.round(g / count);
+          const avgB = Math.round(b / count);
+          const toHex = (n: number) => n.toString(16).padStart(2, "0");
+          const hex = `#${toHex(avgR)}${toHex(avgG)}${toHex(avgB)}`.toUpperCase();
+          const luminance = (0.299 * avgR + 0.587 * avgG + 0.114 * avgB) / 255;
+          resolve({ hex, isDark: luminance < 0.45 });
+        } catch {
+          resolve({ hex: "#E5DDD0", isDark: false });
+        }
+      };
+      img.onerror = () => resolve({ hex: "#E5DDD0", isDark: false });
+      img.src = dataUrl;
+    }
+  );
+
+  return { dataUrl, sampledHex: hex, isDark };
 }

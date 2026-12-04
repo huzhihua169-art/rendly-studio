@@ -1,17 +1,35 @@
 export type CategoryId =
   | "desk_top"
   | "desk_frame"
-  | "monitor_riser"
-  | "pegboard"
+  | "pillar"
   | "overhead_shelf"
+  | "pegboard"
   | "headphone_hook"
+  | "small_hook"
+  | "storage_box"
+  | "mini_plant"
   | "desk_tray"
+  | "monitor_riser"
+  | "monitor_display"
   | "ambient_gear";
+
+export type DockTabId =
+  | "pillars_frames"
+  | "shelves_boards"
+  | "hooks_smalls"
+  | "desk_devices";
+
+export type SnapBehavior =
+  | "desk_base"
+  | "desk_edge_pillar"
+  | "pillar_or_wall"
+  | "wall_zone"
+  | "mount_target"
+  | "desk_surface";
 
 export type WoodFinishId = "walnut" | "oak";
 export type MetalFinishId = "matte_black" | "brushed_silver";
-
-export type MaterialRole = "wood" | "metal" | "neutral" | "owned";
+export type MaterialRole = "wood" | "metal" | "neutral" | "owned" | "ceramic";
 
 export interface ProductVariant {
   id: string;
@@ -28,60 +46,52 @@ export interface DimensionsCm {
   h: number;
 }
 
-export interface Position2D {
-  x: number;
-  y: number;
-}
-
 export interface CatalogItem {
   sku_id: string;
   name: string;
+  shortName: string;
   editorialLabel: string;
   category: CategoryId;
-  categoryLabel: string;
+  dockTab: DockTabId;
+  snapBehavior: SnapBehavior;
+  anchorMode: "bottom" | "center";
   dimensionsCm: DimensionsCm;
   variants: ProductVariant[];
   defaultVariantId: string;
   priceUsd: number;
   isOwnedPlaceholder?: boolean;
+  isBaseStructure?: boolean;
   mountType:
     | "frame_mounted"
     | "floor_support"
-    | "desktop"
-    | "wall_or_clamp"
-    | "pegboard_or_desk_edge";
-  zone: "structure" | "overhead" | "surface" | "accessory";
+    | "desk_clamp"
+    | "wall_or_pillar"
+    | "pegboard_or_pillar"
+    | "desktop";
   compatibleWith: CategoryId[];
-  allowMultiple?: boolean;
-  defaultEnabled?: boolean;
-  defaultPosition: Position2D;
-  annotationOffset?: {
-    dx: number;
-    dy: number;
-    align: "left" | "right" | "center";
-  };
+  defaultPosition: { x: number; y: number };
   imageUrl: string | null;
 }
 
-export interface RoomReferenceSwatch {
-  id: string;
-  label: string;
-  enLabel: string;
-  defaultHex: string;
-  presets: { label: string; hex: string }[];
-}
-
-export interface RoomTemplateSpec {
-  id: string;
+export interface RoomPreset {
+  id: "limewash" | "warm_wood" | "industrial_gray";
   name: string;
-  dimensionsM: { w: number; d: number };
   subtitle: string;
-  keywords: string[];
-  referenceSwatches: RoomReferenceSwatch[];
+  wallHex: string;
+  wallSecondaryHex: string;
+  floorHex: string;
+  floorPlankHex: string;
+  isDarkWall?: boolean;
 }
 
 export interface CatalogData {
   studioName: string;
-  roomSpec: RoomTemplateSpec;
+  roomSpec: {
+    id: string;
+    name: string;
+    dimensionsM: { w: number; d: number };
+    keywords: string[];
+  };
+  roomPresets: RoomPreset[];
   items: CatalogItem[];
 }

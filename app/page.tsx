@@ -1,13 +1,20 @@
-import { EditorialBoard } from "@/components/EditorialBoard";
-import { LeftConfigPanel } from "@/components/LeftConfigPanel";
-import { RightBomPanel } from "@/components/RightBomPanel";
+"use client";
+
+import React from "react";
+import { useDeskStore } from "@/store/useDeskStore";
+import { RoomView } from "@/components/RoomView";
+import { DeskStage } from "@/components/DeskStage";
+import { BomDrawer } from "@/components/BomDrawer";
+import { PosterModal } from "@/components/PosterModal";
 
 export default function HomePage() {
+  const sceneMode = useDeskStore((s) => s.sceneMode);
+
   return (
-    <div className="min-h-screen lg:h-screen w-full overflow-x-hidden lg:overflow-hidden flex flex-col lg:flex-row bg-[#F6F1E7] text-[#24211E]">
-      <LeftConfigPanel />
-      <EditorialBoard />
-      <RightBomPanel />
+    <div className="relative w-screen h-screen overflow-hidden bg-[#F6F1E7] text-[#24211E]">
+      {sceneMode === "room" ? <RoomView /> : <DeskStage />}
+      <BomDrawer />
+      <PosterModal />
     </div>
   );
 }

@@ -7,6 +7,7 @@ interface ProductIllustrationProps {
   item: CatalogItem;
   variant: ProductVariant;
   className?: string;
+  showDimensionRuler?: boolean;
 }
 
 function WoodGrainLines({
@@ -67,6 +68,7 @@ export function ProductIllustration({
   item,
   variant,
   className = "",
+  showDimensionRuler = false,
 }: ProductIllustrationProps) {
   const rawId = useId();
   const uid = rawId.replace(/:/g, "");
@@ -84,6 +86,8 @@ export function ProductIllustration({
   }
 
   const isWalnut = variant.id === "walnut";
+  const isOak = variant.id === "oak";
+  const isWood = isWalnut || isOak;
   const isSilver = variant.id === "brushed_silver";
   const isWarmWhite = variant.id === "warm_white";
 
@@ -91,19 +95,19 @@ export function ProductIllustration({
   const woodMid = isWalnut ? "#6E4B35" : "#C7A47C";
   const woodEdge = isWalnut ? "#543726" : "#AE8961";
 
-  const metalLight = isSilver ? "#DFE2E6" : "#343331";
+  const metalLight = isSilver ? "#DFE2E6" : "#44423F";
   const metalBase = isSilver ? "#C9CDD1" : "#1F1F1F";
   const metalDark = isSilver ? "#9BA1A8" : "#121212";
-  const metalStroke = isSilver ? "#8E949B" : "#111111";
+  const metalStroke = isSilver ? "#8E949B" : "#4A4641";
 
   switch (item.category) {
     case "desk_top": {
       const is220 = item.dimensionsCm.w >= 220;
-      const slabX = is220 ? 12 : 20;
-      const slabW = is220 ? 276 : 260;
+      const slabX = is220 ? 8 : 16;
+      const slabW = is220 ? 284 : 268;
       return (
         <svg
-          viewBox="0 0 300 96"
+          viewBox="0 0 300 46"
           className={`w-full h-full select-none ${className}`}
           aria-label={item.name}
         >
@@ -119,15 +123,12 @@ export function ProductIllustration({
             </linearGradient>
             <clipPath id={`top-clip-${uid}`}>
               <polygon
-                points={`${slabX + 14},22 ${slabX + slabW - 14},22 ${slabX + slabW},48 ${slabX},48`}
+                points={`${slabX + 12},4 ${slabX + slabW - 12},4 ${slabX + slabW},25 ${slabX},25`}
               />
             </clipPath>
           </defs>
-          {/* 桌面柔和地面投影 */}
-          <ellipse cx="150" cy="76" rx={slabW * 0.44} ry="7" fill="#24211E" opacity="0.08" />
-          {/* 正视微俯顶面 */}
           <polygon
-            points={`${slabX + 14},22 ${slabX + slabW - 14},22 ${slabX + slabW},48 ${slabX},48`}
+            points={`${slabX + 12},4 ${slabX + slabW - 12},4 ${slabX + slabW},25 ${slabX},25`}
             fill={`url(#top-face-${uid})`}
             stroke={woodEdge}
             strokeWidth="0.9"
@@ -135,46 +136,53 @@ export function ProductIllustration({
           <WoodGrainLines
             isWalnut={isWalnut}
             x={slabX}
-            y={22}
+            y={4}
             w={slabW}
-            h={26}
+            h={21}
             clipId={`top-clip-${uid}`}
           />
-          {/* 桌板前立面厚度 (3.2cm) */}
           <rect
             x={slabX}
-            y="48"
+            y="25"
             width={slabW}
-            height="12"
+            height="10"
             rx="1.5"
             fill={`url(#top-edge-${uid})`}
             stroke={woodEdge}
             strokeWidth="0.9"
           />
-          {/* 倒角高光细线 */}
           <line
             x1={slabX + 2}
-            y1="48.8"
+            y1="25.8"
             x2={slabX + slabW - 2}
-            y2="48.8"
+            y2="25.8"
             stroke="#FFF9F0"
-            strokeOpacity="0.22"
+            strokeOpacity="0.24"
             strokeWidth="0.8"
           />
-          {/* 尺寸标注标尺 */}
-          <line x1={slabX} y1="70" x2={slabX + slabW} y2="70" stroke="#7A746C" strokeWidth="0.75" strokeDasharray="2 2" />
-          <line x1={slabX} y1="66" x2={slabX} y2="74" stroke="#7A746C" strokeWidth="0.8" />
-          <line x1={slabX + slabW} y1="66" x2={slabX + slabW} y2="74" stroke="#7A746C" strokeWidth="0.8" />
-          <text
-            x="150"
-            y="84"
-            textAnchor="middle"
-            fontSize="9"
-            letterSpacing="1.2"
-            fill="#7A746C"
-          >
-            {item.dimensionsCm.w} × {item.dimensionsCm.d} × {item.dimensionsCm.h} CM
-          </text>
+          {showDimensionRuler && (
+            <>
+              <line
+                x1={slabX}
+                y1="40"
+                x2={slabX + slabW}
+                y2="40"
+                stroke="#7A746C"
+                strokeWidth="0.75"
+                strokeDasharray="2 2"
+              />
+              <text
+                x="150"
+                y="45"
+                textAnchor="middle"
+                fontSize="6.5"
+                letterSpacing="1.1"
+                fill="#7A746C"
+              >
+                {item.dimensionsCm.w} × {item.dimensionsCm.d} × {item.dimensionsCm.h} CM
+              </text>
+            </>
+          )}
         </svg>
       );
     }
@@ -182,7 +190,7 @@ export function ProductIllustration({
     case "desk_frame": {
       return (
         <svg
-          viewBox="0 0 280 128"
+          viewBox="0 0 280 116"
           className={`w-full h-full select-none ${className}`}
           aria-label={item.name}
         >
@@ -194,183 +202,61 @@ export function ProductIllustration({
               <stop offset="100%" stopColor={metalDark} />
             </linearGradient>
           </defs>
-          {/* 双脚投影 */}
-          <ellipse cx="52" cy="112" rx="28" ry="4.5" fill="#24211E" opacity="0.1" />
-          <ellipse cx="228" cy="112" rx="28" ry="4.5" fill="#24211E" opacity="0.1" />
-          {/* 顶部托臂翼板 */}
-          <rect x="26" y="18" width="228" height="6" rx="1.5" fill={metalBase} stroke={metalStroke} strokeWidth="0.8" />
-          {/* 横向加固纵梁 */}
-          <rect x="52" y="24" width="176" height="8" rx="1" fill={`url(#leg-${uid})`} stroke={metalStroke} strokeWidth="0.7" />
-          {/* 中部理线槽剪影 */}
-          <rect x="92" y="32" width="96" height="9" rx="1.5" fill={metalDark} opacity="0.78" />
-          {/* 左承重方管立柱 */}
-          <rect x="44" y="24" width="14" height="82" rx="1" fill={`url(#leg-${uid})`} stroke={metalStroke} strokeWidth="0.8" />
-          <rect x="47" y="42" width="8" height="44" fill={metalLight} opacity="0.22" />
-          {/* 右承重方管立柱 */}
-          <rect x="222" y="24" width="14" height="82" rx="1" fill={`url(#leg-${uid})`} stroke={metalStroke} strokeWidth="0.8" />
-          <rect x="225" y="42" width="8" height="44" fill={metalLight} opacity="0.22" />
-          {/* 底部 T 型脚座与微调脚垫 */}
-          <rect x="24" y="104" width="54" height="6" rx="2" fill={metalBase} stroke={metalStroke} strokeWidth="0.8" />
-          <rect x="202" y="104" width="54" height="6" rx="2" fill={metalBase} stroke={metalStroke} strokeWidth="0.8" />
-          <rect x="28" y="110" width="8" height="3" rx="1" fill={metalDark} />
-          <rect x="66" y="110" width="8" height="3" rx="1" fill={metalDark} />
-          <rect x="206" y="110" width="8" height="3" rx="1" fill={metalDark} />
-          <rect x="244" y="110" width="8" height="3" rx="1" fill={metalDark} />
-          {/* 铆钉细节 */}
-          <circle cx="51" cy="29" r="1.4" fill={metalLight} />
-          <circle cx="229" cy="29" r="1.4" fill={metalLight} />
+          <ellipse cx="52" cy="106" rx="28" ry="4.5" fill="#24211E" opacity="0.14" />
+          <ellipse cx="228" cy="106" rx="28" ry="4.5" fill="#24211E" opacity="0.14" />
+          <rect x="26" y="8" width="228" height="6" rx="1.5" fill={metalBase} stroke={metalStroke} strokeWidth="0.8" />
+          <rect x="52" y="14" width="176" height="8" rx="1" fill={`url(#leg-${uid})`} stroke={metalStroke} strokeWidth="0.7" />
+          <rect x="92" y="22" width="96" height="9" rx="1.5" fill={metalDark} opacity="0.78" />
+          <rect x="44" y="14" width="14" height="86" rx="1" fill={`url(#leg-${uid})`} stroke={metalStroke} strokeWidth="0.8" />
+          <rect x="222" y="14" width="14" height="86" rx="1" fill={`url(#leg-${uid})`} stroke={metalStroke} strokeWidth="0.8" />
+          <rect x="24" y="98" width="54" height="6" rx="2" fill={metalBase} stroke={metalStroke} strokeWidth="0.8" />
+          <rect x="202" y="98" width="54" height="6" rx="2" fill={metalBase} stroke={metalStroke} strokeWidth="0.8" />
         </svg>
       );
     }
 
-    case "monitor_riser": {
+    case "pillar": {
       return (
         <svg
-          viewBox="0 0 260 88"
+          viewBox="0 0 48 258"
           className={`w-full h-full select-none ${className}`}
           aria-label={item.name}
         >
           <defs>
-            <linearGradient id={`riser-top-${uid}`} x1="0" y1="0" x2="1" y2="0.15">
-              <stop offset="0%" stopColor={woodTop} />
-              <stop offset="50%" stopColor={woodMid} />
-              <stop offset="100%" stopColor={woodEdge} />
-            </linearGradient>
-            <clipPath id={`riser-clip-${uid}`}>
-              <polygon points="28,24 232,24 242,38 18,38" />
-            </clipPath>
-          </defs>
-          <ellipse cx="130" cy="70" rx="104" ry="5" fill="#24211E" opacity="0.08" />
-          {/* 钢制底脚 */}
-          <path d="M 38 45 L 38 66 L 56 66 L 56 62 L 44 62 L 44 45 Z" fill="#1F1F1F" />
-          <path d="M 222 45 L 222 66 L 204 66 L 204 62 L 216 62 L 216 45 Z" fill="#1F1F1F" />
-          {/* 内嵌金属托盘层 */}
-          <rect x="74" y="47" width="112" height="5" rx="1" fill="#2B2927" opacity="0.88" />
-          {/* 木质顶面 */}
-          <polygon
-            points="28,24 232,24 242,38 18,38"
-            fill={`url(#riser-top-${uid})`}
-            stroke={woodEdge}
-            strokeWidth="0.9"
-          />
-          <WoodGrainLines
-            isWalnut={isWalnut}
-            x={18}
-            y={24}
-            w={224}
-            h={14}
-            clipId={`riser-clip-${uid}`}
-          />
-          {/* 前立面 */}
-          <rect
-            x="18"
-            y="38"
-            width="224"
-            height="7.5"
-            rx="1.2"
-            fill={woodMid}
-            stroke={woodEdge}
-            strokeWidth="0.9"
-          />
-          <line x1="20" y1="38.8" x2="240" y2="38.8" stroke="#FFF8ED" strokeOpacity="0.2" strokeWidth="0.7" />
-        </svg>
-      );
-    }
-
-    case "pegboard": {
-      const boardFill = isWarmWhite ? "#F2ECE1" : metalBase;
-      const boardHighlight = isWarmWhite ? "#FAF7F0" : metalLight;
-      const boardStroke = isWarmWhite ? "#C8C0B4" : metalStroke;
-      const holeFill = isWarmWhite ? "#B7AFA3" : isSilver ? "#767C83" : "#0D0D0D";
-      const cols = [36, 56, 76, 96, 116, 136, 156, 176, 196];
-      const rows = [28, 44, 60, 76, 92];
-      return (
-        <svg
-          viewBox="0 0 232 124"
-          className={`w-full h-full select-none ${className}`}
-          aria-label={item.name}
-        >
-          <defs>
-            <linearGradient id={`peg-${uid}`} x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor={boardHighlight} />
-              <stop offset="55%" stopColor={boardFill} />
-              <stop offset="100%" stopColor={isWarmWhite ? "#E4DDD0" : metalDark} />
+            <linearGradient id={`pil-${uid}`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor={metalDark} />
+              <stop offset="38%" stopColor={metalLight} />
+              <stop offset="100%" stopColor={metalBase} />
             </linearGradient>
           </defs>
-          {/* 底部夹具支架 */}
-          <rect x="44" y="104" width="10" height="12" rx="1" fill={isWarmWhite ? "#5E5A54" : metalDark} />
-          <rect x="178" y="104" width="10" height="12" rx="1" fill={isWarmWhite ? "#5E5A54" : metalDark} />
-          {/* 阴影 */}
-          <rect x="23" y="17" width="188" height="90" rx="4" fill="#24211E" opacity="0.09" />
-          {/* 主面板 */}
-          <rect
-            x="20"
-            y="14"
-            width="192"
-            height="90"
-            rx="4"
-            fill={`url(#peg-${uid})`}
-            stroke={boardStroke}
-            strokeWidth="1.2"
-          />
-          <rect
-            x="24"
-            y="18"
-            width="184"
-            height="82"
-            rx="2.5"
-            fill="none"
-            stroke={boardHighlight}
-            strokeOpacity="0.3"
-            strokeWidth="0.7"
-          />
-          {/* 规整冲孔阵列 */}
-          {rows.map((ry, ri) =>
-            cols.map((cx, ci) =>
-              ri === 2 && (ci === 2 || ci === 6) ? (
-                <rect
-                  key={`${ri}-${ci}`}
-                  x={cx - 6}
-                  y={ry - 2}
-                  width="12"
-                  height="4"
-                  rx="2"
-                  fill={holeFill}
-                />
-              ) : (
-                <circle
-                  key={`${ri}-${ci}`}
-                  cx={cx}
-                  cy={ry}
-                  r="2.4"
-                  fill={holeFill}
-                />
-              )
-            )
-          )}
-          {/* 小挂盒附件示意 */}
-          <rect
-            x="130"
-            y="64"
-            width="42"
-            height="20"
-            rx="2"
-            fill={isWarmWhite ? "#E5DEC9" : metalLight}
-            stroke={boardStroke}
-            strokeWidth="0.9"
-          />
+          {/* 顶帽 */}
+          <rect x="17" y="6" width="14" height="4" rx="1.5" fill={metalDark} />
+          {/* 细长钢立柱主杆 */}
+          <rect x="19" y="10" width="10" height="226" rx="1" fill={`url(#pil-${uid})`} stroke={metalStroke} strokeWidth="0.8" />
+          {/* 调节孔位点 */}
+          {[34, 62, 90, 118, 146, 174, 202].map((cy) => (
+            <circle key={cy} cx="24" cy={cy} r="1.4" fill={metalDark} opacity="0.55" />
+          ))}
+          {/* 桌面夹持 C 型底座 */}
+          <rect x="11" y="234" width="26" height="6" rx="1.5" fill={metalBase} stroke={metalStroke} strokeWidth="0.8" />
+          <rect x="14" y="240" width="20" height="10" rx="1.5" fill={metalDark} />
+          <circle cx="24" cy="245" r="2.2" fill={metalLight} opacity="0.65" />
         </svg>
       );
     }
 
     case "overhead_shelf": {
-      const isWoodShelf = isWalnut;
-      const shelfFill = isWoodShelf ? woodMid : metalBase;
-      const shelfTop = isWoodShelf ? woodTop : metalLight;
-      const shelfStroke = isWoodShelf ? woodEdge : metalStroke;
+      const isCompact = item.dimensionsCm.w < 80;
+      const shelfFill = isWood ? woodMid : metalBase;
+      const shelfTop = isWood ? woodTop : metalLight;
+      const shelfStroke = isWood ? woodEdge : metalStroke;
+      const w = isCompact ? 168 : 236;
+      const xStart = isCompact ? 16 : 12;
+      const vw = isCompact ? 200 : 260;
+
       return (
         <svg
-          viewBox="0 0 250 108"
+          viewBox={`0 0 ${vw} 54`}
           className={`w-full h-full select-none ${className}`}
           aria-label={item.name}
         >
@@ -381,44 +267,162 @@ export function ProductIllustration({
               <stop offset="100%" stopColor={shelfStroke} />
             </linearGradient>
             <clipPath id={`shf-clip-${uid}`}>
-              <polygon points="30,20 220,20 228,31 22,31" />
+              <polygon points={`${xStart + 8},12 ${xStart + w - 8},12 ${xStart + w},24 ${xStart},24`} />
             </clipPath>
           </defs>
-          {/* 细钢立柱 */}
-          <rect x="44" y="34" width="6" height="58" fill="#1F1F1F" />
-          <rect x="200" y="34" width="6" height="58" fill="#1F1F1F" />
-          {/* 底部夹持底座 */}
-          <path d="M 38 90 L 56 90 L 56 97 L 38 97 Z" fill="#141414" />
-          <path d="M 194 90 L 212 90 L 212 97 L 194 97 Z" fill="#141414" />
-          {/* 层板顶面与前折边 */}
+          {/* 底部隐藏L型托臂 */}
+          <path d={`M ${xStart + 22} 31 L ${xStart + 22} 44 L ${xStart + 29} 44 L ${xStart + 29} 31 Z`} fill="#1F1F1F" />
+          <path d={`M ${xStart + w - 29} 31 L ${xStart + w - 29} 44 L ${xStart + w - 22} 44 L ${xStart + w - 22} 31 Z`} fill="#1F1F1F" />
+          {/* 层板顶面 */}
           <polygon
-            points="30,20 220,20 228,31 22,31"
+            points={`${xStart + 8},12 ${xStart + w - 8},12 ${xStart + w},24 ${xStart},24`}
             fill={`url(#shf-${uid})`}
             stroke={shelfStroke}
             strokeWidth="0.9"
           />
-          {isWoodShelf && (
+          {isWood && (
             <WoodGrainLines
-              isWalnut={true}
-              x={22}
-              y={20}
-              w={206}
-              h={11}
+              isWalnut={isWalnut}
+              x={xStart}
+              y={12}
+              w={w}
+              h={12}
               clipId={`shf-clip-${uid}`}
             />
           )}
+          {/* 层板前立面 */}
+          <rect x={xStart} y="24" width={w} height="7.5" rx="1.2" fill={shelfFill} stroke={shelfStroke} strokeWidth="0.9" />
+          <line x1={xStart + 2} y1="24.8" x2={xStart + w - 2} y2="24.8" stroke="#FFF8EC" strokeOpacity="0.2" strokeWidth="0.7" />
+        </svg>
+      );
+    }
+
+    case "pegboard": {
+      const boardFill = isWarmWhite ? "#F2ECE1" : metalBase;
+      const boardHighlight = isWarmWhite ? "#FAF7F0" : metalLight;
+      const boardStroke = isWarmWhite ? "#C8C0B4" : metalStroke;
+      const holeFill = isWarmWhite ? "#B7AFA3" : isSilver ? "#767C83" : "#0D0D0D";
+      const cols = [24, 42, 60, 78, 96, 114, 132, 150, 168, 186];
+      const rows = [22, 37, 52, 67, 82];
+      return (
+        <svg
+          viewBox="0 0 210 108"
+          className={`w-full h-full select-none ${className}`}
+          aria-label={item.name}
+        >
+          <defs>
+            <linearGradient id={`peg-${uid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor={boardHighlight} />
+              <stop offset="55%" stopColor={boardFill} />
+              <stop offset="100%" stopColor={isWarmWhite ? "#E4DDD0" : metalDark} />
+            </linearGradient>
+          </defs>
+          <rect x="11" y="10" width="190" height="88" rx="4.5" fill="#24211E" opacity="0.1" />
           <rect
-            x="22"
-            y="31"
-            width="206"
-            height="6.5"
-            rx="1"
-            fill={shelfFill}
-            stroke={shelfStroke}
+            x="9"
+            y="8"
+            width="192"
+            height="88"
+            rx="4.5"
+            fill={`url(#peg-${uid})`}
+            stroke={boardStroke}
+            strokeWidth="1.2"
+          />
+          <rect
+            x="13"
+            y="12"
+            width="184"
+            height="80"
+            rx="2.5"
+            fill="none"
+            stroke={boardHighlight}
+            strokeOpacity="0.28"
+            strokeWidth="0.7"
+          />
+          {rows.map((ry, ri) =>
+            cols.map((cx, ci) =>
+              ri === 2 && (ci === 2 || ci === 7) ? (
+                <rect key={`${ri}-${ci}`} x={cx - 5} y={ry - 2} width="10" height="4" rx="2" fill={holeFill} />
+              ) : (
+                <circle key={`${ri}-${ci}`} cx={cx} cy={ry} r="2.2" fill={holeFill} />
+              )
+            )
+          )}
+        </svg>
+      );
+    }
+
+    case "monitor_riser": {
+      return (
+        <svg
+          viewBox="0 0 260 66"
+          className={`w-full h-full select-none ${className}`}
+          aria-label={item.name}
+        >
+          <defs>
+            <linearGradient id={`riser-top-${uid}`} x1="0" y1="0" x2="1" y2="0.15">
+              <stop offset="0%" stopColor={woodTop} />
+              <stop offset="50%" stopColor={woodMid} />
+              <stop offset="100%" stopColor={woodEdge} />
+            </linearGradient>
+            <clipPath id={`riser-clip-${uid}`}>
+              <polygon points="24,10 236,10 246,24 14,24" />
+            </clipPath>
+          </defs>
+          <ellipse cx="130" cy="58" rx="108" ry="4" fill="#24211E" opacity="0.12" />
+          <path d="M 36 32 L 36 55 L 54 55 L 54 51 L 42 51 L 42 32 Z" fill="#1F1F1F" />
+          <path d="M 224 32 L 224 55 L 206 55 L 206 51 L 218 51 L 218 32 Z" fill="#1F1F1F" />
+          <rect x="74" y="34" width="112" height="5" rx="1" fill="#2B2927" opacity="0.88" />
+          <polygon
+            points="24,10 236,10 246,24 14,24"
+            fill={`url(#riser-top-${uid})`}
+            stroke={woodEdge}
             strokeWidth="0.9"
           />
-          {/* 后挡沿细节 */}
-          <rect x="32" y="16" width="186" height="4" rx="1" fill="#1F1F1F" opacity="0.85" />
+          <WoodGrainLines
+            isWalnut={isWalnut}
+            x={14}
+            y={10}
+            w={232}
+            h={14}
+            clipId={`riser-clip-${uid}`}
+          />
+          <rect x="14" y="24" width="232" height="8" rx="1.2" fill={woodMid} stroke={woodEdge} strokeWidth="0.9" />
+        </svg>
+      );
+    }
+
+    case "monitor_display": {
+      return (
+        <svg
+          viewBox="0 0 180 132"
+          className={`w-full h-full select-none ${className}`}
+          aria-label={item.name}
+        >
+          <defs>
+            <linearGradient id={`scr-${uid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#35312D" />
+              <stop offset="50%" stopColor="#24211E" />
+              <stop offset="100%" stopColor="#1B1917" />
+            </linearGradient>
+            <linearGradient id={`stand-${uid}`} x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor={metalDark} />
+              <stop offset="45%" stopColor={metalLight} />
+              <stop offset="100%" stopColor={metalBase} />
+            </linearGradient>
+          </defs>
+          <ellipse cx="90" cy="124" rx="42" ry="4" fill="#24211E" opacity="0.14" />
+          {/* 支架立柱与底座 */}
+          <rect x="82" y="92" width="16" height="29" rx="1" fill={`url(#stand-${uid})`} stroke={metalStroke} strokeWidth="0.7" />
+          <rect x="54" y="119" width="72" height="5" rx="2" fill={`url(#stand-${uid})`} stroke={metalStroke} strokeWidth="0.7" />
+          {/* 外边框 */}
+          <rect x="14" y="10" width="152" height="86" rx="4" fill={metalBase} stroke={metalStroke} strokeWidth="1.2" />
+          {/* 显示屏面板 */}
+          <rect x="19" y="15" width="142" height="76" rx="2" fill={`url(#scr-${uid})`} />
+          {/* 克制暖光玻璃微反光 */}
+          <polygon points="26,18 94,18 48,88 22,88" fill="#FFF9F0" opacity="0.05" />
+          {/* 极简桌面壁纸示意线 */}
+          <circle cx="90" cy="53" r="14" fill="none" stroke="#C7A47C" strokeOpacity="0.22" strokeWidth="1" />
         </svg>
       );
     }
@@ -426,7 +430,7 @@ export function ProductIllustration({
     case "headphone_hook": {
       return (
         <svg
-          viewBox="0 0 112 112"
+          viewBox="0 0 96 96"
           className={`w-full h-full select-none ${className}`}
           aria-label={item.name}
         >
@@ -437,39 +441,96 @@ export function ProductIllustration({
               <stop offset="100%" stopColor={metalDark} />
             </linearGradient>
           </defs>
-          <ellipse cx="56" cy="94" rx="20" ry="4" fill="#24211E" opacity="0.08" />
-          {/* 夹持/背板固定座 */}
-          <rect x="26" y="20" width="38" height="12" rx="2" fill={`url(#hook-${uid})`} stroke={metalStroke} strokeWidth="0.9" />
-          <rect x="26" y="32" width="10" height="28" rx="1.5" fill={metalBase} stroke={metalStroke} strokeWidth="0.9" />
-          {/* 旋钮/磁吸定位销 */}
-          <circle cx="31" cy="26" r="2.2" fill={metalLight} />
-          {/* 折弯支撑臂与硅胶防滑弧面 */}
+          <rect x="20" y="14" width="32" height="11" rx="2" fill={`url(#hook-${uid})`} stroke={metalStroke} strokeWidth="0.9" />
+          <rect x="20" y="25" width="9" height="26" rx="1.5" fill={metalBase} stroke={metalStroke} strokeWidth="0.9" />
+          <circle cx="24.5" cy="19.5" r="2" fill={metalLight} />
           <path
-            d="M 36 42 L 72 42 C 82 42 86 48 86 58 C 86 67 80 72 70 72 L 56 72 C 52 72 50 68 52 64"
+            d="M 29 35 L 62 35 C 71 35 75 41 75 50 C 75 59 69 64 60 64 L 48 64 C 44 64 42 60 44 56"
             fill="none"
             stroke={`url(#hook-${uid})`}
-            strokeWidth="8.5"
+            strokeWidth="8"
             strokeLinecap="round"
           />
-          {/* 顶部硅胶衬垫高光 */}
           <path
-            d="M 48 39 L 73 39 C 80 39 84 43 85 48"
-            fill="none"
-            stroke={metalLight}
-            strokeWidth="2"
-            strokeLinecap="round"
-            opacity="0.7"
-          />
-          {/* 极简耳机轮廓示意 */}
-          <path
-            d="M 48 56 C 48 45, 76 45, 76 56"
+            d="M 41 49 C 41 39, 66 39, 66 49"
             fill="none"
             stroke="#7A746C"
-            strokeWidth="1.2"
+            strokeWidth="1.15"
             strokeDasharray="2.5 2.5"
           />
-          <rect x="44" y="56" width="7" height="15" rx="3" fill="none" stroke="#7A746C" strokeWidth="1.2" strokeDasharray="2.5 2" />
-          <rect x="73" y="56" width="7" height="15" rx="3" fill="none" stroke="#7A746C" strokeWidth="1.2" strokeDasharray="2.5 2" />
+          <rect x="37" y="49" width="6.5" height="14" rx="3" fill="none" stroke="#7A746C" strokeWidth="1.15" strokeDasharray="2.5 2" />
+          <rect x="63.5" y="49" width="6.5" height="14" rx="3" fill="none" stroke="#7A746C" strokeWidth="1.15" strokeDasharray="2.5 2" />
+        </svg>
+      );
+    }
+
+    case "small_hook": {
+      return (
+        <svg
+          viewBox="0 0 64 72"
+          className={`w-full h-full select-none ${className}`}
+          aria-label={item.name}
+        >
+          <rect x="22" y="12" width="20" height="9" rx="2" fill={metalBase} stroke={metalStroke} strokeWidth="0.9" />
+          <path
+            d="M 32 21 L 32 45 C 32 54, 44 55, 45 45 L 45 38"
+            fill="none"
+            stroke={metalBase}
+            strokeWidth="5.5"
+            strokeLinecap="round"
+          />
+          <circle cx="32" cy="16.5" r="1.8" fill={metalLight} />
+        </svg>
+      );
+    }
+
+    case "storage_box": {
+      const boxFill = isWarmWhite ? "#F2ECE1" : metalBase;
+      const boxDark = isWarmWhite ? "#D6CEBF" : metalDark;
+      const boxStroke = isWarmWhite ? "#BDB5A7" : metalStroke;
+      return (
+        <svg
+          viewBox="0 0 108 82"
+          className={`w-full h-full select-none ${className}`}
+          aria-label={item.name}
+        >
+          {/* 盒内文具小剪影 */}
+          <rect x="24" y="14" width="6" height="24" rx="1.5" fill="#C7A47C" transform="rotate(-10 27 26)" />
+          <rect x="36" y="12" width="4" height="26" rx="1.5" fill="#7A746C" />
+          <rect x="66" y="16" width="18" height="22" rx="1.5" fill="#E6DDD0" stroke="#BEB4A5" strokeWidth="0.7" />
+          {/* 盒子主体 */}
+          <rect x="14" y="28" width="80" height="44" rx="4" fill={boxFill} stroke={boxStroke} strokeWidth="1.1" />
+          <rect x="14" y="28" width="80" height="6" rx="2" fill={boxDark} opacity="0.32" />
+          <line x1="22" y1="42" x2="86" y2="42" stroke={isWarmWhite ? "#D2C9BA" : "#353331"} strokeWidth="0.8" />
+        </svg>
+      );
+    }
+
+    case "mini_plant": {
+      const potFill = variant.id === "terracotta" ? "#B67B5B" : "#2D2B29";
+      const potDark = variant.id === "terracotta" ? "#915B3E" : "#1C1A19";
+      return (
+        <svg
+          viewBox="0 0 88 108"
+          className={`w-full h-full select-none ${className}`}
+          aria-label={item.name}
+        >
+          <ellipse cx="44" cy="98" rx="22" ry="4" fill="#24211E" opacity="0.12" />
+          {/* 枝干 */}
+          <path d="M 44 64 Q 42 44 32 28" fill="none" stroke="#5A4B3C" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M 44 64 Q 48 40 58 24" fill="none" stroke="#5A4B3C" strokeWidth="2" strokeLinecap="round" />
+          <path d="M 44 50 Q 44 32 45 16" fill="none" stroke="#5A4B3C" strokeWidth="1.8" strokeLinecap="round" />
+          {/* 哑光橄榄绿叶片 */}
+          <ellipse cx="28" cy="32" rx="8" ry="3.5" transform="rotate(-32 28 32)" fill="#7B8C6E" />
+          <ellipse cx="36" cy="24" rx="7.5" ry="3.2" transform="rotate(25 36 24)" fill="#8B9D7D" />
+          <ellipse cx="45" cy="18" rx="7" ry="3.2" transform="rotate(-70 45 18)" fill="#6C7D60" />
+          <ellipse cx="56" cy="26" rx="8" ry="3.5" transform="rotate(28 56 26)" fill="#7B8C6E" />
+          <ellipse cx="62" cy="36" rx="7.5" ry="3.2" transform="rotate(-18 62 36)" fill="#8B9D7D" />
+          <ellipse cx="34" cy="44" rx="7" ry="3.2" transform="rotate(-22 34 44)" fill="#6C7D60" />
+          <ellipse cx="52" cy="42" rx="7" ry="3.2" transform="rotate(35 52 42)" fill="#7B8C6E" />
+          {/* 陶盆 */}
+          <polygon points="24,62 64,62 58,95 30,95" fill={potFill} stroke={potDark} strokeWidth="1" />
+          <rect x="22" y="57" width="44" height="6" rx="2" fill={potFill} stroke={potDark} strokeWidth="1" />
         </svg>
       );
     }
@@ -482,7 +543,7 @@ export function ProductIllustration({
       const wellFill = isWoodTray ? "#4D3323" : "#151515";
       return (
         <svg
-          viewBox="0 0 180 96"
+          viewBox="0 0 176 72"
           className={`w-full h-full select-none ${className}`}
           aria-label={item.name}
         >
@@ -491,39 +552,13 @@ export function ProductIllustration({
               <stop offset="0%" stopColor={bodyTop} />
               <stop offset="100%" stopColor={bodyBase} />
             </linearGradient>
-            <clipPath id={`tray-clip-${uid}`}>
-              <rect x="24" y="24" width="132" height="44" rx="8" />
-            </clipPath>
           </defs>
-          <ellipse cx="90" cy="78" rx="68" ry="6" fill="#24211E" opacity="0.1" />
-          {/* 托盘外廓底厚 */}
-          <rect x="22" y="28" width="136" height="46" rx="9" fill={bodyEdge} />
-          {/* 托盘顶面 */}
-          <rect
-            x="22"
-            y="22"
-            width="136"
-            height="46"
-            rx="9"
-            fill={`url(#tray-${uid})`}
-            stroke={bodyEdge}
-            strokeWidth="1"
-          />
-          {isWoodTray && (
-            <WoodGrainLines
-              isWalnut={true}
-              x={22}
-              y={22}
-              w={136}
-              h={46}
-              clipId={`tray-clip-${uid}`}
-            />
-          )}
-          {/* 双内凹收纳槽 */}
-          <rect x="30" y="30" width="74" height="30" rx="5" fill={wellFill} opacity="0.88" />
-          <rect x="112" y="30" width="38" height="30" rx="5" fill={wellFill} opacity="0.88" />
-          {/* 槽内精细金属笔轮廓 */}
-          <line x1="40" y1="45" x2="92" y2="45" stroke="#C9CDD1" strokeWidth="2.2" strokeLinecap="round" opacity="0.7" />
+          <ellipse cx="88" cy="62" rx="66" ry="5" fill="#24211E" opacity="0.12" />
+          <rect x="20" y="18" width="136" height="40" rx="8" fill={bodyEdge} />
+          <rect x="20" y="13" width="136" height="40" rx="8" fill={`url(#tray-${uid})`} stroke={bodyEdge} strokeWidth="1" />
+          <rect x="28" y="20" width="74" height="26" rx="4.5" fill={wellFill} opacity="0.88" />
+          <rect x="110" y="20" width="38" height="26" rx="4.5" fill={wellFill} opacity="0.88" />
+          <line x1="38" y1="33" x2="90" y2="33" stroke="#C9CDD1" strokeWidth="2.2" strokeLinecap="round" opacity="0.7" />
         </svg>
       );
     }
@@ -538,83 +573,50 @@ export function ProductIllustration({
         const brass = "#C4A265";
         return (
           <svg
-            viewBox="0 0 176 116"
+            viewBox="0 0 168 106"
             className={`w-full h-full select-none ${className}`}
             aria-label={item.name}
           >
             <defs>
-              <pattern
-                id={`weave-${uid}`}
-                width="6"
-                height="6"
-                patternUnits="userSpaceOnUse"
-              >
+              <pattern id={`weave-${uid}`} width="6" height="6" patternUnits="userSpaceOnUse">
                 <rect width="6" height="6" fill={grilleBg} />
                 <circle cx="2" cy="2" r="1" fill={grilleDot} opacity="0.55" />
                 <circle cx="5" cy="5" r="1" fill={grilleDot} opacity="0.45" />
               </pattern>
             </defs>
-            <ellipse cx="88" cy="100" rx="64" ry="6" fill="#24211E" opacity="0.11" />
-            {/* 顶部黄铜旋钮控制板 */}
-            <rect x="40" y="18" width="96" height="7" rx="2" fill={brass} opacity="0.88" />
-            <circle cx="62" cy="17" r="3" fill={brass} stroke="#8D713F" strokeWidth="0.7" />
-            <circle cx="78" cy="17" r="3" fill={brass} stroke="#8D713F" strokeWidth="0.7" />
-            <circle cx="94" cy="17" r="3" fill={brass} stroke="#8D713F" strokeWidth="0.7" />
-            <rect x="110" y="15" width="7" height="4" rx="1" fill="#8D713F" />
-            {/* 音箱外箱体 */}
-            <rect
-              x="28"
-              y="22"
-              width="120"
-              height="74"
-              rx="7"
-              fill={cabBody}
-              stroke={cabEdge}
-              strokeWidth="1.5"
-            />
-            {/* 网面 */}
-            <rect
-              x="35"
-              y="29"
-              width="106"
-              height="52"
-              rx="4"
-              fill={`url(#weave-${uid})`}
-              stroke={brass}
-              strokeWidth="1"
-            />
-            {/* 底部黄铜饰条 */}
-            <rect x="35" y="83" width="106" height="4.5" rx="1.5" fill={brass} />
-            {/* 经典品牌手写铭牌剪影 */}
+            <ellipse cx="84" cy="95" rx="60" ry="5" fill="#24211E" opacity="0.14" />
+            <rect x="36" y="14" width="96" height="7" rx="2" fill={brass} opacity="0.88" />
+            <circle cx="58" cy="13" r="3" fill={brass} stroke="#8D713F" strokeWidth="0.7" />
+            <circle cx="74" cy="13" r="3" fill={brass} stroke="#8D713F" strokeWidth="0.7" />
+            <circle cx="90" cy="13" r="3" fill={brass} stroke="#8D713F" strokeWidth="0.7" />
+            <rect x="106" y="11" width="7" height="4" rx="1" fill="#8D713F" />
+            <rect x="24" y="18" width="120" height="72" rx="7" fill={cabBody} stroke={cabEdge} strokeWidth="1.5" />
+            <rect x="31" y="25" width="106" height="50" rx="4" fill={`url(#weave-${uid})`} stroke={brass} strokeWidth="1" />
+            <rect x="31" y="77" width="106" height="4.5" rx="1.5" fill={brass} />
             <text
-              x="88"
-              y="58"
+              x="84"
+              y="54"
               textAnchor="middle"
               fontSize="13"
               fontStyle="italic"
               fontWeight="600"
               fill={isCream ? "#5A4E3C" : "#F3EDE2"}
-              letterSpacing="0.5"
             >
               Marshall
             </text>
-            {/* 橡胶支脚 */}
-            <rect x="36" y="96" width="12" height="3" rx="1" fill="#24211E" />
-            <rect x="128" y="96" width="12" height="3" rx="1" fill="#24211E" />
           </svg>
         );
       }
 
-      // 暖光建筑桌灯
       return (
         <svg
-          viewBox="0 0 144 136"
+          viewBox="0 0 136 128"
           className={`w-full h-full select-none ${className}`}
           aria-label={item.name}
         >
           <defs>
             <radialGradient id={`warm-glow-${uid}`} cx="50%" cy="35%" r="55%">
-              <stop offset="0%" stopColor="#F8D89C" stopOpacity="0.6" />
+              <stop offset="0%" stopColor="#F8D89C" stopOpacity="0.62" />
               <stop offset="55%" stopColor="#F3C97A" stopOpacity="0.22" />
               <stop offset="100%" stopColor="#F3C97A" stopOpacity="0" />
             </radialGradient>
@@ -624,33 +626,22 @@ export function ProductIllustration({
               <stop offset="100%" stopColor={metalBase} />
             </linearGradient>
           </defs>
-          {/* 2700K 柔和暖光晕 */}
-          <polygon points="82,42 126,118 38,118" fill={`url(#warm-glow-${uid})`} />
-          <ellipse cx="64" cy="118" rx="34" ry="5" fill="#24211E" opacity="0.1" />
-          {/* 灯座 */}
-          <ellipse cx="52" cy="114" rx="22" ry="4.5" fill={metalBase} stroke={metalStroke} strokeWidth="0.9" />
-          <rect x="34" y="109" width="36" height="5.5" rx="2.5" fill={`url(#lamp-metal-${uid})`} />
-          {/* 建筑折臂灯杆 */}
+          <polygon points="80,38 124,116 36,116" fill={`url(#warm-glow-${uid})`} />
+          <ellipse cx="52" cy="116" rx="28" ry="4.5" fill="#24211E" opacity="0.14" />
+          <ellipse cx="48" cy="112" rx="22" ry="4.5" fill={metalBase} stroke={metalStroke} strokeWidth="0.9" />
+          <rect x="30" y="107" width="36" height="5.5" rx="2.5" fill={`url(#lamp-metal-${uid})`} />
           <path
-            d="M 48 110 L 42 66 L 68 30 L 88 36"
+            d="M 44 108 L 38 64 L 64 28 L 84 34"
             fill="none"
             stroke={`url(#lamp-metal-${uid})`}
             strokeWidth="4.2"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {/* 黄铜关节 */}
-          <circle cx="42" cy="66" r="3.4" fill="#B89763" />
-          <circle cx="68" cy="30" r="3.4" fill="#B89763" />
-          {/* 灯罩 */}
-          <path
-            d="M 76 34 L 104 34 L 112 52 L 68 52 Z"
-            fill={`url(#lamp-metal-${uid})`}
-            stroke={metalStroke}
-            strokeWidth="0.9"
-          />
-          {/* 暖光灯丝内壁 */}
-          <ellipse cx="90" cy="52" rx="18" ry="3.2" fill="#FBE1A8" />
+          <circle cx="38" cy="64" r="3.4" fill="#B89763" />
+          <circle cx="64" cy="28" r="3.4" fill="#B89763" />
+          <path d="M 72 32 L 100 32 L 108 50 L 64 50 Z" fill={`url(#lamp-metal-${uid})`} stroke={metalStroke} strokeWidth="0.9" />
+          <ellipse cx="86" cy="50" rx="18" ry="3.2" fill="#FBE1A8" />
         </svg>
       );
     }

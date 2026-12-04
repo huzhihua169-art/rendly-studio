@@ -3,51 +3,56 @@
   "roomSpec": {
     "id": "dual-gaming-288x263",
     "name": "2.88m × 2.63m 无桌双人电竞房样板",
-    "dimensionsM": {
-      "w": 2.88,
-      "d": 2.63
-    },
-    "subtitle": "Editorial Furniture Moodboard · Dual-Setup Modular Architecture",
+    "dimensionsM": { "w": 2.88, "d": 2.63 },
     "keywords": [
       "Warm Industrial",
       "Editorial Collage",
       "Tactile Walnut & Oak",
       "Matte Steel"
-    ],
-    "referenceSwatches": [
-      {
-        "id": "wall",
-        "label": "墙面基调",
-        "enLabel": "Limewash Plaster Wall",
-        "defaultHex": "#DFD8CC",
-        "presets": [
-          { "label": "暖灰石灰壁", "hex": "#DFD8CC" },
-          { "label": "燕麦微水泥", "hex": "#E9E2D5" },
-          { "label": "烟熏石膏灰", "hex": "#CFC8BC" },
-          { "label": "浅卡其砂岩", "hex": "#D5C6B0" }
-        ]
-      },
-      {
-        "id": "floor",
-        "label": "地板材质",
-        "enLabel": "Smoked Oak Flooring",
-        "defaultHex": "#A68868",
-        "presets": [
-          { "label": "烟熏橡木地板", "hex": "#A68868" },
-          { "label": "浅原木人字拼", "hex": "#C2A382" },
-          { "label": "深胡桃实木板", "hex": "#6B503B" },
-          { "label": "暖调水磨石", "hex": "#B8B0A4" }
-        ]
-      }
     ]
   },
+  "roomPresets": [
+    {
+      "id": "limewash",
+      "name": "暖白石灰墙",
+      "subtitle": "Warm Limewash Studio",
+      "wallHex": "#EFE9DE",
+      "wallSecondaryHex": "#E3DBCD",
+      "floorHex": "#C8AD8D",
+      "floorPlankHex": "#B39472",
+      "isDarkWall": false
+    },
+    {
+      "id": "warm_wood",
+      "name": "原木治愈房",
+      "subtitle": "Nordic Timber Sanctuary",
+      "wallHex": "#E7DAC6",
+      "wallSecondaryHex": "#D9C8AF",
+      "floorHex": "#AD8C69",
+      "floorPlankHex": "#947452",
+      "isDarkWall": false
+    },
+    {
+      "id": "industrial_gray",
+      "name": "暖工业深灰墙",
+      "subtitle": "Warm Concrete Loft",
+      "wallHex": "#47433E",
+      "wallSecondaryHex": "#3A3632",
+      "floorHex": "#8C6F52",
+      "floorPlankHex": "#73583E",
+      "isDarkWall": true
+    }
+  ],
   "items": [
     {
       "sku_id": "RND-TOP-210",
       "name": "实木长桌面 210",
-      "editorialLabel": "210cm Solid Timber Desk Top",
+      "shortName": "210cm桌板",
+      "editorialLabel": "210cm Solid Timber Top",
       "category": "desk_top",
-      "categoryLabel": "桌板",
+      "dockTab": "pillars_frames",
+      "snapBehavior": "desk_base",
+      "anchorMode": "bottom",
       "dimensionsCm": { "w": 210, "d": 80, "h": 3.2 },
       "variants": [
         {
@@ -69,21 +74,21 @@
       ],
       "defaultVariantId": "walnut",
       "priceUsd": 420,
+      "isBaseStructure": true,
       "mountType": "frame_mounted",
-      "zone": "structure",
       "compatibleWith": ["desk_frame"],
-      "allowMultiple": false,
-      "defaultEnabled": false,
-      "defaultPosition": { "x": 21, "y": 49 },
-      "annotationOffset": { "dx": -12, "dy": -52, "align": "left" },
+      "defaultPosition": { "x": 50, "y": 73 },
       "imageUrl": null
     },
     {
       "sku_id": "RND-TOP-220",
       "name": "实木长桌面 220",
-      "editorialLabel": "220cm Solid Timber Desk Top",
+      "shortName": "220cm桌板",
+      "editorialLabel": "220cm Solid Timber Top",
       "category": "desk_top",
-      "categoryLabel": "桌板",
+      "dockTab": "pillars_frames",
+      "snapBehavior": "desk_base",
+      "anchorMode": "bottom",
       "dimensionsCm": { "w": 220, "d": 80, "h": 3.2 },
       "variants": [
         {
@@ -105,21 +110,21 @@
       ],
       "defaultVariantId": "walnut",
       "priceUsd": 460,
+      "isBaseStructure": true,
       "mountType": "frame_mounted",
-      "zone": "structure",
       "compatibleWith": ["desk_frame"],
-      "allowMultiple": false,
-      "defaultEnabled": true,
-      "defaultPosition": { "x": 21, "y": 49 },
-      "annotationOffset": { "dx": -12, "dy": -52, "align": "left" },
+      "defaultPosition": { "x": 50, "y": 73 },
       "imageUrl": null
     },
     {
       "sku_id": "RND-FRM-DUAL",
       "name": "双人承重金属桌架",
-      "editorialLabel": "Heavy-Duty Steel Desk Frame",
+      "shortName": "承重桌架",
+      "editorialLabel": "Heavy-Duty Steel Frame",
       "category": "desk_frame",
-      "categoryLabel": "桌架",
+      "dockTab": "pillars_frames",
+      "snapBehavior": "desk_base",
+      "anchorMode": "bottom",
       "dimensionsCm": { "w": 196, "d": 72, "h": 72 },
       "variants": [
         {
@@ -141,22 +146,57 @@
       ],
       "defaultVariantId": "matte_black",
       "priceUsd": 340,
+      "isBaseStructure": true,
       "mountType": "floor_support",
-      "zone": "structure",
       "compatibleWith": ["desk_top"],
-      "allowMultiple": false,
-      "defaultEnabled": true,
-      "defaultPosition": { "x": 21, "y": 82 },
-      "annotationOffset": { "dx": -10, "dy": 58, "align": "left" },
+      "defaultPosition": { "x": 50, "y": 89 },
       "imageUrl": null
     },
     {
-      "sku_id": "RND-RSR-120",
-      "name": "宽幅显示器增高架 120",
-      "editorialLabel": "120cm Dual Monitor Riser",
-      "category": "monitor_riser",
-      "categoryLabel": "显示器增高架",
-      "dimensionsCm": { "w": 120, "d": 24, "h": 10 },
+      "sku_id": "RND-PIL-SLIM",
+      "name": "桌边夹持钢立柱",
+      "shortName": "模块立柱",
+      "editorialLabel": "Clamp-On Steel Pillar",
+      "category": "pillar",
+      "dockTab": "pillars_frames",
+      "snapBehavior": "desk_edge_pillar",
+      "anchorMode": "bottom",
+      "dimensionsCm": { "w": 4, "d": 6, "h": 78 },
+      "variants": [
+        {
+          "id": "matte_black",
+          "label": "哑光黑金属",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "桌面夹持方管立柱"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "拉丝银金属",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "拉丝阳极氧化立柱"
+        }
+      ],
+      "defaultVariantId": "matte_black",
+      "priceUsd": 48,
+      "mountType": "desk_clamp",
+      "compatibleWith": ["desk_top"],
+      "defaultPosition": { "x": 24, "y": 71 },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-SHF-100",
+      "name": "100cm 悬浮长层板",
+      "shortName": "100层板",
+      "editorialLabel": "100cm Overhead Shelf",
+      "category": "overhead_shelf",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "pillar_or_wall",
+      "anchorMode": "center",
+      "dimensionsCm": { "w": 100, "d": 24, "h": 3.5 },
       "variants": [
         {
           "id": "walnut",
@@ -164,7 +204,7 @@
           "enLabel": "American Walnut",
           "colorHex": "#6E4B35",
           "materialRole": "wood",
-          "finishNote": "胡桃贴面配钢脚"
+          "finishNote": "实木贴面+托臂"
         },
         {
           "id": "oak",
@@ -172,26 +212,76 @@
           "enLabel": "Nordic Light Oak",
           "colorHex": "#C7A47C",
           "materialRole": "wood",
-          "finishNote": "浅橡木面配钢脚"
+          "finishNote": "浅橡木面+托臂"
+        },
+        {
+          "id": "matte_black",
+          "label": "哑光黑金属",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "折弯冷轧钢板"
         }
       ],
       "defaultVariantId": "walnut",
-      "priceUsd": 145,
-      "mountType": "desktop",
-      "zone": "surface",
-      "compatibleWith": ["desk_top"],
-      "allowMultiple": true,
-      "defaultEnabled": true,
-      "defaultPosition": { "x": 55, "y": 49 },
-      "annotationOffset": { "dx": 4, "dy": -48, "align": "center" },
+      "priceUsd": 128,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": ["pillar", "desk_top"],
+      "defaultPosition": { "x": 38, "y": 32 },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-SHF-60",
+      "name": "60cm 模块短层板",
+      "shortName": "60短层板",
+      "editorialLabel": "60cm Compact Shelf",
+      "category": "overhead_shelf",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "pillar_or_wall",
+      "anchorMode": "center",
+      "dimensionsCm": { "w": 60, "d": 22, "h": 3.5 },
+      "variants": [
+        {
+          "id": "walnut",
+          "label": "北美胡桃木",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "紧凑陈列短层板"
+        },
+        {
+          "id": "oak",
+          "label": "北欧浅橡木",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "浅橡木紧凑层板"
+        },
+        {
+          "id": "matte_black",
+          "label": "哑光黑金属",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "哑黑钢制短层板"
+        }
+      ],
+      "defaultVariantId": "walnut",
+      "priceUsd": 88,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": ["pillar", "desk_top"],
+      "defaultPosition": { "x": 38, "y": 46 },
       "imageUrl": null
     },
     {
       "sku_id": "RND-PEG-8040",
       "name": "模块化洞洞板 80×40",
+      "shortName": "洞洞板",
       "editorialLabel": "80×40 Modular Pegboard",
       "category": "pegboard",
-      "categoryLabel": "模块化洞洞板",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "wall_zone",
+      "anchorMode": "center",
       "dimensionsCm": { "w": 80, "d": 3, "h": 40 },
       "variants": [
         {
@@ -221,57 +311,20 @@
       ],
       "defaultVariantId": "matte_black",
       "priceUsd": 110,
-      "mountType": "wall_or_clamp",
-      "zone": "overhead",
-      "compatibleWith": ["desk_top"],
-      "allowMultiple": true,
-      "defaultEnabled": true,
-      "defaultPosition": { "x": 53, "y": 18 },
-      "annotationOffset": { "dx": 0, "dy": -56, "align": "center" },
-      "imageUrl": null
-    },
-    {
-      "sku_id": "RND-SHF-100",
-      "name": "桌面立柱悬浮层板 100",
-      "editorialLabel": "100cm Overhead Pillar Shelf",
-      "category": "overhead_shelf",
-      "categoryLabel": "上方立柱层板",
-      "dimensionsCm": { "w": 100, "d": 24, "h": 38 },
-      "variants": [
-        {
-          "id": "walnut",
-          "label": "北美胡桃木",
-          "enLabel": "American Walnut",
-          "colorHex": "#6E4B35",
-          "materialRole": "wood",
-          "finishNote": "胡桃木层板+细黑立柱"
-        },
-        {
-          "id": "matte_black",
-          "label": "哑光黑金属",
-          "enLabel": "Matte Black Steel",
-          "colorHex": "#1F1F1F",
-          "materialRole": "metal",
-          "finishNote": "全黑折弯钢板"
-        }
-      ],
-      "defaultVariantId": "walnut",
-      "priceUsd": 168,
-      "mountType": "wall_or_clamp",
-      "zone": "overhead",
-      "compatibleWith": ["desk_top"],
-      "allowMultiple": true,
-      "defaultEnabled": true,
-      "defaultPosition": { "x": 20, "y": 18 },
-      "annotationOffset": { "dx": -14, "dy": -40, "align": "left" },
+      "mountType": "wall_or_pillar",
+      "compatibleWith": ["pillar", "desk_top"],
+      "defaultPosition": { "x": 69, "y": 39 },
       "imageUrl": null
     },
     {
       "sku_id": "RND-HOK-01",
       "name": "便携耳机挂架",
+      "shortName": "耳机挂架",
       "editorialLabel": "Magnetic Headphone Hook",
       "category": "headphone_hook",
-      "categoryLabel": "耳机挂架",
+      "dockTab": "hooks_smalls",
+      "snapBehavior": "mount_target",
+      "anchorMode": "center",
       "dimensionsCm": { "w": 6, "d": 10, "h": 12 },
       "variants": [
         {
@@ -293,21 +346,125 @@
       ],
       "defaultVariantId": "matte_black",
       "priceUsd": 28,
-      "mountType": "pegboard_or_desk_edge",
-      "zone": "accessory",
-      "compatibleWith": ["pegboard", "desk_top"],
-      "allowMultiple": true,
-      "defaultEnabled": true,
-      "defaultPosition": { "x": 84, "y": 50 },
-      "annotationOffset": { "dx": -8, "dy": -42, "align": "right" },
+      "mountType": "pegboard_or_pillar",
+      "compatibleWith": ["pegboard", "pillar", "desk_top"],
+      "defaultPosition": { "x": 63, "y": 42 },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-HK-SMALL",
+      "name": "黄铜/黑钢小物挂钩",
+      "shortName": "小物挂钩",
+      "editorialLabel": "Utility Peg Hook",
+      "category": "small_hook",
+      "dockTab": "hooks_smalls",
+      "snapBehavior": "mount_target",
+      "anchorMode": "center",
+      "dimensionsCm": { "w": 4, "d": 6, "h": 8 },
+      "variants": [
+        {
+          "id": "matte_black",
+          "label": "哑光黑金属",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "折弯卡扣挂钩"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "拉丝银金属",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "拉丝合金挂钩"
+        }
+      ],
+      "defaultVariantId": "matte_black",
+      "priceUsd": 16,
+      "mountType": "pegboard_or_pillar",
+      "compatibleWith": ["pegboard", "pillar"],
+      "defaultPosition": { "x": 74, "y": 43 },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-BOX-ORG",
+      "name": "磁吸桌面收纳盒",
+      "shortName": "收纳盒",
+      "editorialLabel": "Modular Storage Bin",
+      "category": "storage_box",
+      "dockTab": "hooks_smalls",
+      "snapBehavior": "mount_target",
+      "anchorMode": "center",
+      "dimensionsCm": { "w": 18, "d": 10, "h": 12 },
+      "variants": [
+        {
+          "id": "matte_black",
+          "label": "哑光黑金属",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "磁吸/洞洞板挂盒"
+        },
+        {
+          "id": "warm_white",
+          "label": "暖米白烤漆",
+          "enLabel": "Warm Ivory Coat",
+          "colorHex": "#F2ECE1",
+          "materialRole": "neutral",
+          "finishNote": "暖白细砂挂盒"
+        }
+      ],
+      "defaultVariantId": "matte_black",
+      "priceUsd": 32,
+      "mountType": "pegboard_or_pillar",
+      "compatibleWith": ["pegboard", "pillar", "desk_top"],
+      "defaultPosition": { "x": 72, "y": 34 },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-PLT-MINI",
+      "name": "陶盆小绿植",
+      "shortName": "小绿植",
+      "editorialLabel": "Ceramic Mini Olive",
+      "category": "mini_plant",
+      "dockTab": "hooks_smalls",
+      "snapBehavior": "desk_surface",
+      "anchorMode": "bottom",
+      "dimensionsCm": { "w": 11, "d": 11, "h": 16 },
+      "variants": [
+        {
+          "id": "terracotta",
+          "label": "赤陶暖棕盆",
+          "enLabel": "Warm Terracotta",
+          "colorHex": "#B67B5B",
+          "materialRole": "ceramic",
+          "finishNote": "手工素烧粗陶"
+        },
+        {
+          "id": "charcoal_pot",
+          "label": "炭黑磨砂盆",
+          "enLabel": "Matte Charcoal",
+          "colorHex": "#2D2B29",
+          "materialRole": "ceramic",
+          "finishNote": "黑陶哑光釉"
+        }
+      ],
+      "defaultVariantId": "terracotta",
+      "priceUsd": 24,
+      "mountType": "desktop",
+      "compatibleWith": ["overhead_shelf", "monitor_riser", "desk_top"],
+      "defaultPosition": { "x": 29, "y": 30 },
       "imageUrl": null
     },
     {
       "sku_id": "RND-TRY-01",
       "name": "桌面极简收纳托盘",
-      "editorialLabel": "Sculpted Valet Desk Tray",
+      "shortName": "收纳托盘",
+      "editorialLabel": "Sculpted Valet Tray",
       "category": "desk_tray",
-      "categoryLabel": "桌面收纳托盘",
+      "dockTab": "hooks_smalls",
+      "snapBehavior": "desk_surface",
+      "anchorMode": "bottom",
       "dimensionsCm": { "w": 28, "d": 18, "h": 2.5 },
       "variants": [
         {
@@ -330,20 +487,90 @@
       "defaultVariantId": "walnut",
       "priceUsd": 54,
       "mountType": "desktop",
-      "zone": "surface",
+      "compatibleWith": ["desk_top", "monitor_riser"],
+      "defaultPosition": { "x": 62, "y": 71 },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-RSR-120",
+      "name": "宽幅显示器增高架 120",
+      "shortName": "增高架",
+      "editorialLabel": "120cm Monitor Riser",
+      "category": "monitor_riser",
+      "dockTab": "desk_devices",
+      "snapBehavior": "desk_surface",
+      "anchorMode": "bottom",
+      "dimensionsCm": { "w": 120, "d": 24, "h": 10 },
+      "variants": [
+        {
+          "id": "walnut",
+          "label": "北美胡桃木",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "胡桃贴面配钢脚"
+        },
+        {
+          "id": "oak",
+          "label": "北欧浅橡木",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "浅橡木面配钢脚"
+        }
+      ],
+      "defaultVariantId": "walnut",
+      "priceUsd": 145,
+      "mountType": "desktop",
       "compatibleWith": ["desk_top"],
-      "allowMultiple": true,
-      "defaultEnabled": true,
-      "defaultPosition": { "x": 55, "y": 82 },
-      "annotationOffset": { "dx": 0, "dy": 44, "align": "center" },
+      "defaultPosition": { "x": 40, "y": 71 },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-OWN-MONITOR",
+      "name": "27寸主显示器（已有设备）",
+      "shortName": "显示器",
+      "editorialLabel": "27\" Display (Owned)",
+      "category": "monitor_display",
+      "dockTab": "desk_devices",
+      "snapBehavior": "desk_surface",
+      "anchorMode": "bottom",
+      "dimensionsCm": { "w": 61, "d": 18, "h": 44 },
+      "variants": [
+        {
+          "id": "matte_black",
+          "label": "哑光黑边框",
+          "enLabel": "Matte Black Bezel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "owned",
+          "finishNote": "已有设备占位"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "拉丝银铝合金",
+          "enLabel": "Brushed Aluminum",
+          "colorHex": "#C9CDD1",
+          "materialRole": "owned",
+          "finishNote": "已有设备占位"
+        }
+      ],
+      "defaultVariantId": "matte_black",
+      "priceUsd": 0,
+      "isOwnedPlaceholder": true,
+      "mountType": "desktop",
+      "compatibleWith": ["monitor_riser", "desk_top"],
+      "defaultPosition": { "x": 40, "y": 65 },
       "imageUrl": null
     },
     {
       "sku_id": "RND-LMP-WARM",
       "name": "建筑感暖光桌灯",
-      "editorialLabel": "Warm Architect Desk Lamp",
+      "shortName": "暖光台灯",
+      "editorialLabel": "Warm Architect Lamp",
       "category": "ambient_gear",
-      "categoryLabel": "氛围配件与占位件",
+      "dockTab": "desk_devices",
+      "snapBehavior": "desk_surface",
+      "anchorMode": "bottom",
       "dimensionsCm": { "w": 18, "d": 18, "h": 46 },
       "variants": [
         {
@@ -367,20 +594,19 @@
       "priceUsd": 95,
       "isOwnedPlaceholder": false,
       "mountType": "desktop",
-      "zone": "surface",
-      "compatibleWith": ["desk_top"],
-      "allowMultiple": true,
-      "defaultEnabled": true,
-      "defaultPosition": { "x": 83, "y": 18 },
-      "annotationOffset": { "dx": 10, "dy": -50, "align": "right" },
+      "compatibleWith": ["desk_top", "monitor_riser"],
+      "defaultPosition": { "x": 22, "y": 71 },
       "imageUrl": null
     },
     {
       "sku_id": "RND-OWN-MARSHALL",
-      "name": "Marshall 桌面音箱",
-      "editorialLabel": "Marshall Speaker (Owned Gear)",
+      "name": "Marshall 音箱（已有设备）",
+      "shortName": "Marshall音箱",
+      "editorialLabel": "Marshall Speaker (Owned)",
       "category": "ambient_gear",
-      "categoryLabel": "氛围配件与占位件",
+      "dockTab": "desk_devices",
+      "snapBehavior": "desk_surface",
+      "anchorMode": "bottom",
       "dimensionsCm": { "w": 26, "d": 16, "h": 15 },
       "variants": [
         {
@@ -404,12 +630,8 @@
       "priceUsd": 0,
       "isOwnedPlaceholder": true,
       "mountType": "desktop",
-      "zone": "surface",
-      "compatibleWith": ["desk_top"],
-      "allowMultiple": false,
-      "defaultEnabled": true,
-      "defaultPosition": { "x": 82, "y": 82 },
-      "annotationOffset": { "dx": 6, "dy": 46, "align": "right" },
+      "compatibleWith": ["desk_top", "overhead_shelf", "monitor_riser"],
+      "defaultPosition": { "x": 76, "y": 71 },
       "imageUrl": null
     }
   ]

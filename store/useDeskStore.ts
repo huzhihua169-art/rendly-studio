@@ -1,521 +1,631 @@
 "use client";
 
 import { create } from "zustand";
-import { catalogData, catalogItemsBySku } from "@/lib/catalog";
+import { catalogItemsBySku, getRoomPreset } from "@/lib/catalog";
+import { computeSnapPosition, getDeskBounds, getSmartClickPlacement } from "@/lib/snapping";
 import type {
+  DockTabId,
   MetalFinishId,
-  Position2D,
+  RoomPreset,
   WoodFinishId,
 } from "@/types/catalog";
 
-export interface ModuleSelection {
-  sku_id: string;
-  enabled: boolean;
-  quantity: number;
+export interface PlacedItem {
+  instanceId: string;
+  skuId: string;
   variantId: string;
-  position: Position2D;
-  mountTarget?: "pegboard" | "desk_top";
+  x: number;
+  y: number;
+  zIndex: number;
+  scale: number;
+  snappedTarget?: string;
 }
 
-export interface ValidationNotice {
-  id: string;
-  level: "gentle" | "info";
-  title: string;
-  detail: string;
-}
+export type SelectedTarget =
+  | { type: "instance"; instanceId: string }
+  | { type: "desk_top" }
+  | { type: "desk_frame" }
+  | null;
 
-export interface MoodSwatchesState {
-  wallHex: string;
-  wallLabel: string;
-  floorHex: string;
-  floorLabel: string;
-}
+interface DeskGameStoreState {
+  sceneMode: "room" | "desk";
+  isZooming: boolean;
+  roomPresetId: RoomPreset["id"];
+  customRoomImageUrl: string | null;
+  customWallHex: string | null;
+  customWallIsDark: boolean;
 
-interface DeskStoreState {
   deskLength: 210 | 220;
-  globalWood: WoodFinishId;
-  globalMetal: MetalFinishId;
-  moodSwatches: MoodSwatchesState;
-  modules: Record<string, ModuleSelection>;
-  activeTab: "2d" | "3d";
-  selectedSkuId: string | null;
-  bomCollapsed: boolean;
-  guardrailNotice: string | null;
-  autoArrangeTick: number;
-  lastTransitionReason: "color" | "item" | "layout" | null;
+  deskTopVariantId: WoodFinishId;
+  deskFrameVariantId: MetalFinishId;
 
+  placedItems: PlacedItem[];
+  nextZIndex: number;
+  selectedTarget: SelectedTarget;
+  activeDockTab: DockTabId;
+
+  lastDroppedInstanceId: string | null;
+  statusToast: string | null;
+
+  bomDrawerOpen: boolean;
+  posterModalOpen: boolean;
+
+  // 场景与房间氛围动作
+  setSceneMode: (mode: "room" | "desk") => void;
+  setIsZooming: (zooming: boolean) => void;
+  setRoomPreset: (id: RoomPreset["id"]) => void;
+  setCustomRoomPhoto: (dataUrl: string, wallHex: string, isDark: boolean) => void;
+  clearCustomRoomPhoto: () => void;
+
+  // 桌板底座动作
   setDeskLength: (length: 210 | 220) => void;
-  setGlobalWood: (wood: WoodFinishId) => void;
-  setGlobalMetal: (metal: MetalFinishId) => void;
-  setMoodSwatch: (
-    key: "wall" | "floor",
-    hex: string,
-    label?: string
+  setDeskTopVariant: (variantId: WoodFinishId) => void;
+  setDeskFrameVariant: (variantId: MetalFinishId) => void;
+
+  // 放置实例数组动作
+  addPlacedItemAt: (skuId: string, rawX: number, rawY: number) => string | null;
+  quickAddPlacedItem: (skuId: string) => string | null;
+  updatePlacedItemPosition: (
+    instanceId: string,
+    x: number,
+    y: number,
+    snappedTarget?: string
   ) => void;
-  setItemVariant: (sku_id: string, variantId: string) => void;
-  toggleItem: (sku_id: string) => void;
-  setItemQuantity: (sku_id: string, delta: number) => void;
-  setMountTarget: (sku_id: string, target: "pegboard" | "desk_top") => void;
-  updateItemPosition: (sku_id: string, pos: Position2D) => void;
-  autoArrangeLayout: () => void;
-  setActiveTab: (tab: "2d" | "3d") => void;
-  setSelectedSkuId: (sku_id: string | null) => void;
-  setBomCollapsed: (collapsed: boolean) => void;
-  clearGuardrailNotice: () => void;
+  updatePlacedItemVariant: (instanceId: string, variantId: string) => void;
+  duplicatePlacedItem: (instanceId: string) => void;
+  removePlacedItem: (instanceId: string) => void;
+  bringToFront: (instanceId: string) => void;
+
+  // 示范配置与重置
+  loadDemoPreset: () => void;
+  clearPlacedItems: () => void;
+
+  // 交互 UI 控制
+  setSelectedTarget: (target: SelectedTarget) => void;
+  setActiveDockTab: (tab: DockTabId) => void;
+  setBomDrawerOpen: (open: boolean) => void;
+  setPosterModalOpen: (open: boolean) => void;
+  clearStatusToast: () => void;
 }
 
-function buildInitialModules(): Record<string, ModuleSelection> {
-  const result: Record<string, ModuleSelection> = {};
-  for (const item of catalogData.items) {
-    result[item.sku_id] = {
-      sku_id: item.sku_id,
-      enabled: Boolean(item.defaultEnabled),
-      quantity: 1,
-      variantId: item.defaultVariantId,
-      position: { ...item.defaultPosition },
-      mountTarget: item.category === "headphone_hook" ? "pegboard" : undefined,
-    };
+let instanceSeq = 1;
+function makeInstanceId(skuId: string) {
+  instanceSeq += 1;
+  return `${skuId}-${Date.now().toString(36)}-${instanceSeq}`;
+}
+
+function getLayerBaseZ(skuId: string) {
+  const item = catalogItemsBySku[skuId];
+  if (!item) return 20;
+  if (item.category === "pegboard" || item.category === "overhead_shelf") return 14;
+  if (item.category === "pillar") return 18;
+  if (item.category === "monitor_riser") return 22;
+  if (
+    item.category === "headphone_hook" ||
+    item.category === "small_hook" ||
+    item.category === "storage_box"
+  ) {
+    return 32;
   }
-  return result;
+  return 26;
 }
 
-function clampPosition(pos: Position2D): Position2D {
-  return {
-    x: Math.round(Math.min(91, Math.max(9, pos.x)) * 10) / 10,
-    y: Math.round(Math.min(89, Math.max(11, pos.y)) * 10) / 10,
-  };
-}
+export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
+  sceneMode: "room",
+  isZooming: false,
+  roomPresetId: "limewash",
+  customRoomImageUrl: null,
+  customWallHex: null,
+  customWallIsDark: false,
 
-const wallSwatch = catalogData.roomSpec.referenceSwatches.find(
-  (s) => s.id === "wall"
-);
-const floorSwatch = catalogData.roomSpec.referenceSwatches.find(
-  (s) => s.id === "floor"
-);
-
-export const useDeskStore = create<DeskStoreState>((set, get) => ({
   deskLength: 220,
-  globalWood: "walnut",
-  globalMetal: "matte_black",
-  moodSwatches: {
-    wallHex: wallSwatch?.defaultHex ?? "#DFD8CC",
-    wallLabel: wallSwatch?.presets[0]?.label ?? "暖灰石灰壁",
-    floorHex: floorSwatch?.defaultHex ?? "#A68868",
-    floorLabel: floorSwatch?.presets[0]?.label ?? "烟熏橡木地板",
-  },
-  modules: buildInitialModules(),
-  activeTab: "2d",
-  selectedSkuId: null,
-  bomCollapsed: false,
-  guardrailNotice: null,
-  autoArrangeTick: 0,
-  lastTransitionReason: null,
+  deskTopVariantId: "walnut",
+  deskFrameVariantId: "matte_black",
+
+  placedItems: [],
+  nextZIndex: 40,
+  selectedTarget: null,
+  activeDockTab: "pillars_frames",
+
+  lastDroppedInstanceId: null,
+  statusToast: null,
+
+  bomDrawerOpen: false,
+  posterModalOpen: false,
+
+  setSceneMode: (mode) =>
+    set({ sceneMode: mode, selectedTarget: null }),
+  setIsZooming: (zooming) => set({ isZooming: zooming }),
+
+  setRoomPreset: (id) =>
+    set({
+      roomPresetId: id,
+      customRoomImageUrl: null,
+      customWallHex: null,
+      customWallIsDark: Boolean(getRoomPreset(id).isDarkWall),
+    }),
+
+  setCustomRoomPhoto: (dataUrl, wallHex, isDark) =>
+    set({
+      customRoomImageUrl: dataUrl,
+      customWallHex: wallHex,
+      customWallIsDark: isDark,
+      statusToast: `已提取房间墙面色 ${wallHex}`,
+    }),
+
+  clearCustomRoomPhoto: () =>
+    set({
+      customRoomImageUrl: null,
+      customWallHex: null,
+    }),
 
   setDeskLength: (length) =>
     set((state) => {
-      const targetSku = length === 210 ? "RND-TOP-210" : "RND-TOP-220";
-      const otherSku = length === 210 ? "RND-TOP-220" : "RND-TOP-210";
-      const otherModule = state.modules[otherSku];
-      const targetModule = state.modules[targetSku];
-
+      const bounds = getDeskBounds(length);
+      const clampedItems = state.placedItems.map((p) => {
+        const item = catalogItemsBySku[p.skuId];
+        if (
+          item?.snapBehavior === "desk_edge_pillar" ||
+          item?.snapBehavior === "desk_surface"
+        ) {
+          return {
+            ...p,
+            x: Math.min(bounds.right - 3, Math.max(bounds.left + 3, p.x)),
+          };
+        }
+        return p;
+      });
       return {
         deskLength: length,
-        guardrailNotice: null,
-        lastTransitionReason: "color",
-        modules: {
-          ...state.modules,
-          [otherSku]: {
-            ...otherModule,
-            enabled: false,
-          },
-          [targetSku]: {
-            ...targetModule,
-            enabled: true,
-            variantId: state.globalWood,
-            position: otherModule?.enabled
-              ? { ...otherModule.position }
-              : { ...targetModule.position },
-          },
-        },
+        placedItems: clampedItems,
       };
     }),
 
-  setGlobalWood: (wood) =>
-    set((state) => {
-      const updated = { ...state.modules };
-      for (const item of catalogData.items) {
-        const mod = updated[item.sku_id];
-        if (!mod) continue;
-        const hasRequestedWood = item.variants.some((v) => v.id === wood);
-        if (hasRequestedWood) {
-          updated[item.sku_id] = { ...mod, variantId: wood };
-        } else if (
-          item.category === "overhead_shelf" ||
-          item.category === "desk_tray"
-        ) {
-          // 悬浮层板与托盘仅提供胡桃木与哑光黑；切至浅橡木时自动切换为哑光黑金属以保持搭配协调
-          const fallbackBlack = item.variants.find(
-            (v) => v.id === "matte_black"
-          );
-          if (fallbackBlack && wood === "oak") {
-            updated[item.sku_id] = { ...mod, variantId: fallbackBlack.id };
-          }
-        }
-      }
-      return {
-        globalWood: wood,
-        modules: updated,
-        lastTransitionReason: "color",
-      };
-    }),
+  setDeskTopVariant: (variantId) => set({ deskTopVariantId: variantId }),
+  setDeskFrameVariant: (variantId) => set({ deskFrameVariantId: variantId }),
 
-  setGlobalMetal: (metal) =>
-    set((state) => {
-      const updated = { ...state.modules };
-      for (const item of catalogData.items) {
-        const mod = updated[item.sku_id];
-        if (!mod) continue;
-        const isWoodFirst =
-          item.category === "desk_top" ||
-          item.category === "monitor_riser" ||
-          item.category === "overhead_shelf" ||
-          item.category === "desk_tray";
-        if (isWoodFirst) continue;
-        const hasRequestedMetal = item.variants.some((v) => v.id === metal);
-        if (hasRequestedMetal) {
-          updated[item.sku_id] = { ...mod, variantId: metal };
-        }
-      }
-      return {
-        globalMetal: metal,
-        modules: updated,
-        lastTransitionReason: "color",
-      };
-    }),
+  addPlacedItemAt: (skuId, rawX, rawY) => {
+    const item = catalogItemsBySku[skuId];
+    if (!item) return null;
 
-  setMoodSwatch: (key, hex, label) =>
-    set((state) => ({
-      moodSwatches:
-        key === "wall"
-          ? {
-              ...state.moodSwatches,
-              wallHex: hex,
-              wallLabel: label ?? "自定义墙面色",
-            }
-          : {
-              ...state.moodSwatches,
-              floorHex: hex,
-              floorLabel: label ?? "自定义地板色",
-            },
-      lastTransitionReason: "color",
-    })),
-
-  setItemVariant: (sku_id, variantId) =>
-    set((state) => ({
-      modules: {
-        ...state.modules,
-        [sku_id]: {
-          ...state.modules[sku_id],
-          variantId,
-        },
-      },
-      lastTransitionReason: "color",
-    })),
-
-  toggleItem: (sku_id) => {
-    const state = get();
-    const item = catalogItemsBySku[sku_id];
-    const current = state.modules[sku_id];
-    if (!item || !current) return;
-
-    const nextEnabled = !current.enabled;
-    const pegboardEnabled = state.modules["RND-PEG-8040"]?.enabled ?? false;
-    const activeDeskTopSku =
-      state.deskLength === 210 ? "RND-TOP-210" : "RND-TOP-220";
-    const deskTopEnabled = state.modules[activeDeskTopSku]?.enabled ?? false;
-
-    // 防呆 1：开启耳机挂架时必须依赖洞洞板或桌板
-    if (nextEnabled && item.category === "headphone_hook") {
-      if (!pegboardEnabled && !deskTopEnabled) {
-        set({
-          guardrailNotice:
-            "防呆校验：耳机挂架需挂载于「模块化洞洞板」或夹持在「桌板」边缘，请先开启其中至少一项。",
-        });
-        return;
-      }
+    // 底座类（桌板/桌架）点击时直接应用材质或高亮提示，不重复堆叠底座
+    if (item.category === "desk_top") {
+      const length = skuId === "RND-TOP-210" ? 210 : 220;
       set({
-        guardrailNotice: pegboardEnabled
-          ? null
-          : "提示：当前未启用洞洞板，耳机挂架将默认以桌板边缘夹持方式安装。",
-        lastTransitionReason: "item",
-        modules: {
-          ...state.modules,
-          [sku_id]: {
-            ...current,
-            enabled: true,
-            quantity: Math.max(1, current.quantity),
-            mountTarget: pegboardEnabled ? "pegboard" : "desk_top",
-          },
-        },
+        deskLength: length,
+        selectedTarget: { type: "desk_top" },
+        statusToast: `已切换为 ${length}cm 实木桌板`,
       });
-      return;
+      return null;
+    }
+    if (item.category === "desk_frame") {
+      set({
+        selectedTarget: { type: "desk_frame" },
+        statusToast: "已选中底座承重桌架，可点击胶囊切换黑/银金属",
+      });
+      return null;
     }
 
-    // 防呆 2：关闭洞洞板时，若耳机挂架正在使用洞洞板挂载，自动回退至桌板或收起
-    if (!nextEnabled && item.category === "pegboard") {
-      const hookMod = state.modules["RND-HOK-01"];
-      if (hookMod?.enabled) {
-        if (deskTopEnabled) {
-          set({
-            guardrailNotice:
-              "防呆校验：洞洞板已关闭，「便携耳机挂架」已自动切换为桌板边缘夹持安装。",
-            lastTransitionReason: "item",
-            modules: {
-              ...state.modules,
-              [sku_id]: { ...current, enabled: false },
-              "RND-HOK-01": { ...hookMod, mountTarget: "desk_top" },
-            },
-          });
-          return;
-        } else {
-          set({
-            guardrailNotice:
-              "防呆校验：洞洞板与桌板均已关闭，依赖挂载的「便携耳机挂架」已同步收起。",
-            lastTransitionReason: "item",
-            modules: {
-              ...state.modules,
-              [sku_id]: { ...current, enabled: false },
-              "RND-HOK-01": { ...hookMod, enabled: false },
-            },
-          });
-          return;
-        }
-      }
-    }
+    const state = get();
+    const snapped = computeSnapPosition(
+      skuId,
+      rawX,
+      rawY,
+      state.deskLength,
+      state.placedItems
+    );
 
-    // 防呆 3：关闭桌板时，若耳机挂架仅依赖桌板则切换至洞洞板或收起
-    if (!nextEnabled && item.category === "desk_top") {
-      const hookMod = state.modules["RND-HOK-01"];
-      if (hookMod?.enabled && !pegboardEnabled) {
-        set({
-          guardrailNotice:
-            "防呆校验：桌板与洞洞板均已关闭，依赖挂载的「便携耳机挂架」已自动收起。",
-          lastTransitionReason: "item",
-          modules: {
-            ...state.modules,
-            [sku_id]: { ...current, enabled: false },
-            "RND-HOK-01": { ...hookMod, enabled: false },
-          },
-        });
-        return;
-      }
-      if (hookMod?.enabled && pegboardEnabled && hookMod.mountTarget === "desk_top") {
-        set({
-          guardrailNotice:
-            "防呆校验：桌板已关闭，「便携耳机挂架」已自动改挂至模块化洞洞板。",
-          lastTransitionReason: "item",
-          modules: {
-            ...state.modules,
-            [sku_id]: { ...current, enabled: false },
-            "RND-HOK-01": { ...hookMod, mountTarget: "pegboard" },
-          },
-        });
-        return;
-      }
-    }
+    const instanceId = makeInstanceId(skuId);
+    const zIndex = Math.max(getLayerBaseZ(skuId), state.nextZIndex);
+    const newItem: PlacedItem = {
+      instanceId,
+      skuId,
+      variantId: item.defaultVariantId,
+      x: snapped.x,
+      y: snapped.y,
+      zIndex,
+      scale: 1,
+      snappedTarget: snapped.snappedTarget,
+    };
 
     set({
-      guardrailNotice: null,
-      lastTransitionReason: "item",
-      modules: {
-        ...state.modules,
-        [sku_id]: {
-          ...current,
-          enabled: nextEnabled,
-          quantity: nextEnabled ? Math.max(1, current.quantity) : current.quantity,
-        },
-      },
+      placedItems: [...state.placedItems, newItem],
+      nextZIndex: zIndex + 1,
+      selectedTarget: { type: "instance", instanceId },
+      lastDroppedInstanceId: instanceId,
+      statusToast: snapped.snappedTarget ?? `已放置 ${item.shortName}`,
+    });
+
+    return instanceId;
+  },
+
+  quickAddPlacedItem: (skuId) => {
+    const item = catalogItemsBySku[skuId];
+    if (!item) return null;
+
+    if (item.category === "desk_top") {
+      const length = skuId === "RND-TOP-210" ? 210 : 220;
+      set({
+        deskLength: length,
+        selectedTarget: { type: "desk_top" },
+        statusToast: `已切换为 ${length}cm 实木桌板`,
+      });
+      return null;
+    }
+    if (item.category === "desk_frame") {
+      set({
+        selectedTarget: { type: "desk_frame" },
+        statusToast: "已选中底座承重桌架",
+      });
+      return null;
+    }
+
+    const state = get();
+    const snapped = getSmartClickPlacement(
+      skuId,
+      state.deskLength,
+      state.placedItems
+    );
+
+    const instanceId = makeInstanceId(skuId);
+    const zIndex = Math.max(getLayerBaseZ(skuId), state.nextZIndex);
+    const newItem: PlacedItem = {
+      instanceId,
+      skuId,
+      variantId: item.defaultVariantId,
+      x: snapped.x,
+      y: snapped.y,
+      zIndex,
+      scale: 1,
+      snappedTarget: snapped.snappedTarget,
+    };
+
+    set({
+      placedItems: [...state.placedItems, newItem],
+      nextZIndex: zIndex + 1,
+      selectedTarget: { type: "instance", instanceId },
+      lastDroppedInstanceId: instanceId,
+      statusToast: snapped.snappedTarget ?? `已放置 ${item.shortName}`,
+    });
+
+    return instanceId;
+  },
+
+  updatePlacedItemPosition: (instanceId, x, y, snappedTarget) =>
+    set((state) => ({
+      placedItems: state.placedItems.map((p) =>
+        p.instanceId === instanceId
+          ? {
+              ...p,
+              x,
+              y,
+              snappedTarget: snappedTarget ?? p.snappedTarget,
+            }
+          : p
+      ),
+      statusToast: snappedTarget ?? state.statusToast,
+    })),
+
+  updatePlacedItemVariant: (instanceId, variantId) =>
+    set((state) => ({
+      placedItems: state.placedItems.map((p) =>
+        p.instanceId === instanceId ? { ...p, variantId } : p
+      ),
+    })),
+
+  duplicatePlacedItem: (instanceId) => {
+    const state = get();
+    const src = state.placedItems.find((p) => p.instanceId === instanceId);
+    if (!src) return;
+    const snapped = computeSnapPosition(
+      src.skuId,
+      src.x + 5,
+      src.y,
+      state.deskLength,
+      state.placedItems
+    );
+    const copyId = makeInstanceId(src.skuId);
+    const nextZ = state.nextZIndex + 1;
+    const copyItem: PlacedItem = {
+      ...src,
+      instanceId: copyId,
+      x: snapped.x,
+      y: snapped.y,
+      zIndex: nextZ,
+      snappedTarget: snapped.snappedTarget,
+    };
+    set({
+      placedItems: [...state.placedItems, copyItem],
+      nextZIndex: nextZ,
+      selectedTarget: { type: "instance", instanceId: copyId },
+      lastDroppedInstanceId: copyId,
+      statusToast: "已复制同款模块",
     });
   },
 
-  setItemQuantity: (sku_id, delta) =>
-    set((state) => {
-      const item = catalogItemsBySku[sku_id];
-      const current = state.modules[sku_id];
-      if (!item || !current) return state;
-
-      const nextQty = Math.max(0, Math.min(4, (current.enabled ? current.quantity : 0) + delta));
-      if (nextQty === 0) {
-        return {
-          lastTransitionReason: "item",
-          modules: {
-            ...state.modules,
-            [sku_id]: { ...current, enabled: false, quantity: 1 },
-          },
-        };
-      }
-      return {
-        guardrailNotice: null,
-        lastTransitionReason: "item",
-        modules: {
-          ...state.modules,
-          [sku_id]: { ...current, enabled: true, quantity: nextQty },
-        },
-      };
-    }),
-
-  setMountTarget: (sku_id, target) =>
-    set((state) => {
-      const pegboardEnabled = state.modules["RND-PEG-8040"]?.enabled ?? false;
-      const activeDeskTopSku =
-        state.deskLength === 210 ? "RND-TOP-210" : "RND-TOP-220";
-      const deskTopEnabled = state.modules[activeDeskTopSku]?.enabled ?? false;
-
-      if (target === "pegboard" && !pegboardEnabled) {
-        return {
-          guardrailNotice: "防呆校验：请先开启「模块化洞洞板」，才可切换为洞洞板挂载。",
-        };
-      }
-      if (target === "desk_top" && !deskTopEnabled) {
-        return {
-          guardrailNotice: "防呆校验：请先开启「桌板」，才可切换为桌板边缘夹持。",
-        };
-      }
-
-      return {
-        guardrailNotice: null,
-        modules: {
-          ...state.modules,
-          [sku_id]: {
-            ...state.modules[sku_id],
-            mountTarget: target,
-          },
-        },
-      };
-    }),
-
-  updateItemPosition: (sku_id, pos) =>
+  removePlacedItem: (instanceId) =>
     set((state) => ({
-      modules: {
-        ...state.modules,
-        [sku_id]: {
-          ...state.modules[sku_id],
-          position: clampPosition(pos),
-        },
-      },
+      placedItems: state.placedItems.filter((p) => p.instanceId !== instanceId),
+      selectedTarget:
+        state.selectedTarget?.type === "instance" &&
+        state.selectedTarget.instanceId === instanceId
+          ? null
+          : state.selectedTarget,
     })),
 
-  autoArrangeLayout: () =>
+  bringToFront: (instanceId) =>
     set((state) => {
-      const updated = { ...state.modules };
-      for (const item of catalogData.items) {
-        if (updated[item.sku_id]) {
-          updated[item.sku_id] = {
-            ...updated[item.sku_id],
-            position: { ...item.defaultPosition },
-          };
-        }
-      }
+      const nextZ = state.nextZIndex + 1;
       return {
-        modules: updated,
-        autoArrangeTick: state.autoArrangeTick + 1,
-        lastTransitionReason: "layout",
-        guardrailNotice: null,
+        nextZIndex: nextZ,
+        placedItems: state.placedItems.map((p) =>
+          p.instanceId === instanceId ? { ...p, zIndex: nextZ } : p
+        ),
       };
     }),
 
-  setActiveTab: (tab) => set({ activeTab: tab }),
-  setSelectedSkuId: (sku_id) => set({ selectedSkuId: sku_id }),
-  setBomCollapsed: (collapsed) => set({ bomCollapsed: collapsed }),
-  clearGuardrailNotice: () => set({ guardrailNotice: null }),
+  loadDemoPreset: () =>
+    set(() => {
+      const demo: PlacedItem[] = [
+        {
+          instanceId: makeInstanceId("RND-PIL-SLIM"),
+          skuId: "RND-PIL-SLIM",
+          variantId: "matte_black",
+          x: 18.5,
+          y: 65.5,
+          zIndex: 18,
+          scale: 1,
+          snappedTarget: "已贴合桌面上沿立起",
+        },
+        {
+          instanceId: makeInstanceId("RND-PIL-SLIM"),
+          skuId: "RND-PIL-SLIM",
+          variantId: "matte_black",
+          x: 35.5,
+          y: 65.5,
+          zIndex: 18,
+          scale: 1,
+          snappedTarget: "已贴合桌面上沿立起",
+        },
+        {
+          instanceId: makeInstanceId("RND-SHF-100"),
+          skuId: "RND-SHF-100",
+          variantId: "walnut",
+          x: 27,
+          y: 38.5,
+          zIndex: 20,
+          scale: 1,
+          snappedTarget: "已对齐立柱区间",
+        },
+        {
+          instanceId: makeInstanceId("RND-PEG-8040"),
+          skuId: "RND-PEG-8040",
+          variantId: "matte_black",
+          x: 74,
+          y: 41,
+          zIndex: 15,
+          scale: 1,
+          snappedTarget: "已贴合墙面",
+        },
+        {
+          instanceId: makeInstanceId("RND-HOK-01"),
+          skuId: "RND-HOK-01",
+          variantId: "brushed_silver",
+          x: 69,
+          y: 43,
+          zIndex: 32,
+          scale: 1,
+          snappedTarget: "已挂载至洞洞板",
+        },
+        {
+          instanceId: makeInstanceId("RND-BOX-ORG"),
+          skuId: "RND-BOX-ORG",
+          variantId: "warm_white",
+          x: 78.5,
+          y: 38,
+          zIndex: 32,
+          scale: 1,
+          snappedTarget: "已挂载至洞洞板",
+        },
+        {
+          instanceId: makeInstanceId("RND-PLT-MINI"),
+          skuId: "RND-PLT-MINI",
+          variantId: "terracotta",
+          x: 24,
+          y: 37,
+          zIndex: 28,
+          scale: 1,
+          snappedTarget: "已贴合悬浮层板",
+        },
+        {
+          instanceId: makeInstanceId("RND-RSR-120"),
+          skuId: "RND-RSR-120",
+          variantId: "walnut",
+          x: 52,
+          y: 65.5,
+          zIndex: 22,
+          scale: 1,
+          snappedTarget: "已贴合桌面",
+        },
+        {
+          instanceId: makeInstanceId("RND-OWN-MONITOR"),
+          skuId: "RND-OWN-MONITOR",
+          variantId: "matte_black",
+          x: 52,
+          y: 61.6,
+          zIndex: 29,
+          scale: 1,
+          snappedTarget: "已贴合增高架台面",
+        },
+        {
+          instanceId: makeInstanceId("RND-LMP-WARM"),
+          skuId: "RND-LMP-WARM",
+          variantId: "matte_black",
+          x: 24,
+          y: 65.5,
+          zIndex: 30,
+          scale: 1,
+          snappedTarget: "已贴合桌面",
+        },
+        {
+          instanceId: makeInstanceId("RND-TRY-01"),
+          skuId: "RND-TRY-01",
+          variantId: "walnut",
+          x: 71,
+          y: 65.5,
+          zIndex: 27,
+          scale: 1,
+          snappedTarget: "已贴合桌面",
+        },
+        {
+          instanceId: makeInstanceId("RND-OWN-MARSHALL"),
+          skuId: "RND-OWN-MARSHALL",
+          variantId: "cream_brass",
+          x: 80.5,
+          y: 65.5,
+          zIndex: 30,
+          scale: 1,
+          snappedTarget: "已贴合桌面",
+        },
+      ];
+      return {
+        sceneMode: "desk",
+        deskLength: 220,
+        deskTopVariantId: "walnut",
+        deskFrameVariantId: "matte_black",
+        placedItems: demo,
+        nextZIndex: 55,
+        selectedTarget: null,
+        lastDroppedInstanceId: null,
+        statusToast: "已加载示范：暖工业双人电竞桌",
+      };
+    }),
+
+  clearPlacedItems: () =>
+    set({
+      placedItems: [],
+      selectedTarget: null,
+      lastDroppedInstanceId: null,
+      statusToast: "画布已清空，可重新自由放置模块",
+    }),
+
+  setSelectedTarget: (target) => set({ selectedTarget: target }),
+  setActiveDockTab: (tab) => set({ activeDockTab: tab }),
+  setBomDrawerOpen: (open) => set({ bomDrawerOpen: open }),
+  setPosterModalOpen: (open) => set({ posterModalOpen: open }),
+  clearStatusToast: () => set({ statusToast: null }),
 }));
 
-export function computeDeskSummary(
-  modules: Record<string, ModuleSelection>,
-  deskLength: 210 | 220
-) {
-  const activeDeskTopSku = deskLength === 210 ? "RND-TOP-210" : "RND-TOP-220";
-  const deskTopEnabled = modules[activeDeskTopSku]?.enabled ?? false;
-  const pegboardEnabled = modules["RND-PEG-8040"]?.enabled ?? false;
+export interface BomLineItem {
+  key: string;
+  skuId: string;
+  name: string;
+  variantId: string;
+  variantLabel: string;
+  colorHex: string;
+  dimensionsCm: { w: number; d: number; h: number };
+  unitPriceUsd: number;
+  quantity: number;
+  subtotalUsd: number;
+  isOwnedPlaceholder: boolean;
+  isBaseStructure: boolean;
+  instanceIds: string[];
+}
 
-  let overheadWidthCm = 0;
-  let surfaceWidthCm = 0;
-  let totalPriceUsd = 0;
-  let activeCount = 0;
-  const activeItems: Array<{
-    item: (typeof catalogData.items)[number];
-    selection: ModuleSelection;
-  }> = [];
+export function computeBomSummary(state: {
+  deskLength: 210 | 220;
+  deskTopVariantId: WoodFinishId;
+  deskFrameVariantId: MetalFinishId;
+  placedItems: PlacedItem[];
+}) {
+  const lines: BomLineItem[] = [];
+  const topSku = state.deskLength === 210 ? "RND-TOP-210" : "RND-TOP-220";
+  const topItem = catalogItemsBySku[topSku];
+  const frameItem = catalogItemsBySku["RND-FRM-DUAL"];
 
-  for (const item of catalogData.items) {
-    const sel = modules[item.sku_id];
-    if (!sel || !sel.enabled) continue;
-    activeItems.push({ item, selection: sel });
-    activeCount += sel.quantity;
+  if (topItem) {
+    const v =
+      topItem.variants.find((x) => x.id === state.deskTopVariantId) ??
+      topItem.variants[0];
+    lines.push({
+      key: `${topSku}:${v.id}`,
+      skuId: topSku,
+      name: topItem.name,
+      variantId: v.id,
+      variantLabel: v.label,
+      colorHex: v.colorHex,
+      dimensionsCm: topItem.dimensionsCm,
+      unitPriceUsd: topItem.priceUsd,
+      quantity: 1,
+      subtotalUsd: topItem.priceUsd,
+      isOwnedPlaceholder: false,
+      isBaseStructure: true,
+      instanceIds: [],
+    });
+  }
 
-    if (!item.isOwnedPlaceholder) {
-      totalPriceUsd += item.priceUsd * sel.quantity;
+  if (frameItem) {
+    const v =
+      frameItem.variants.find((x) => x.id === state.deskFrameVariantId) ??
+      frameItem.variants[0];
+    lines.push({
+      key: `${frameItem.sku_id}:${v.id}`,
+      skuId: frameItem.sku_id,
+      name: frameItem.name,
+      variantId: v.id,
+      variantLabel: v.label,
+      colorHex: v.colorHex,
+      dimensionsCm: frameItem.dimensionsCm,
+      unitPriceUsd: frameItem.priceUsd,
+      quantity: 1,
+      subtotalUsd: frameItem.priceUsd,
+      isOwnedPlaceholder: false,
+      isBaseStructure: true,
+      instanceIds: [],
+    });
+  }
+
+  const grouped = new Map<string, BomLineItem>();
+  for (const placed of state.placedItems) {
+    const item = catalogItemsBySku[placed.skuId];
+    if (!item) continue;
+    const v =
+      item.variants.find((x) => x.id === placed.variantId) ?? item.variants[0];
+    const key = `${placed.skuId}:${v.id}`;
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.quantity += 1;
+      existing.subtotalUsd = item.isOwnedPlaceholder
+        ? 0
+        : existing.unitPriceUsd * existing.quantity;
+      existing.instanceIds.push(placed.instanceId);
+    } else {
+      grouped.set(key, {
+        key,
+        skuId: placed.skuId,
+        name: item.name,
+        variantId: v.id,
+        variantLabel: v.label,
+        colorHex: v.colorHex,
+        dimensionsCm: item.dimensionsCm,
+        unitPriceUsd: item.priceUsd,
+        quantity: 1,
+        subtotalUsd: item.isOwnedPlaceholder ? 0 : item.priceUsd,
+        isOwnedPlaceholder: Boolean(item.isOwnedPlaceholder),
+        isBaseStructure: false,
+        instanceIds: [placed.instanceId],
+      });
     }
-    if (item.zone === "overhead") {
-      overheadWidthCm += item.dimensionsCm.w * sel.quantity;
-    } else if (item.zone === "surface") {
-      surfaceWidthCm += item.dimensionsCm.w * sel.quantity;
-    }
   }
 
-  const warnings: ValidationNotice[] = [];
-
-  if (!deskTopEnabled && activeItems.some((entry) => entry.item.zone === "surface" || entry.item.zone === "overhead")) {
-    warnings.push({
-      id: "missing-desk-top",
-      level: "gentle",
-      title: "桌板暂未开启",
-      detail: "当前包含台面或上方挂载模块，建议开启 210cm / 220cm 桌板作为基础承托面。",
-    });
-  }
-
-  if (overheadWidthCm > deskLength) {
-    warnings.push({
-      id: "overhead-width-overflow",
-      level: "gentle",
-      title: "上方立面组件总宽超出桌板长度",
-      detail: `当前上方组件（洞洞板/层板）总宽 ${overheadWidthCm}cm，已超过所选 ${deskLength}cm 桌板（超出 ${overheadWidthCm - deskLength}cm），建议切换 220cm 桌板或减少叠加件。`,
-    });
-  }
-
-  if (surfaceWidthCm > deskLength) {
-    warnings.push({
-      id: "surface-width-overflow",
-      level: "gentle",
-      title: "桌面陈列组件总宽超出桌板长度",
-      detail: `当前台面组件总宽 ${surfaceWidthCm}cm，已超过所选 ${deskLength}cm 桌板（超出 ${surfaceWidthCm - deskLength}cm），部分摆件建议收归洞洞板或调整数量。`,
-    });
-  }
-
-  const hookSel = modules["RND-HOK-01"];
-  if (hookSel?.enabled && !pegboardEnabled && deskTopEnabled) {
-    warnings.push({
-      id: "hook-desk-edge",
-      level: "info",
-      title: "耳机挂架以桌板边缘夹持",
-      detail: "未启用洞洞板，耳机挂架将安装于桌板侧边；开启洞洞板后可改为立面磁吸挂载。",
-    });
-  }
-
-  const roomWidthCm = Math.round(catalogData.roomSpec.dimensionsM.w * 100);
-  const walkwayRemainingCm = roomWidthCm - deskLength;
+  const allLines = [...lines, ...grouped.values()];
+  const totalPriceUsd = allLines.reduce((acc, l) => acc + l.subtotalUsd, 0);
+  const totalPieces = allLines.reduce((acc, l) => acc + l.quantity, 0);
 
   return {
-    activeItems,
-    activeCount,
+    lines: allLines,
     totalPriceUsd,
-    overheadWidthCm,
-    surfaceWidthCm,
-    deskLength,
-    deskTopEnabled,
-    pegboardEnabled,
-    roomWidthCm,
-    walkwayRemainingCm,
-    warnings,
+    totalPieces,
+    placedCount: state.placedItems.length,
   };
 }
