@@ -2,7 +2,16 @@
 
 import { create } from "zustand";
 import { catalogItemsBySku, getRoomPreset } from "@/lib/catalog";
-import { computeSnapPosition, getDeskBounds, getSmartClickPlacement } from "@/lib/snapping";
+import { computeSnapPosition, getSmartClickPlacement } from "@/lib/snapping";
+import type {
+  AiRecommendationOption,
+  DeskSpanCm,
+  MountMode,
+  PillarHeightCm,
+  WallBaySpec,
+  WallModule,
+  WallModuleType,
+} from "@/lib/supply-chain";
 import type {
   DockTabId,
   MetalFinishId,
@@ -16,6 +25,8 @@ export interface PlacedItem {
   variantId: string;
   x: number;
   y: number;
+  xCm: number;
+  zCm: number;
   zIndex: number;
   scale: number;
   snappedTarget?: string;
@@ -23,21 +34,35 @@ export interface PlacedItem {
 
 export type SelectedTarget =
   | { type: "instance"; instanceId: string }
+  | { type: "wall_module"; moduleId: string }
   | { type: "desk_top" }
   | { type: "desk_frame" }
   | null;
 
+export type StudioMode = "build" | "ai_design" | "supply_trace";
+export type CameraPreset = "hero" | "front" | "detail" | "wide";
+
 interface DeskGameStoreState {
   sceneMode: "room" | "desk";
+  studioMode: StudioMode;
+  cameraPreset: CameraPreset;
+  showRulers: boolean;
+  lampOn: boolean;
   isZooming: boolean;
+
   roomPresetId: RoomPreset["id"];
   customRoomImageUrl: string | null;
   customWallHex: string | null;
   customWallIsDark: boolean;
 
-  deskLength: 210 | 220;
+  deskLength: DeskSpanCm;
   deskTopVariantId: WoodFinishId;
   deskFrameVariantId: MetalFinishId;
+
+  mountMode: MountMode;
+  pillarHeightCm: PillarHeightCm;
+  wallBays: WallBaySpec[];
+  wallModules: WallModule[];
 
   placedItems: PlacedItem[];
   nextZIndex: number;
@@ -49,20 +74,42 @@ interface DeskGameStoreState {
 
   bomDrawerOpen: boolean;
   posterModalOpen: boolean;
+  panelOpen: boolean;
+  posterSnapshotDataUrl: string | null;
+  captureRequestedAt: number;
 
-  // 场景与房间氛围动作
+  // 视角与模式控制
   setSceneMode: (mode: "room" | "desk") => void;
+  setStudioMode: (mode: StudioMode) => void;
+  setCameraPreset: (preset: CameraPreset) => void;
+  setShowRulers: (show: boolean) => void;
+  setLampOn: (on: boolean) => void;
   setIsZooming: (zooming: boolean) => void;
+
+  // 房间背景控制
   setRoomPreset: (id: RoomPreset["id"]) => void;
   setCustomRoomPhoto: (dataUrl: string, wallHex: string, isDark: boolean) => void;
   clearCustomRoomPhoto: () => void;
 
   // 桌板底座动作
-  setDeskLength: (length: 210 | 220) => void;
+  setDeskLength: (length: DeskSpanCm) => void;
   setDeskTopVariant: (variantId: WoodFinishId) => void;
   setDeskFrameVariant: (variantId: MetalFinishId) => void;
 
-  // 放置实例数组动作
+  // 墙面轨道参数化动作
+  setMountMode: (mode: MountMode) => void;
+  setPillarHeightCm: (heightCm: PillarHeightCm) => void;
+  setWallBayLayout: (bays: WallBaySpec[]) => void;
+  addWallModule: (bayIndex: number, type: WallModuleType) => void;
+  moveWallModuleY: (moduleId: string, deltaCm: number) => void;
+  toggleWallModuleOpen: (moduleId: string) => void;
+  updateWallModuleFinish: (
+    moduleId: string,
+    finishId: WoodFinishId | MetalFinishId | "warm_white"
+  ) => void;
+  removeWallModule: (moduleId: string) => void;
+
+  // 桌面与挂件实例动作
   addPlacedItemAt: (skuId: string, rawX: number, rawY: number) => string | null;
   quickAddPlacedItem: (skuId: string) => string | null;
   updatePlacedItemPosition: (
@@ -71,70 +118,191 @@ interface DeskGameStoreState {
     y: number,
     snappedTarget?: string
   ) => void;
+  updatePlacedItem3D: (instanceId: string, xCm: number, zCm: number) => void;
   updatePlacedItemVariant: (instanceId: string, variantId: string) => void;
   duplicatePlacedItem: (instanceId: string) => void;
   removePlacedItem: (instanceId: string) => void;
   bringToFront: (instanceId: string) => void;
 
-  // 示范配置与重置
+  // AI 推荐整套应用 & 示范预设
+  applyAiRecommendation: (opt: AiRecommendationOption) => void;
   loadDemoPreset: () => void;
   clearPlacedItems: () => void;
 
-  // 交互 UI 控制
+  // UI 控制与海报截图
   setSelectedTarget: (target: SelectedTarget) => void;
   setActiveDockTab: (tab: DockTabId) => void;
   setBomDrawerOpen: (open: boolean) => void;
   setPosterModalOpen: (open: boolean) => void;
+  setPanelOpen: (open: boolean) => void;
+  requestPosterCapture: () => void;
+  setPosterSnapshotDataUrl: (dataUrl: string | null) => void;
   clearStatusToast: () => void;
 }
 
-let instanceSeq = 1;
-function makeInstanceId(skuId: string) {
+let instanceSeq = 10;
+function makeInstanceId(prefix: string) {
   instanceSeq += 1;
-  return `${skuId}-${Date.now().toString(36)}-${instanceSeq}`;
+  return `${prefix}-${Date.now().toString(36)}-${instanceSeq}`;
 }
 
-function getLayerBaseZ(skuId: string) {
-  const item = catalogItemsBySku[skuId];
-  if (!item) return 20;
-  if (item.category === "pegboard" || item.category === "overhead_shelf") return 14;
-  if (item.category === "pillar") return 18;
-  if (item.category === "monitor_riser") return 22;
-  if (
-    item.category === "headphone_hook" ||
-    item.category === "small_hook" ||
-    item.category === "storage_box"
-  ) {
-    return 32;
-  }
-  return 26;
+function makeDefaultWallModules(): WallModule[] {
+  return [
+    { id: "wm-1", bayIndex: 0, type: "shelf", yCm: 138 },
+    { id: "wm-2", bayIndex: 0, type: "glass_cabinet", yCm: 174, isOpen: false },
+    { id: "wm-3", bayIndex: 1, type: "pegboard", yCm: 148 },
+    { id: "wm-4", bayIndex: 1, type: "shelf", yCm: 186 },
+    { id: "wm-5", bayIndex: 2, type: "drawer_cabinet", yCm: 138, isOpen: false },
+    { id: "wm-6", bayIndex: 2, type: "shelf", yCm: 174 },
+  ];
+}
+
+function makeDefaultDesktopItems(): PlacedItem[] {
+  return [
+    {
+      instanceId: "init-riser-1",
+      skuId: "RND-RSR-120",
+      variantId: "birch",
+      x: 48,
+      y: 65.5,
+      xCm: -12,
+      zCm: -14,
+      zIndex: 22,
+      scale: 1,
+      snappedTarget: "已贴合桌面",
+    },
+    {
+      instanceId: "init-mon-1",
+      skuId: "RND-OWN-MONITOR",
+      variantId: "brushed_silver",
+      x: 48,
+      y: 61.6,
+      xCm: -12,
+      zCm: -16,
+      zIndex: 29,
+      scale: 1,
+      snappedTarget: "已贴合增高架台面",
+    },
+    {
+      instanceId: "init-lamp-1",
+      skuId: "RND-LMP-WARM",
+      variantId: "matte_black",
+      x: 24,
+      y: 65.5,
+      xCm: -78,
+      zCm: -14,
+      zIndex: 30,
+      scale: 1,
+      snappedTarget: "已贴合桌面",
+    },
+    {
+      instanceId: "init-tray-1",
+      skuId: "RND-TRY-01",
+      variantId: "walnut",
+      x: 68,
+      y: 65.5,
+      xCm: 36,
+      zCm: 8,
+      zIndex: 27,
+      scale: 1,
+      snappedTarget: "已贴合桌面",
+    },
+    {
+      instanceId: "init-plant-1",
+      skuId: "RND-PLT-MINI",
+      variantId: "terracotta",
+      x: 31,
+      y: 37,
+      xCm: -58,
+      zCm: 10,
+      zIndex: 28,
+      scale: 1,
+      snappedTarget: "已贴合桌面",
+    },
+    {
+      instanceId: "init-marshall-1",
+      skuId: "RND-OWN-MARSHALL",
+      variantId: "cream_brass",
+      x: 78,
+      y: 65.5,
+      xCm: 72,
+      zCm: -12,
+      zIndex: 30,
+      scale: 1,
+      snappedTarget: "已贴合桌面",
+    },
+    {
+      instanceId: "init-hook-1",
+      skuId: "RND-HOK-01",
+      variantId: "matte_black",
+      x: 69,
+      y: 43,
+      xCm: -18,
+      zCm: -34,
+      zIndex: 32,
+      scale: 1,
+      snappedTarget: "已挂载至洞洞板",
+    },
+    {
+      instanceId: "init-box-1",
+      skuId: "RND-BOX-ORG",
+      variantId: "warm_white",
+      x: 75,
+      y: 38,
+      xCm: 16,
+      zCm: -34,
+      zIndex: 32,
+      scale: 1,
+      snappedTarget: "已挂载至洞洞板",
+    },
+  ];
+}
+
+function deskSpanToLegacyWidth(d: DeskSpanCm): 210 | 220 {
+  return d >= 220 ? 220 : 210;
 }
 
 export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
-  sceneMode: "room",
+  sceneMode: "desk",
+  studioMode: "build",
+  cameraPreset: "hero",
+  showRulers: true,
+  lampOn: true,
   isZooming: false,
+
   roomPresetId: "limewash",
   customRoomImageUrl: null,
   customWallHex: null,
   customWallIsDark: false,
 
-  deskLength: 220,
-  deskTopVariantId: "walnut",
+  deskLength: 210,
+  deskTopVariantId: "birch",
   deskFrameVariantId: "matte_black",
 
-  placedItems: [],
-  nextZIndex: 40,
+  mountMode: "wall_track",
+  pillarHeightCm: 120,
+  wallBays: [{ widthCm: 60 }, { widthCm: 80 }, { widthCm: 60 }],
+  wallModules: makeDefaultWallModules(),
+
+  placedItems: makeDefaultDesktopItems(),
+  nextZIndex: 60,
   selectedTarget: null,
-  activeDockTab: "pillars_frames",
+  activeDockTab: "shelves_boards",
 
   lastDroppedInstanceId: null,
   statusToast: null,
 
   bomDrawerOpen: false,
   posterModalOpen: false,
+  panelOpen: true,
+  posterSnapshotDataUrl: null,
+  captureRequestedAt: 0,
 
-  setSceneMode: (mode) =>
-    set({ sceneMode: mode, selectedTarget: null }),
+  setSceneMode: (mode) => set({ sceneMode: mode, selectedTarget: null }),
+  setStudioMode: (mode) => set({ studioMode: mode }),
+  setCameraPreset: (preset) => set({ cameraPreset: preset }),
+  setShowRulers: (show) => set({ showRulers: show }),
+  setLampOn: (on) => set({ lampOn: on }),
   setIsZooming: (zooming) => set({ isZooming: zooming }),
 
   setRoomPreset: (id) =>
@@ -150,92 +318,179 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
       customRoomImageUrl: dataUrl,
       customWallHex: wallHex,
       customWallIsDark: isDark,
-      statusToast: `已提取房间墙面色 ${wallHex}`,
+      statusToast: "已将房间照融合至 3D 背景墙并采样光照色调",
     }),
 
   clearCustomRoomPhoto: () =>
-    set({
+    set((state) => ({
       customRoomImageUrl: null,
       customWallHex: null,
-    }),
+      customWallIsDark: Boolean(getRoomPreset(state.roomPresetId).isDarkWall),
+    })),
 
   setDeskLength: (length) =>
+    set({
+      deskLength: length,
+      statusToast: `桌板跨度已实时调整为 ${length}cm`,
+    }),
+
+  setDeskTopVariant: (variantId) =>
+    set((state) => ({
+      deskTopVariantId: variantId,
+      placedItems: state.placedItems.map((p) =>
+        p.skuId === "RND-RSR-120" ? { ...p, variantId } : p
+      ),
+      statusToast:
+        variantId === "birch"
+          ? "已切换：桦木海洋板（多层夹板切边）"
+          : variantId === "walnut"
+            ? "已切换：北美胡桃木哑光木蜡油"
+            : "已切换：北欧浅橡木",
+    })),
+
+  setDeskFrameVariant: (variantId) =>
+    set({
+      deskFrameVariantId: variantId,
+      statusToast:
+        variantId === "brushed_silver"
+          ? "金属结构已切换：拉丝阳极氧化铝"
+          : "金属结构已切换：哑光黑粉体烤漆",
+    }),
+
+  setMountMode: (mode) =>
+    set((state) => ({
+      mountMode: mode,
+      pillarHeightCm: mode === "floor_tension" ? 200 : state.pillarHeightCm === 200 ? 150 : state.pillarHeightCm,
+      statusToast:
+        mode === "floor_tension"
+          ? "已切换为免打孔顶天立地立柱体系（租房无损安装）"
+          : "已切换为铝创 606 风格壁挂梯柱系统",
+    })),
+
+  setPillarHeightCm: (heightCm) =>
+    set({
+      pillarHeightCm: heightCm,
+      statusToast: `已切换铝创加厚梯柱规格：${heightCm}cm`,
+    }),
+
+  setWallBayLayout: (bays) =>
     set((state) => {
-      const bounds = getDeskBounds(length);
-      const clampedItems = state.placedItems.map((p) => {
-        const item = catalogItemsBySku[p.skuId];
-        if (
-          item?.snapBehavior === "desk_edge_pillar" ||
-          item?.snapBehavior === "desk_surface"
-        ) {
-          return {
-            ...p,
-            x: Math.min(bounds.right - 3, Math.max(bounds.left + 3, p.x)),
-          };
-        }
-        return p;
-      });
+      const validModules = state.wallModules.filter(
+        (m) => m.bayIndex < bays.length
+      );
       return {
-        deskLength: length,
-        placedItems: clampedItems,
+        wallBays: bays,
+        wallModules: validModules,
+        selectedTarget: null,
+        statusToast: `墙面跨度已重排为 ${bays.map((b) => `${b.widthCm}cm`).join(" + ")}`,
       };
     }),
 
-  setDeskTopVariant: (variantId) => set({ deskTopVariantId: variantId }),
-  setDeskFrameVariant: (variantId) => set({ deskFrameVariantId: variantId }),
+  addWallModule: (bayIndex, type) =>
+    set((state) => {
+      const targetBay = Math.min(bayIndex, Math.max(0, state.wallBays.length - 1));
+      const existingInBay = state.wallModules.filter((m) => m.bayIndex === targetBay);
+      const occupiedYs = existingInBay.map((m) => m.yCm);
+      // Find a clean vertical slot between 116cm and 195cm
+      const candidateYs = [122, 152, 178, 136, 166, 192];
+      let chosenY = 148;
+      for (const cy of candidateYs) {
+        if (occupiedYs.every((oy) => Math.abs(oy - cy) >= 24)) {
+          chosenY = cy;
+          break;
+        }
+      }
+      const newMod: WallModule = {
+        id: makeInstanceId("wm"),
+        bayIndex: targetBay,
+        type,
+        yCm: chosenY,
+        isOpen: false,
+      };
+      const label =
+        type === "shelf"
+          ? "桦木层板（自动配齐2片托片）"
+          : type === "drawer_cabinet"
+            ? "双层抽屉柜"
+            : type === "glass_cabinet"
+              ? "玻璃推拉吊柜"
+              : "拉丝可磁吸洞洞板";
+      return {
+        wallModules: [...state.wallModules, newMod],
+        selectedTarget: { type: "wall_module", moduleId: newMod.id },
+        statusToast: `已在第 ${targetBay + 1} 跨加入：${label}`,
+      };
+    }),
+
+  moveWallModuleY: (moduleId, deltaCm) =>
+    set((state) => ({
+      wallModules: state.wallModules.map((m) =>
+        m.id === moduleId
+          ? {
+              ...m,
+              yCm: Math.max(108, Math.min(202, m.yCm + deltaCm)),
+            }
+          : m
+      ),
+    })),
+
+  toggleWallModuleOpen: (moduleId) =>
+    set((state) => ({
+      wallModules: state.wallModules.map((m) =>
+        m.id === moduleId ? { ...m, isOpen: !m.isOpen } : m
+      ),
+    })),
+
+  updateWallModuleFinish: (moduleId, finishId) =>
+    set((state) => ({
+      wallModules: state.wallModules.map((m) =>
+        m.id === moduleId ? { ...m, finishId } : m
+      ),
+    })),
+
+  removeWallModule: (moduleId) =>
+    set((state) => ({
+      wallModules: state.wallModules.filter((m) => m.id !== moduleId),
+      selectedTarget:
+        state.selectedTarget?.type === "wall_module" &&
+        state.selectedTarget.moduleId === moduleId
+          ? null
+          : state.selectedTarget,
+    })),
 
   addPlacedItemAt: (skuId, rawX, rawY) => {
     const item = catalogItemsBySku[skuId];
     if (!item) return null;
-
-    // 底座类（桌板/桌架）点击时直接应用材质或高亮提示，不重复堆叠底座
-    if (item.category === "desk_top") {
-      const length = skuId === "RND-TOP-210" ? 210 : 220;
-      set({
-        deskLength: length,
-        selectedTarget: { type: "desk_top" },
-        statusToast: `已切换为 ${length}cm 实木桌板`,
-      });
-      return null;
-    }
-    if (item.category === "desk_frame") {
-      set({
-        selectedTarget: { type: "desk_frame" },
-        statusToast: "已选中底座承重桌架，可点击胶囊切换黑/银金属",
-      });
-      return null;
-    }
-
     const state = get();
     const snapped = computeSnapPosition(
       skuId,
       rawX,
       rawY,
-      state.deskLength,
+      deskSpanToLegacyWidth(state.deskLength),
       state.placedItems
     );
-
     const instanceId = makeInstanceId(skuId);
-    const zIndex = Math.max(getLayerBaseZ(skuId), state.nextZIndex);
+    const zIndex = state.nextZIndex + 1;
+    const xCm = Math.round(((snapped.x - 50) / 70) * state.deskLength);
     const newItem: PlacedItem = {
       instanceId,
       skuId,
       variantId: item.defaultVariantId,
       x: snapped.x,
       y: snapped.y,
+      xCm,
+      zCm: item.category === "monitor_riser" || item.category === "monitor_display" ? -15 : 4,
       zIndex,
       scale: 1,
       snappedTarget: snapped.snappedTarget,
     };
-
     set({
       placedItems: [...state.placedItems, newItem],
-      nextZIndex: zIndex + 1,
+      nextZIndex: zIndex,
       selectedTarget: { type: "instance", instanceId },
       lastDroppedInstanceId: instanceId,
       statusToast: snapped.snappedTarget ?? `已放置 ${item.shortName}`,
     });
-
     return instanceId;
   },
 
@@ -244,11 +499,18 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
     if (!item) return null;
 
     if (item.category === "desk_top") {
-      const length = skuId === "RND-TOP-210" ? 210 : 220;
+      const length =
+        item.dimensionsCm.w >= 220
+          ? 220
+          : item.dimensionsCm.w >= 210
+            ? 210
+            : item.dimensionsCm.w >= 180
+              ? 180
+              : 160;
       set({
         deskLength: length,
         selectedTarget: { type: "desk_top" },
-        statusToast: `已切换为 ${length}cm 实木桌板`,
+        statusToast: `已切换为 ${length}cm 实木/海洋板桌面`,
       });
       return null;
     }
@@ -259,22 +521,71 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
       });
       return null;
     }
+    if (item.category === "pillar") {
+      const bays = get().wallBays;
+      const nextBays: WallBaySpec[] =
+        bays.length >= 3 ? bays : [...bays, { widthCm: 60 }];
+      set({
+        wallBays: nextBays,
+        statusToast: `已扩展至 ${nextBays.length + 1} 根加厚梯柱`,
+      });
+      return null;
+    }
+    if (item.category === "overhead_shelf") {
+      get().addWallModule(0, "shelf");
+      return null;
+    }
+    if (item.category === "pegboard") {
+      get().addWallModule(Math.min(1, get().wallBays.length - 1), "pegboard");
+      return null;
+    }
+    if (item.category === "cabinet_drawer") {
+      get().addWallModule(0, "drawer_cabinet");
+      return null;
+    }
+    if (item.category === "cabinet_glass") {
+      get().addWallModule(0, "glass_cabinet");
+      return null;
+    }
 
     const state = get();
     const snapped = getSmartClickPlacement(
       skuId,
-      state.deskLength,
+      deskSpanToLegacyWidth(state.deskLength),
       state.placedItems
     );
 
     const instanceId = makeInstanceId(skuId);
-    const zIndex = Math.max(getLayerBaseZ(skuId), state.nextZIndex);
+    const zIndex = state.nextZIndex + 1;
+    // Pick clean non-overlapping desktop X offset in cm
+    const halfSpan = Math.round(state.deskLength * 0.36);
+    const sameCatCount = state.placedItems.filter((p) => p.skuId === skuId).length;
+    const baseX =
+      item.category === "monitor_riser" || item.category === "monitor_display"
+        ? -10 + sameCatCount * 42
+        : item.category === "ambient_gear"
+          ? skuId === "RND-LMP-WARM"
+            ? -halfSpan
+            : halfSpan
+          : -28 + (state.placedItems.length % 5) * 18;
+    const clampedX = Math.max(-halfSpan, Math.min(halfSpan, baseX));
+    const zCm =
+      item.category === "monitor_riser" || item.category === "monitor_display"
+        ? -15
+        : item.category === "headphone_hook" ||
+            item.category === "small_hook" ||
+            item.category === "storage_box"
+          ? -34
+          : 6;
+
     const newItem: PlacedItem = {
       instanceId,
       skuId,
       variantId: item.defaultVariantId,
       x: snapped.x,
       y: snapped.y,
+      xCm: clampedX,
+      zCm,
       zIndex,
       scale: 1,
       snappedTarget: snapped.snappedTarget,
@@ -282,7 +593,7 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
 
     set({
       placedItems: [...state.placedItems, newItem],
-      nextZIndex: zIndex + 1,
+      nextZIndex: zIndex,
       selectedTarget: { type: "instance", instanceId },
       lastDroppedInstanceId: instanceId,
       statusToast: snapped.snappedTarget ?? `已放置 ${item.shortName}`,
@@ -299,11 +610,19 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
               ...p,
               x,
               y,
+              xCm: Math.round(((x - 50) / 70) * state.deskLength),
               snappedTarget: snappedTarget ?? p.snappedTarget,
             }
           : p
       ),
       statusToast: snappedTarget ?? state.statusToast,
+    })),
+
+  updatePlacedItem3D: (instanceId, xCm, zCm) =>
+    set((state) => ({
+      placedItems: state.placedItems.map((p) =>
+        p.instanceId === instanceId ? { ...p, xCm, zCm } : p
+      ),
     })),
 
   updatePlacedItemVariant: (instanceId, variantId) =>
@@ -317,22 +636,14 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
     const state = get();
     const src = state.placedItems.find((p) => p.instanceId === instanceId);
     if (!src) return;
-    const snapped = computeSnapPosition(
-      src.skuId,
-      src.x + 5,
-      src.y,
-      state.deskLength,
-      state.placedItems
-    );
     const copyId = makeInstanceId(src.skuId);
     const nextZ = state.nextZIndex + 1;
     const copyItem: PlacedItem = {
       ...src,
       instanceId: copyId,
-      x: snapped.x,
-      y: snapped.y,
+      xCm: Math.min(Math.round(state.deskLength * 0.4), src.xCm + 16),
       zIndex: nextZ,
-      snappedTarget: snapped.snappedTarget,
+      snappedTarget: "已复制同款模块",
     };
     set({
       placedItems: [...state.placedItems, copyItem],
@@ -364,155 +675,70 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
       };
     }),
 
-  loadDemoPreset: () =>
+  applyAiRecommendation: (opt) =>
     set(() => {
-      const demo: PlacedItem[] = [
-        {
-          instanceId: makeInstanceId("RND-PIL-SLIM"),
-          skuId: "RND-PIL-SLIM",
-          variantId: "matte_black",
-          x: 18.5,
-          y: 65.5,
-          zIndex: 18,
-          scale: 1,
-          snappedTarget: "已贴合桌面上沿立起",
-        },
-        {
-          instanceId: makeInstanceId("RND-PIL-SLIM"),
-          skuId: "RND-PIL-SLIM",
-          variantId: "matte_black",
-          x: 35.5,
-          y: 65.5,
-          zIndex: 18,
-          scale: 1,
-          snappedTarget: "已贴合桌面上沿立起",
-        },
-        {
-          instanceId: makeInstanceId("RND-SHF-100"),
-          skuId: "RND-SHF-100",
-          variantId: "walnut",
-          x: 27,
-          y: 38.5,
-          zIndex: 20,
-          scale: 1,
-          snappedTarget: "已对齐立柱区间",
-        },
-        {
-          instanceId: makeInstanceId("RND-PEG-8040"),
-          skuId: "RND-PEG-8040",
-          variantId: "matte_black",
-          x: 74,
-          y: 41,
-          zIndex: 15,
-          scale: 1,
-          snappedTarget: "已贴合墙面",
-        },
-        {
-          instanceId: makeInstanceId("RND-HOK-01"),
-          skuId: "RND-HOK-01",
-          variantId: "brushed_silver",
-          x: 69,
-          y: 43,
-          zIndex: 32,
-          scale: 1,
-          snappedTarget: "已挂载至洞洞板",
-        },
-        {
-          instanceId: makeInstanceId("RND-BOX-ORG"),
-          skuId: "RND-BOX-ORG",
-          variantId: "warm_white",
-          x: 78.5,
-          y: 38,
-          zIndex: 32,
-          scale: 1,
-          snappedTarget: "已挂载至洞洞板",
-        },
-        {
-          instanceId: makeInstanceId("RND-PLT-MINI"),
-          skuId: "RND-PLT-MINI",
-          variantId: "terracotta",
-          x: 24,
-          y: 37,
-          zIndex: 28,
-          scale: 1,
-          snappedTarget: "已贴合悬浮层板",
-        },
-        {
-          instanceId: makeInstanceId("RND-RSR-120"),
-          skuId: "RND-RSR-120",
-          variantId: "walnut",
-          x: 52,
-          y: 65.5,
-          zIndex: 22,
-          scale: 1,
-          snappedTarget: "已贴合桌面",
-        },
-        {
-          instanceId: makeInstanceId("RND-OWN-MONITOR"),
-          skuId: "RND-OWN-MONITOR",
-          variantId: "matte_black",
-          x: 52,
-          y: 61.6,
-          zIndex: 29,
-          scale: 1,
-          snappedTarget: "已贴合增高架台面",
-        },
-        {
-          instanceId: makeInstanceId("RND-LMP-WARM"),
-          skuId: "RND-LMP-WARM",
-          variantId: "matte_black",
-          x: 24,
-          y: 65.5,
-          zIndex: 30,
-          scale: 1,
-          snappedTarget: "已贴合桌面",
-        },
-        {
-          instanceId: makeInstanceId("RND-TRY-01"),
-          skuId: "RND-TRY-01",
-          variantId: "walnut",
-          x: 71,
-          y: 65.5,
-          zIndex: 27,
-          scale: 1,
-          snappedTarget: "已贴合桌面",
-        },
-        {
-          instanceId: makeInstanceId("RND-OWN-MARSHALL"),
-          skuId: "RND-OWN-MARSHALL",
-          variantId: "cream_brass",
-          x: 80.5,
-          y: 65.5,
-          zIndex: 30,
-          scale: 1,
-          snappedTarget: "已贴合桌面",
-        },
-      ];
+      const desktop: PlacedItem[] = opt.desktopSkus.map((d, i) => ({
+        instanceId: makeInstanceId(d.skuId),
+        skuId: d.skuId,
+        variantId: d.variantId,
+        x: 50 + (d.xCm / opt.deskLength) * 70,
+        y: 65,
+        xCm: d.xCm,
+        zCm: d.zCm,
+        zIndex: 25 + i,
+        scale: 1,
+        snappedTarget: "AI 空间求解自动落位",
+      }));
       return {
-        sceneMode: "desk",
-        deskLength: 220,
-        deskTopVariantId: "walnut",
-        deskFrameVariantId: "matte_black",
-        placedItems: demo,
-        nextZIndex: 55,
+        studioMode: "build",
+        deskLength: opt.deskLength,
+        deskTopVariantId: opt.woodFinish,
+        deskFrameVariantId: opt.metalFinish,
+        mountMode: opt.mountMode,
+        pillarHeightCm: opt.pillarHeightCm,
+        wallBays: opt.wallBays,
+        wallModules: opt.wallModules.map((m) => ({
+          ...m,
+          id: makeInstanceId("wm"),
+        })),
+        placedItems: desktop,
         selectedTarget: null,
-        lastDroppedInstanceId: null,
-        statusToast: "已加载示范：暖工业双人电竞桌",
+        cameraPreset: "hero",
+        statusToast: `已套用 AI 方案：${opt.title}`,
       };
+    }),
+
+  loadDemoPreset: () =>
+    set({
+      deskLength: 210,
+      deskTopVariantId: "birch",
+      deskFrameVariantId: "matte_black",
+      mountMode: "wall_track",
+      pillarHeightCm: 120,
+      wallBays: [{ widthCm: 60 }, { widthCm: 80 }, { widthCm: 60 }],
+      wallModules: makeDefaultWallModules(),
+      placedItems: makeDefaultDesktopItems(),
+      selectedTarget: null,
+      cameraPreset: "hero",
+      statusToast: "已重置为 Rendly 旗舰样板：桦木海洋板 × 铝创轨道系统",
     }),
 
   clearPlacedItems: () =>
     set({
+      wallModules: [],
       placedItems: [],
       selectedTarget: null,
       lastDroppedInstanceId: null,
-      statusToast: "画布已清空，可重新自由放置模块",
+      statusToast: "画布已清空，可从底部道具栏或顶部跨度栏自由搭配",
     }),
 
   setSelectedTarget: (target) => set({ selectedTarget: target }),
   setActiveDockTab: (tab) => set({ activeDockTab: tab }),
   setBomDrawerOpen: (open) => set({ bomDrawerOpen: open }),
   setPosterModalOpen: (open) => set({ posterModalOpen: open }),
+  setPanelOpen: (open) => set({ panelOpen: open }),
+  requestPosterCapture: () => set({ captureRequestedAt: Date.now() }),
+  setPosterSnapshotDataUrl: (dataUrl) => set({ posterSnapshotDataUrl: dataUrl }),
   clearStatusToast: () => set({ statusToast: null }),
 }));
 
@@ -530,16 +756,26 @@ export interface BomLineItem {
   isOwnedPlaceholder: boolean;
   isBaseStructure: boolean;
   instanceIds: string[];
+  supplierNote?: string;
 }
 
 export function computeBomSummary(state: {
-  deskLength: 210 | 220;
+  deskLength: DeskSpanCm;
   deskTopVariantId: WoodFinishId;
   deskFrameVariantId: MetalFinishId;
+  wallBays?: WallBaySpec[];
+  wallModules?: WallModule[];
   placedItems: PlacedItem[];
 }) {
   const lines: BomLineItem[] = [];
-  const topSku = state.deskLength === 210 ? "RND-TOP-210" : "RND-TOP-220";
+  const topSku =
+    state.deskLength === 160
+      ? "RND-TOP-160"
+      : state.deskLength === 180
+        ? "RND-TOP-180"
+        : state.deskLength === 210
+          ? "RND-TOP-210"
+          : "RND-TOP-220";
   const topItem = catalogItemsBySku[topSku];
   const frameItem = catalogItemsBySku["RND-FRM-DUAL"];
 
@@ -561,6 +797,7 @@ export function computeBomSummary(state: {
       isOwnedPlaceholder: false,
       isBaseStructure: true,
       instanceIds: [],
+      supplierNote: topItem.supplier?.supplierName,
     });
   }
 
@@ -582,7 +819,86 @@ export function computeBomSummary(state: {
       isOwnedPlaceholder: false,
       isBaseStructure: true,
       instanceIds: [],
+      supplierNote: frameItem.supplier?.supplierName,
     });
+  }
+
+  // Wall track pillars
+  const bays = state.wallBays ?? [];
+  const mods = state.wallModules ?? [];
+  if (bays.length > 0) {
+    const pilItem = catalogItemsBySku["RND-PIL-SLIM"];
+    if (pilItem) {
+      const v =
+        pilItem.variants.find((x) => x.id === state.deskFrameVariantId) ??
+        pilItem.variants[0];
+      const qty = bays.length + 1;
+      lines.push({
+        key: `${pilItem.sku_id}:${v.id}`,
+        skuId: pilItem.sku_id,
+        name: pilItem.name,
+        variantId: v.id,
+        variantLabel: v.label,
+        colorHex: v.colorHex,
+        dimensionsCm: pilItem.dimensionsCm,
+        unitPriceUsd: pilItem.priceUsd,
+        quantity: qty,
+        subtotalUsd: pilItem.priceUsd * qty,
+        isOwnedPlaceholder: false,
+        isBaseStructure: true,
+        instanceIds: [],
+        supplierNote: pilItem.supplier?.supplierName,
+      });
+    }
+  }
+
+  // Wall modules grouped by SKU + variant
+  const wallGrouped = new Map<string, BomLineItem>();
+  for (const mod of mods) {
+    const bay = bays[mod.bayIndex];
+    const widthCm = bay?.widthCm ?? 80;
+    const skuId =
+      mod.type === "shelf"
+        ? widthCm === 60
+          ? "RND-SHF-60"
+          : "RND-SHF-80"
+        : mod.type === "drawer_cabinet"
+          ? "RND-DRW-80"
+          : mod.type === "glass_cabinet"
+            ? "RND-CAB-80"
+            : "RND-PEG-8040";
+    const item = catalogItemsBySku[skuId];
+    if (!item) continue;
+    const preferredFinish =
+      mod.finishId ??
+      (mod.type === "pegboard" ? state.deskFrameVariantId : state.deskTopVariantId);
+    const v =
+      item.variants.find((x) => x.id === preferredFinish) ??
+      item.variants.find((x) => x.id === item.defaultVariantId) ??
+      item.variants[0];
+    const key = `wall:${skuId}:${v.id}`;
+    const existing = wallGrouped.get(key);
+    if (existing) {
+      existing.quantity += 1;
+      existing.subtotalUsd = existing.unitPriceUsd * existing.quantity;
+    } else {
+      wallGrouped.set(key, {
+        key,
+        skuId,
+        name: item.name,
+        variantId: v.id,
+        variantLabel: v.label,
+        colorHex: v.colorHex,
+        dimensionsCm: { ...item.dimensionsCm, w: widthCm },
+        unitPriceUsd: item.priceUsd,
+        quantity: 1,
+        subtotalUsd: item.priceUsd,
+        isOwnedPlaceholder: false,
+        isBaseStructure: true,
+        instanceIds: [],
+        supplierNote: item.supplier?.supplierName,
+      });
+    }
   }
 
   const grouped = new Map<string, BomLineItem>();
@@ -614,11 +930,12 @@ export function computeBomSummary(state: {
         isOwnedPlaceholder: Boolean(item.isOwnedPlaceholder),
         isBaseStructure: false,
         instanceIds: [placed.instanceId],
+        supplierNote: item.supplier?.supplierName,
       });
     }
   }
 
-  const allLines = [...lines, ...grouped.values()];
+  const allLines = [...lines, ...wallGrouped.values(), ...grouped.values()];
   const totalPriceUsd = allLines.reduce((acc, l) => acc + l.subtotalUsd, 0);
   const totalPieces = allLines.reduce((acc, l) => acc + l.quantity, 0);
 
@@ -626,6 +943,6 @@ export function computeBomSummary(state: {
     lines: allLines,
     totalPriceUsd,
     totalPieces,
-    placedCount: state.placedItems.length,
+    placedCount: state.placedItems.length + mods.length,
   };
 }

@@ -4,6 +4,8 @@ export type CategoryId =
   | "pillar"
   | "overhead_shelf"
   | "pegboard"
+  | "cabinet_drawer"
+  | "cabinet_glass"
   | "headphone_hook"
   | "small_hook"
   | "storage_box"
@@ -27,9 +29,9 @@ export type SnapBehavior =
   | "mount_target"
   | "desk_surface";
 
-export type WoodFinishId = "walnut" | "oak";
+export type WoodFinishId = "walnut" | "birch" | "oak";
 export type MetalFinishId = "matte_black" | "brushed_silver";
-export type MaterialRole = "wood" | "metal" | "neutral" | "owned" | "ceramic";
+export type MaterialRole = "wood" | "metal" | "neutral" | "owned" | "ceramic" | "glass";
 
 export interface ProductVariant {
   id: string;
@@ -44,6 +46,18 @@ export interface DimensionsCm {
   w: number;
   d: number;
   h: number;
+}
+
+export interface SupplierProvenance {
+  supplierId: "luchuang" | "jijianhui" | "rendly_base" | "owned_gear";
+  supplierName: string;
+  city: string;
+  storeUrl: string;
+  offerUrl: string | null;
+  factorySkuName: string;
+  observedPriceCny: string | null;
+  priceBasis: "detail_sku" | "listing_promo" | "pending_detail" | "owned";
+  weightAnomalyNote?: string;
 }
 
 export interface CatalogItem {
@@ -71,6 +85,7 @@ export interface CatalogItem {
   compatibleWith: CategoryId[];
   defaultPosition: { x: number; y: number };
   imageUrl: string | null;
+  supplier?: SupplierProvenance;
 }
 
 export interface RoomPreset {

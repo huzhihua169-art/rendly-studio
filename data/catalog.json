@@ -2,13 +2,13 @@
   "studioName": "Rendly — AI Modular Desk Design Studio",
   "roomSpec": {
     "id": "dual-gaming-288x263",
-    "name": "2.88m × 2.63m 无桌双人电竞房样板",
+    "name": "2.88m × 2.63m 模块化桌搭与墙面系统样板间",
     "dimensionsM": { "w": 2.88, "d": 2.63 },
     "keywords": [
       "Warm Industrial",
       "Editorial Collage",
-      "Tactile Walnut & Oak",
-      "Matte Steel"
+      "Birch & Walnut",
+      "Anodized Aluminum"
     ]
   },
   "roomPresets": [
@@ -45,6 +45,114 @@
   ],
   "items": [
     {
+      "sku_id": "RND-TOP-160",
+      "name": "紧凑实木/海洋板桌面 160",
+      "shortName": "160cm桌板",
+      "editorialLabel": "160cm Compact Timber Top",
+      "category": "desk_top",
+      "dockTab": "pillars_frames",
+      "snapBehavior": "desk_base",
+      "anchorMode": "bottom",
+      "dimensionsCm": { "w": 160, "d": 75, "h": 3.0 },
+      "variants": [
+        {
+          "id": "walnut",
+          "label": "北美胡桃木",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "哑光木蜡油 / 清晰山纹"
+        },
+        {
+          "id": "birch",
+          "label": "桦木海洋板",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "多层桦木夹板切边 / 铝创同系"
+        },
+        {
+          "id": "oak",
+          "label": "北欧浅橡木",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "清漆封孔 / 温润直纹"
+        }
+      ],
+      "defaultVariantId": "walnut",
+      "priceUsd": 340,
+      "isBaseStructure": true,
+      "mountType": "frame_mounted",
+      "compatibleWith": ["desk_frame"],
+      "defaultPosition": { "x": 50, "y": 73 },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "铝创家居(泉州)有限公司",
+        "city": "福建泉州",
+        "storeUrl": "https://shop01i188810v095.1688.com/",
+        "offerUrl": null,
+        "factorySkuName": "通用【书桌板组件】/ 桦木海洋板桌面(待补采详情页)",
+        "observedPriceCny": "¥66 红包价 (列表展示价，待核实全尺寸报价)",
+        "priceBasis": "listing_promo"
+      }
+    },
+    {
+      "sku_id": "RND-TOP-180",
+      "name": "标准实木/海洋板桌面 180",
+      "shortName": "180cm桌板",
+      "editorialLabel": "180cm Studio Timber Top",
+      "category": "desk_top",
+      "dockTab": "pillars_frames",
+      "snapBehavior": "desk_base",
+      "anchorMode": "bottom",
+      "dimensionsCm": { "w": 180, "d": 78, "h": 3.0 },
+      "variants": [
+        {
+          "id": "walnut",
+          "label": "北美胡桃木",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "哑光木蜡油 / 清晰山纹"
+        },
+        {
+          "id": "birch",
+          "label": "桦木海洋板",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "多层桦木夹板切边 / 铝创同系"
+        },
+        {
+          "id": "oak",
+          "label": "北欧浅橡木",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "清漆封孔 / 温润直纹"
+        }
+      ],
+      "defaultVariantId": "birch",
+      "priceUsd": 380,
+      "isBaseStructure": true,
+      "mountType": "frame_mounted",
+      "compatibleWith": ["desk_frame"],
+      "defaultPosition": { "x": 50, "y": 73 },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "铝创家居(泉州)有限公司",
+        "city": "福建泉州",
+        "storeUrl": "https://shop01i188810v095.1688.com/",
+        "offerUrl": null,
+        "factorySkuName": "通用【书桌板组件】/ 桦木海洋板桌面(待补采详情页)",
+        "observedPriceCny": "¥66 红包价 (列表展示价，待核实全尺寸报价)",
+        "priceBasis": "listing_promo"
+      }
+    },
+    {
       "sku_id": "RND-TOP-210",
       "name": "实木长桌面 210",
       "shortName": "210cm桌板",
@@ -64,6 +172,14 @@
           "finishNote": "哑光木蜡油 / 清晰山纹"
         },
         {
+          "id": "birch",
+          "label": "桦木海洋板",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "多层桦木夹板切边"
+        },
+        {
           "id": "oak",
           "label": "北欧浅橡木",
           "enLabel": "Nordic Light Oak",
@@ -78,7 +194,17 @@
       "mountType": "frame_mounted",
       "compatibleWith": ["desk_frame"],
       "defaultPosition": { "x": 50, "y": 73 },
-      "imageUrl": null
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "rendly_base",
+        "supplierName": "Rendly 定制桌板线（可对接铝创桦木板）",
+        "city": "福建泉州 / 定制",
+        "storeUrl": "https://shop01i188810v095.1688.com/",
+        "offerUrl": null,
+        "factorySkuName": "定制长桌板 210×80cm",
+        "observedPriceCny": null,
+        "priceBasis": "pending_detail"
+      }
     },
     {
       "sku_id": "RND-TOP-220",
@@ -100,6 +226,14 @@
           "finishNote": "哑光木蜡油 / 清晰山纹"
         },
         {
+          "id": "birch",
+          "label": "桦木海洋板",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "多层桦木夹板切边"
+        },
+        {
           "id": "oak",
           "label": "北欧浅橡木",
           "enLabel": "Nordic Light Oak",
@@ -114,7 +248,17 @@
       "mountType": "frame_mounted",
       "compatibleWith": ["desk_frame"],
       "defaultPosition": { "x": 50, "y": 73 },
-      "imageUrl": null
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "rendly_base",
+        "supplierName": "Rendly 定制桌板线（可对接铝创桦木板）",
+        "city": "福建泉州 / 定制",
+        "storeUrl": "https://shop01i188810v095.1688.com/",
+        "offerUrl": null,
+        "factorySkuName": "定制长桌板 220×80cm",
+        "observedPriceCny": null,
+        "priceBasis": "pending_detail"
+      }
     },
     {
       "sku_id": "RND-FRM-DUAL",
@@ -150,42 +294,125 @@
       "mountType": "floor_support",
       "compatibleWith": ["desk_top"],
       "defaultPosition": { "x": 50, "y": 89 },
-      "imageUrl": null
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "铝创家居(泉州)有限公司",
+        "city": "福建泉州",
+        "storeUrl": "https://shop01i188810v095.1688.com/",
+        "offerUrl": null,
+        "factorySkuName": "欧标铝型材 / 多功能工作台框架",
+        "observedPriceCny": null,
+        "priceBasis": "pending_detail"
+      }
     },
     {
       "sku_id": "RND-PIL-SLIM",
-      "name": "桌边夹持钢立柱",
-      "shortName": "模块立柱",
-      "editorialLabel": "Clamp-On Steel Pillar",
+      "name": "加厚铝合金壁挂/立式梯柱",
+      "shortName": "模块梯柱",
+      "editorialLabel": "606 Slotted Aluminum Pillar",
       "category": "pillar",
       "dockTab": "pillars_frames",
       "snapBehavior": "desk_edge_pillar",
       "anchorMode": "bottom",
-      "dimensionsCm": { "w": 4, "d": 6, "h": 78 },
+      "dimensionsCm": { "w": 4, "d": 5, "h": 120 },
       "variants": [
+        {
+          "id": "brushed_silver",
+          "label": "阳极氧化铝色",
+          "enLabel": "Anodized Silver Aluminum",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "铝创 LC-261203 加厚梯柱(铝色)"
+        },
+        {
+          "id": "matte_black",
+          "label": "哑光黑烤漆",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "极简汇/通用哑黑金属立柱"
+        }
+      ],
+      "defaultVariantId": "brushed_silver",
+      "priceUsd": 48,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": ["desk_top"],
+      "defaultPosition": { "x": 24, "y": 71 },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "铝创家居(泉州)有限公司",
+        "city": "福建泉州",
+        "storeUrl": "https://shop01i188810v095.1688.com/",
+        "offerUrl": "https://detail.1688.com/offer/1103087395106.html",
+        "factorySkuName": "加厚梯柱 45/60/90/120/150/180/200cm（铝色）· 型号 LC-261203",
+        "observedPriceCny": "¥10.51 红包价 / ¥17.51 起（分1件 ¥19.90；分长度SKU待登录核价）",
+        "priceBasis": "detail_sku",
+        "weightAnomalyNote": "原厂件重尺全SKU占位标注 600g，出货前需按米重实测纠偏"
+      }
+    },
+    {
+      "sku_id": "RND-SHF-80",
+      "name": "80×30cm 桦木海洋板层板（含托片）",
+      "shortName": "80层板",
+      "editorialLabel": "80×30cm Birch Marine Shelf",
+      "category": "overhead_shelf",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "pillar_or_wall",
+      "anchorMode": "center",
+      "dimensionsCm": { "w": 80, "d": 30, "h": 2.6 },
+      "variants": [
+        {
+          "id": "birch",
+          "label": "桦木海洋板",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "铝创 层板80*30cm（桦木色）+ 3mm托片"
+        },
+        {
+          "id": "walnut",
+          "label": "北美胡桃木",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "胡桃贴面 + 3mm 支撑托片"
+        },
+        {
+          "id": "oak",
+          "label": "北欧浅橡木",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "浅橡木面 + 3mm 支撑托片"
+        },
         {
           "id": "matte_black",
           "label": "哑光黑金属",
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "桌面夹持方管立柱"
-        },
-        {
-          "id": "brushed_silver",
-          "label": "拉丝银金属",
-          "enLabel": "Brushed Silver Steel",
-          "colorHex": "#C9CDD1",
-          "materialRole": "metal",
-          "finishNote": "拉丝阳极氧化立柱"
+          "finishNote": "极简汇折网/钢板层板系"
         }
       ],
-      "defaultVariantId": "matte_black",
-      "priceUsd": 48,
-      "mountType": "desk_clamp",
-      "compatibleWith": ["desk_top"],
-      "defaultPosition": { "x": 24, "y": 71 },
-      "imageUrl": null
+      "defaultVariantId": "birch",
+      "priceUsd": 108,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": ["pillar", "desk_top"],
+      "defaultPosition": { "x": 38, "y": 32 },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "铝创家居(泉州)有限公司",
+        "city": "福建泉州",
+        "storeUrl": "https://shop01i188810v095.1688.com/",
+        "offerUrl": "https://detail.1688.com/offer/1103087395106.html",
+        "factorySkuName": "层板80*30cm（桦木色）+ 梯柱通用 3MM厚层板支撑托片",
+        "observedPriceCny": "通用层板组件列表 ¥37.84红包价；3MM托片列表 ¥12.9红包价/¥19.9",
+        "priceBasis": "detail_sku",
+        "weightAnomalyNote": "1103087395106 详情页重量统一占位 600g，实际 80×30cm 海洋板约 3.2kg"
+      }
     },
     {
       "sku_id": "RND-SHF-100",
@@ -196,7 +423,7 @@
       "dockTab": "shelves_boards",
       "snapBehavior": "pillar_or_wall",
       "anchorMode": "center",
-      "dimensionsCm": { "w": 100, "d": 24, "h": 3.5 },
+      "dimensionsCm": { "w": 100, "d": 28, "h": 2.8 },
       "variants": [
         {
           "id": "walnut",
@@ -205,6 +432,14 @@
           "colorHex": "#6E4B35",
           "materialRole": "wood",
           "finishNote": "实木贴面+托臂"
+        },
+        {
+          "id": "birch",
+          "label": "桦木海洋板",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "多层夹板切边"
         },
         {
           "id": "oak",
@@ -220,7 +455,7 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "折弯冷轧钢板"
+          "finishNote": "对应极简汇 折网1005 / 金属层板"
         }
       ],
       "defaultVariantId": "walnut",
@@ -228,19 +463,38 @@
       "mountType": "wall_or_pillar",
       "compatibleWith": ["pillar", "desk_top"],
       "defaultPosition": { "x": 38, "y": 32 },
-      "imageUrl": null
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "jijianhui",
+        "supplierName": "极简汇家居(佛山)有限公司",
+        "city": "广东佛山",
+        "storeUrl": "https://jijianhui.1688.com/",
+        "offerUrl": "https://detail.1688.com/offer/773174477613.html",
+        "factorySkuName": "折网1005 / 平网1005 + 层木板专用支架（一对）",
+        "observedPriceCny": "折网1005 实采 ¥70 · 层木板专用支架(一对) 实采 ¥36",
+        "priceBasis": "detail_sku",
+        "weightAnomalyNote": "773174477613 包装件重尺占位 20×30×50cm / 1000g，实际长度 >1m"
+      }
     },
     {
       "sku_id": "RND-SHF-60",
-      "name": "60cm 模块短层板",
+      "name": "60×30cm 桦木海洋板短层板",
       "shortName": "60短层板",
-      "editorialLabel": "60cm Compact Shelf",
+      "editorialLabel": "60×30cm Birch Compact Shelf",
       "category": "overhead_shelf",
       "dockTab": "shelves_boards",
       "snapBehavior": "pillar_or_wall",
       "anchorMode": "center",
-      "dimensionsCm": { "w": 60, "d": 22, "h": 3.5 },
+      "dimensionsCm": { "w": 60, "d": 30, "h": 2.6 },
       "variants": [
+        {
+          "id": "birch",
+          "label": "桦木海洋板",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "铝创 层板60*30cm（桦木色）"
+        },
         {
           "id": "walnut",
           "label": "北美胡桃木",
@@ -266,31 +520,147 @@
           "finishNote": "哑黑钢制短层板"
         }
       ],
-      "defaultVariantId": "walnut",
+      "defaultVariantId": "birch",
       "priceUsd": 88,
       "mountType": "wall_or_pillar",
       "compatibleWith": ["pillar", "desk_top"],
       "defaultPosition": { "x": 38, "y": 46 },
-      "imageUrl": null
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "铝创家居(泉州)有限公司",
+        "city": "福建泉州",
+        "storeUrl": "https://shop01i188810v095.1688.com/",
+        "offerUrl": "https://detail.1688.com/offer/1103087395106.html",
+        "factorySkuName": "层板60*30cm（桦木色）/ 层板60*20cm（桦木色）",
+        "observedPriceCny": "详情页未登录仅见起价 ¥17.51（分SKU单价待登录后核价）",
+        "priceBasis": "detail_sku"
+      }
     },
     {
-      "sku_id": "RND-PEG-8040",
-      "name": "模块化洞洞板 80×40",
-      "shortName": "洞洞板",
-      "editorialLabel": "80×40 Modular Pegboard",
-      "category": "pegboard",
+      "sku_id": "RND-DRW-80",
+      "name": "80cm 模块化双层抽屉柜",
+      "shortName": "双层抽屉柜",
+      "editorialLabel": "80cm Dual-Drawer Module",
+      "category": "cabinet_drawer",
       "dockTab": "shelves_boards",
-      "snapBehavior": "wall_zone",
+      "snapBehavior": "pillar_or_wall",
       "anchorMode": "center",
-      "dimensionsCm": { "w": 80, "d": 3, "h": 40 },
+      "dimensionsCm": { "w": 80, "d": 32, "h": 26 },
       "variants": [
+        {
+          "id": "birch",
+          "label": "桦木海洋板",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "铝创 双层抽屉80cm（桦木色）· 静音滑轨"
+        },
+        {
+          "id": "walnut",
+          "label": "北美胡桃木",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "胡桃木抽屉盒体"
+        },
         {
           "id": "matte_black",
           "label": "哑光黑金属",
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "冲孔冷轧钢板"
+          "finishNote": "工业风黑钢抽屉"
+        }
+      ],
+      "defaultVariantId": "birch",
+      "priceUsd": 185,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": ["pillar"],
+      "defaultPosition": { "x": 38, "y": 54 },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "铝创家居(泉州)有限公司",
+        "city": "福建泉州",
+        "storeUrl": "https://shop01i188810v095.1688.com/",
+        "offerUrl": "https://detail.1688.com/offer/1103087395106.html",
+        "factorySkuName": "双层抽屉80cm（桦木色）/ 通用【抽屉组件】静音滑轨",
+        "observedPriceCny": "通用抽屉组件列表展示 ¥66 红包价（实际柜体价待详情核实）",
+        "priceBasis": "detail_sku"
+      }
+    },
+    {
+      "sku_id": "RND-CAB-80",
+      "name": "80cm 玻璃推拉展示吊柜",
+      "shortName": "玻璃吊柜",
+      "editorialLabel": "80cm Sliding Glass Cabinet",
+      "category": "cabinet_glass",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "pillar_or_wall",
+      "anchorMode": "center",
+      "dimensionsCm": { "w": 80, "d": 30, "h": 34 },
+      "variants": [
+        {
+          "id": "birch",
+          "label": "桦木框+磨砂玻璃",
+          "enLabel": "Birch & Frosted Glass",
+          "colorHex": "#D6BD98",
+          "materialRole": "glass",
+          "finishNote": "铝创 玻璃小吊柜80cm（桦木色）"
+        },
+        {
+          "id": "walnut",
+          "label": "胡桃木+茶色玻璃",
+          "enLabel": "Walnut & Smoked Glass",
+          "colorHex": "#6E4B35",
+          "materialRole": "glass",
+          "finishNote": "深胡桃框体配半透玻璃门"
+        }
+      ],
+      "defaultVariantId": "birch",
+      "priceUsd": 215,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": ["pillar"],
+      "defaultPosition": { "x": 38, "y": 24 },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "铝创家居(泉州)有限公司",
+        "city": "福建泉州",
+        "storeUrl": "https://shop01i188810v095.1688.com/",
+        "offerUrl": "https://detail.1688.com/offer/1103087395106.html",
+        "factorySkuName": "玻璃小吊柜80cm（桦木色）/ 通用【玻璃吊柜组件】",
+        "observedPriceCny": "通用玻璃吊柜组件列表 ¥66 红包价（实际整柜价待详情核实）",
+        "priceBasis": "detail_sku"
+      }
+    },
+    {
+      "sku_id": "RND-PEG-8040",
+      "name": "可磁吸不锈铁洞洞板 80×40",
+      "shortName": "磁吸洞洞板",
+      "editorialLabel": "80×40 Magnetic Steel Pegboard",
+      "category": "pegboard",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "wall_zone",
+      "anchorMode": "center",
+      "dimensionsCm": { "w": 80, "d": 2.4, "h": 40 },
+      "variants": [
+        {
+          "id": "brushed_silver",
+          "label": "拉丝不锈铁",
+          "enLabel": "Brushed Magnetic Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "极简汇 防指纹可磁吸拉丝不锈铁"
+        },
+        {
+          "id": "matte_black",
+          "label": "哑光黑金属",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "冲孔冷轧钢板烤漆"
         },
         {
           "id": "warm_white",
@@ -299,26 +669,28 @@
           "colorHex": "#F2ECE1",
           "materialRole": "neutral",
           "finishNote": "柔和蛋壳面烤漆"
-        },
-        {
-          "id": "brushed_silver",
-          "label": "拉丝银金属",
-          "enLabel": "Brushed Silver Steel",
-          "colorHex": "#C9CDD1",
-          "materialRole": "metal",
-          "finishNote": "拉丝不锈钢冲孔"
         }
       ],
-      "defaultVariantId": "matte_black",
+      "defaultVariantId": "brushed_silver",
       "priceUsd": 110,
       "mountType": "wall_or_pillar",
       "compatibleWith": ["pillar", "desk_top"],
       "defaultPosition": { "x": 69, "y": 39 },
-      "imageUrl": null
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "jijianhui",
+        "supplierName": "极简汇家居(佛山)有限公司",
+        "city": "广东佛山",
+        "storeUrl": "https://jijianhui.1688.com/",
+        "offerUrl": null,
+        "factorySkuName": "拉丝不锈铁洞洞板防指纹可磁吸 / 磁吸金属洞洞板",
+        "observedPriceCny": "列表展示 ¥11~¥16 红包价（原价 ¥18~¥23，待核实尺寸对应价）",
+        "priceBasis": "listing_promo"
+      }
     },
     {
       "sku_id": "RND-HOK-01",
-      "name": "便携耳机挂架",
+      "name": "便携金属耳机挂架 / 管钩",
       "shortName": "耳机挂架",
       "editorialLabel": "Magnetic Headphone Hook",
       "category": "headphone_hook",
@@ -349,11 +721,21 @@
       "mountType": "pegboard_or_pillar",
       "compatibleWith": ["pegboard", "pillar", "desk_top"],
       "defaultPosition": { "x": 63, "y": 42 },
-      "imageUrl": null
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "jijianhui",
+        "supplierName": "极简汇家居(佛山)有限公司",
+        "city": "广东佛山",
+        "storeUrl": "https://jijianhui.1688.com/",
+        "offerUrl": "https://detail.1688.com/offer/773174477613.html",
+        "factorySkuName": "管钩 / 洞洞板金属挂钩配件",
+        "observedPriceCny": "管钩实采 ¥5.66",
+        "priceBasis": "detail_sku"
+      }
     },
     {
       "sku_id": "RND-HK-SMALL",
-      "name": "黄铜/黑钢小物挂钩",
+      "name": "洞洞板钢制挂钩组（含圆杆）",
       "shortName": "小物挂钩",
       "editorialLabel": "Utility Peg Hook",
       "category": "small_hook",
@@ -379,12 +761,22 @@
           "finishNote": "拉丝合金挂钩"
         }
       ],
-      "defaultVariantId": "matte_black",
+      "defaultVariantId": "brushed_silver",
       "priceUsd": 16,
       "mountType": "pegboard_or_pillar",
       "compatibleWith": ["pegboard", "pillar"],
       "defaultPosition": { "x": 74, "y": 43 },
-      "imageUrl": null
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "jijianhui",
+        "supplierName": "极简汇家居(佛山)有限公司",
+        "city": "广东佛山",
+        "storeUrl": "https://jijianhui.1688.com/",
+        "offerUrl": "https://detail.1688.com/offer/773174477613.html",
+        "factorySkuName": "管钩 + 特殊专用螺丝10个/套",
+        "observedPriceCny": "管钩 ¥5.66 · 25圆杆*410 ¥8",
+        "priceBasis": "detail_sku"
+      }
     },
     {
       "sku_id": "RND-BOX-ORG",
@@ -414,12 +806,22 @@
           "finishNote": "暖白细砂挂盒"
         }
       ],
-      "defaultVariantId": "matte_black",
+      "defaultVariantId": "warm_white",
       "priceUsd": 32,
       "mountType": "pegboard_or_pillar",
       "compatibleWith": ["pegboard", "pillar", "desk_top"],
       "defaultPosition": { "x": 72, "y": 34 },
-      "imageUrl": null
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "jijianhui",
+        "supplierName": "极简汇家居(佛山)有限公司",
+        "city": "广东佛山",
+        "storeUrl": "https://jijianhui.1688.com/",
+        "offerUrl": "https://detail.1688.com/offer/773174477613.html",
+        "factorySkuName": "浅网篮 / 洞洞板磁吸收纳盒组件",
+        "observedPriceCny": "浅网篮加滑轨 实采 ¥80",
+        "priceBasis": "detail_sku"
+      }
     },
     {
       "sku_id": "RND-PLT-MINI",
@@ -511,6 +913,14 @@
           "finishNote": "胡桃贴面配钢脚"
         },
         {
+          "id": "birch",
+          "label": "桦木海洋板",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "桦木多层夹板配钢脚"
+        },
+        {
           "id": "oak",
           "label": "北欧浅橡木",
           "enLabel": "Nordic Light Oak",
@@ -524,7 +934,17 @@
       "mountType": "desktop",
       "compatibleWith": ["desk_top"],
       "defaultPosition": { "x": 40, "y": 71 },
-      "imageUrl": null
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "铝创家居(泉州)有限公司",
+        "city": "福建泉州",
+        "storeUrl": "https://shop01i188810v095.1688.com/",
+        "offerUrl": null,
+        "factorySkuName": "通用【平板】/ 桌面置物隔板组件",
+        "observedPriceCny": "通用【平板】列表展示 ¥45.76 红包价",
+        "priceBasis": "listing_promo"
+      }
     },
     {
       "sku_id": "RND-OWN-MONITOR",

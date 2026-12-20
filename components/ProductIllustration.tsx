@@ -86,14 +86,15 @@ export function ProductIllustration({
   }
 
   const isWalnut = variant.id === "walnut";
+  const isBirch = variant.id === "birch";
   const isOak = variant.id === "oak";
-  const isWood = isWalnut || isOak;
+  const isWood = isWalnut || isBirch || isOak;
   const isSilver = variant.id === "brushed_silver";
   const isWarmWhite = variant.id === "warm_white";
 
-  const woodTop = isWalnut ? "#7B553C" : "#D1B088";
-  const woodMid = isWalnut ? "#6E4B35" : "#C7A47C";
-  const woodEdge = isWalnut ? "#543726" : "#AE8961";
+  const woodTop = isWalnut ? "#7B553C" : isBirch ? "#E3CCA8" : "#D1B088";
+  const woodMid = isWalnut ? "#6E4B35" : isBirch ? "#D6BD98" : "#C7A47C";
+  const woodEdge = isWalnut ? "#543726" : isBirch ? "#B99364" : "#AE8961";
 
   const metalLight = isSilver ? "#DFE2E6" : "#44423F";
   const metalBase = isSilver ? "#C9CDD1" : "#1F1F1F";
@@ -241,6 +242,30 @@ export function ProductIllustration({
           <rect x="11" y="234" width="26" height="6" rx="1.5" fill={metalBase} stroke={metalStroke} strokeWidth="0.8" />
           <rect x="14" y="240" width="20" height="10" rx="1.5" fill={metalDark} />
           <circle cx="24" cy="245" r="2.2" fill={metalLight} opacity="0.65" />
+        </svg>
+      );
+    }
+
+    case "cabinet_drawer": {
+      return (
+        <svg viewBox="0 0 180 90" className={`w-full h-full select-none ${className}`} aria-label={item.name}>
+          <rect x="14" y="10" width="152" height="70" rx="3" fill={isWood ? woodMid : metalBase} stroke={isWood ? woodEdge : metalStroke} strokeWidth="2" />
+          <rect x="20" y="16" width="140" height="27" rx="1.5" fill={isWood ? woodTop : metalLight} stroke={isWood ? woodEdge : metalStroke} strokeWidth="1" />
+          <rect x="20" y="47" width="140" height="27" rx="1.5" fill={isWood ? woodTop : metalLight} stroke={isWood ? woodEdge : metalStroke} strokeWidth="1" />
+          <rect x="74" y="21" width="32" height="3" rx="1" fill={metalBase} />
+          <rect x="74" y="52" width="32" height="3" rx="1" fill={metalBase} />
+        </svg>
+      );
+    }
+
+    case "cabinet_glass": {
+      return (
+        <svg viewBox="0 0 180 96" className={`w-full h-full select-none ${className}`} aria-label={item.name}>
+          <rect x="14" y="8" width="152" height="80" rx="3" fill={woodMid} stroke={woodEdge} strokeWidth="2" />
+          <rect x="20" y="14" width="140" height="68" fill="#EFEAE0" />
+          <line x1="20" y1="48" x2="160" y2="48" stroke={woodEdge} strokeWidth="2" />
+          <rect x="22" y="15" width="72" height="66" fill="#F8F5EE" fillOpacity="0.72" stroke="#C9CDD1" strokeWidth="1" />
+          <rect x="86" y="15" width="72" height="66" fill="#EAE4D7" fillOpacity="0.58" stroke="#C9CDD1" strokeWidth="1" />
         </svg>
       );
     }

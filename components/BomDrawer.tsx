@@ -11,10 +11,13 @@ export function BomDrawer() {
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
   const deskFrameVariantId = useDeskStore((s) => s.deskFrameVariantId);
+  const wallBays = useDeskStore((s) => s.wallBays);
+  const wallModules = useDeskStore((s) => s.wallModules);
   const placedItems = useDeskStore((s) => s.placedItems);
 
   const setBomDrawerOpen = useDeskStore((s) => s.setBomDrawerOpen);
   const setPosterModalOpen = useDeskStore((s) => s.setPosterModalOpen);
+  const setStudioMode = useDeskStore((s) => s.setStudioMode);
   const quickAddPlacedItem = useDeskStore((s) => s.quickAddPlacedItem);
   const removePlacedItem = useDeskStore((s) => s.removePlacedItem);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
@@ -25,6 +28,8 @@ export function BomDrawer() {
     deskLength,
     deskTopVariantId,
     deskFrameVariantId,
+    wallBays,
+    wallModules,
     placedItems,
   });
 
@@ -199,6 +204,17 @@ export function BomDrawer() {
               ${bom.totalPriceUsd.toLocaleString()}
             </span>
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setBomDrawerOpen(false);
+              setStudioMode("supply_trace");
+            }}
+            className="cursor-pointer w-full py-2 rounded-full border border-[#D8CEBE] bg-[#FBF8F2] text-[#24211E] text-[12px] font-medium hover:bg-[#EFE7D8] transition-colors"
+          >
+            打开 AI 中国供应链拆单与双语装机单 →
+          </button>
 
           <button
             type="button"

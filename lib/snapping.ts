@@ -4,8 +4,8 @@ import type { PlacedItem } from "@/store/useDeskStore";
 
 export const DESK_SURFACE_Y = 65.5;
 
-export function getDeskBounds(deskLength: 210 | 220) {
-  return deskLength === 210
+export function getDeskBounds(deskLength: number) {
+  return deskLength <= 210
     ? { left: 17, right: 83 }
     : { left: 15, right: 85 };
 }
@@ -27,7 +27,7 @@ export function computeSnapPosition(
   skuId: string,
   rawX: number,
   rawY: number,
-  deskLength: 210 | 220,
+  deskLength: number,
   existingItems: PlacedItem[],
   ignoreInstanceId?: string
 ): SnapResult {
@@ -293,7 +293,7 @@ export function computeSnapPosition(
  */
 export function getSmartClickPlacement(
   skuId: string,
-  deskLength: 210 | 220,
+  deskLength: number,
   existingItems: PlacedItem[]
 ): SnapResult {
   const item = catalogItemsBySku[skuId];

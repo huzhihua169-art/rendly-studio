@@ -47,7 +47,10 @@ export function PosterModal() {
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
   const deskFrameVariantId = useDeskStore((s) => s.deskFrameVariantId);
+  const wallBays = useDeskStore((s) => s.wallBays);
+  const wallModules = useDeskStore((s) => s.wallModules);
   const placedItems = useDeskStore((s) => s.placedItems);
+  const posterSnapshotDataUrl = useDeskStore((s) => s.posterSnapshotDataUrl);
 
   const setPosterModalOpen = useDeskStore((s) => s.setPosterModalOpen);
 
@@ -64,6 +67,8 @@ export function PosterModal() {
     deskLength,
     deskTopVariantId,
     deskFrameVariantId,
+    wallBays,
+    wallModules,
     placedItems,
   });
 
@@ -207,8 +212,15 @@ export function PosterModal() {
                     label:
                       deskTopVariantId === "walnut"
                         ? "木色 · 北美胡桃木"
-                        : "木色 · 北欧浅橡木",
-                    hex: deskTopVariantId === "walnut" ? "#6E4B35" : "#C7A47C",
+                        : deskTopVariantId === "birch"
+                          ? "木色 · 桦木海洋板"
+                          : "木色 · 北欧浅橡木",
+                    hex:
+                      deskTopVariantId === "walnut"
+                        ? "#6E4B35"
+                        : deskTopVariantId === "birch"
+                          ? "#D6BD98"
+                          : "#C7A47C",
                   },
                   {
                     label:
@@ -241,6 +253,23 @@ export function PosterModal() {
                 ))}
               </div>
             </div>
+
+            {/* 3D 渲染实景主视图（如有捕获） */}
+            {posterSnapshotDataUrl && (
+              <div className="pt-4">
+                <div className="rounded-lg overflow-hidden border border-[#DFD7C8] bg-[#EFE9DE] relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={posterSnapshotDataUrl}
+                    alt="Rendly 3D 配置实景预览"
+                    className="w-full h-[270px] object-cover"
+                  />
+                  <div className="absolute bottom-2.5 left-3 px-2.5 py-1 rounded-full bg-[#24211E]/75 text-[#FBF8F2] text-[10px] tracking-[0.12em] uppercase">
+                    Live 3D PBR Render · {deskLength}cm Desk + {wallBays.map((b) => b.widthCm).join("+")}cm Wall Track
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* 产品拼贴与手写注释矩阵 */}
             <div className="py-5">
