@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { Html, Line, RoundedBox } from "@react-three/drei";
 import { useStudioMaterials } from "@/components/studio3d/MaterialsContext";
+import { evaluateStageDropTarget } from "@/lib/compatibility";
 import { useDeskStore, type PlacedItem } from "@/store/useDeskStore";
 import type { WallBaySpec, WallModule } from "@/lib/supply-chain";
 import type { MetalFinishId, WoodFinishId } from "@/types/catalog";
@@ -13,7 +14,31 @@ const DESK_HEIGHT = 0.75;
 const DESK_TOP_THICK = 0.03;
 const BACK_WALL_Z = -0.45;
 const DESK_Z = -0.02;
-const DESK_DEPTH = 0.76;
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function SelectedWireframe({
+  visible,
+  position = [0, 0, 0],
+  size,
+  color = "#34483A",
+}: {
+  visible: boolean;
+  position?: [number, number, number];
+  size: [number, number, number];
+  color?: string;
+}) {
+  if (!visible) return null;
+  return (
+    <mesh position={position}>
+      <boxGeometry args={size} />
+      <meshBasicMaterial color={color} wireframe transparent opacity={0.7} />
+    </mesh>
+  );
+}
 
 function computeBayLayout(bays: WallBaySpec[]) {
   const totalWidthM = bays.reduce((acc, b) => acc + b.widthCm / 100, 0);
@@ -89,8 +114,10 @@ function getMonitorScreenTexture() {
 export function DeskAssembly3D() {
   const mats = useStudioMaterials();
   const deskLength = useDeskStore((s) => s.deskLength);
+  const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const woodFinish = useDeskStore((s) => s.deskTopVariantId);
   const metalFinish = useDeskStore((s) => s.deskFrameVariantId);
+  const explodedView = useDeskStore((s) => s.explodedView);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
@@ -101,28 +128,48 @@ export function DeskAssembly3D() {
   const rightLegRef = useRef<THREE.Group>(null);
   const crossBeamRef = useRef<THREE.Mesh>(null);
   const currentWidthRef = useRef(deskLength / 100);
+  const currentDepthRef = useRef(deskDepthCm / 100);
+  const explodeRef = useRef(0);
 
   const targetWidth = deskLength / 100;
+  const targetDepth = deskDepthCm / 100;
+  const depthM = targetDepth;
   const woodBoxMats = mats.woodMultiBox[woodFinish];
   const frameMat =
     metalFinish === "brushed_silver" ? mats.brushedSilver : mats.matteBlack;
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
+    const instant = prefersReducedMotion();
+    const factor = instant ? 1 : 1 - Math.exp(-9 * dt);
     currentWidthRef.current = THREE.MathUtils.lerp(
       currentWidthRef.current,
       targetWidth,
-      1 - Math.exp(-10 * dt)
+      factor
+    );
+    currentDepthRef.current = THREE.MathUtils.lerp(
+      currentDepthRef.current,
+      targetDepth,
+      factor
+    );
+    explodeRef.current = THREE.MathUtils.lerp(
+      explodeRef.current,
+      explodedView ? 1 : 0,
+      instant ? 1 : 1 - Math.exp(-8.5 * dt)
     );
     const w = currentWidthRef.current;
+    const d = currentDepthRef.current;
+    const e = explodeRef.current;
     if (topGroupRef.current) {
-      topGroupRef.current.scale.x = w;
+      topGroupRef.current.scale.set(w, 1, d);
+      topGroupRef.current.position.y = DESK_HEIGHT - DESK_TOP_THICK / 2 + e * 0.14;
     }
-    const legX = w / 2 - 0.14;
+    const legX = w / 2 - 0.14 + e * 0.12;
     if (leftLegRef.current) leftLegRef.current.position.x = -legX;
     if (rightLegRef.current) rightLegRef.current.position.x = legX;
     if (crossBeamRef.current) {
       crossBeamRef.current.scale.x = Math.max(0.4, w - 0.32);
+      crossBeamRef.current.position.z = -d / 2 + 0.14 - e * 0.12;
     }
   });
 
@@ -132,23 +179,50 @@ export function DeskAssembly3D() {
 
   return (
     <group position={[0, 0, DESK_Z]}>
+      {/* Dashed vertical assembly joinery lines when Exploded View active */}
+      {explodedView && (
+        <group>
+          {[-1, 1].map((side) =>
+            [-1, 1].map((zSide) => {
+              const xTop = side * (targetWidth / 2 - 0.14);
+              const zPos = zSide * (depthM / 2 - 0.08);
+              return (
+                <Line
+                  key={`pin-${side}-${zSide}`}
+                  points={[
+                    [xTop, legH - 0.01, zPos],
+                    [xTop, DESK_HEIGHT + 0.12, zPos],
+                  ]}
+                  color="#71816E"
+                  lineWidth={1}
+                  dashed
+                  dashSize={0.025}
+                  gapSize={0.018}
+                  transparent
+                  opacity={0.75}
+                />
+              );
+            })
+          )}
+        </group>
+      )}
       {/* 实木/桦木海洋板长桌面（支持实时平滑伸缩 + 多层夹板切边） */}
       <group
         ref={topGroupRef}
         position={[0, DESK_HEIGHT - DESK_TOP_THICK / 2, 0]}
-        scale={[targetWidth, 1, 1]}
+        scale={[targetWidth, 1, targetDepth]}
         onClick={(e) => {
           e.stopPropagation();
           setSelectedTarget({ type: "desk_top" });
         }}
       >
         <mesh castShadow receiveShadow material={woodBoxMats}>
-          <boxGeometry args={[1, DESK_TOP_THICK, DESK_DEPTH]} />
+          <boxGeometry args={[1, DESK_TOP_THICK, 1]} />
         </mesh>
         {isTopSelected && (
           <mesh>
-            <boxGeometry args={[1.004, DESK_TOP_THICK + 0.004, DESK_DEPTH + 0.004]} />
-            <meshBasicMaterial color="#C7A47C" wireframe transparent opacity={0.55} />
+            <boxGeometry args={[1.004, DESK_TOP_THICK + 0.004, 1.004]} />
+            <meshBasicMaterial color="#34483A" wireframe transparent opacity={0.55} />
           </mesh>
         )}
       </group>
@@ -169,7 +243,7 @@ export function DeskAssembly3D() {
           >
             {/* 前后双立柱 */}
             <mesh
-              position={[0, legH / 2, -DESK_DEPTH / 2 + 0.08]}
+              position={[0, legH / 2, -depthM / 2 + 0.08]}
               castShadow
               receiveShadow
               material={frameMat}
@@ -177,7 +251,7 @@ export function DeskAssembly3D() {
               <boxGeometry args={[0.045, legH, 0.045]} />
             </mesh>
             <mesh
-              position={[0, legH / 2, DESK_DEPTH / 2 - 0.08]}
+              position={[0, legH / 2, depthM / 2 - 0.08]}
               castShadow
               receiveShadow
               material={frameMat}
@@ -191,7 +265,7 @@ export function DeskAssembly3D() {
               receiveShadow
               material={frameMat}
             >
-              <boxGeometry args={[0.048, 0.036, DESK_DEPTH - 0.12]} />
+              <boxGeometry args={[0.048, 0.036, depthM - 0.12]} />
             </mesh>
             {/* 顶部承重托梁 */}
             <mesh
@@ -199,14 +273,14 @@ export function DeskAssembly3D() {
               castShadow
               material={frameMat}
             >
-              <boxGeometry args={[0.06, 0.032, DESK_DEPTH - 0.12]} />
+              <boxGeometry args={[0.06, 0.032, depthM - 0.12]} />
             </mesh>
             {/* 中腰斜撑横档 */}
             <mesh position={[0, legH * 0.62, 0]} castShadow material={frameMat}>
-              <boxGeometry args={[0.032, 0.028, DESK_DEPTH - 0.18]} />
+              <boxGeometry args={[0.032, 0.028, depthM - 0.18]} />
             </mesh>
             {/* 底部黄铜调平脚垫 */}
-            {[-DESK_DEPTH / 2 + 0.08, DESK_DEPTH / 2 - 0.08].map((fz, fi) => (
+            {[-depthM / 2 + 0.08, depthM / 2 - 0.08].map((fz, fi) => (
               <mesh
                 key={fi}
                 position={[0, 0.006, fz]}
@@ -222,7 +296,7 @@ export function DeskAssembly3D() {
       {/* 后置理线承重横梁 */}
       <mesh
         ref={crossBeamRef}
-        position={[0, legH - 0.075, -DESK_DEPTH / 2 + 0.14]}
+        position={[0, legH - 0.075, -depthM / 2 + 0.14]}
         scale={[Math.max(0.4, targetWidth - 0.32), 1, 1]}
         castShadow
         material={frameMat}
@@ -235,9 +309,9 @@ export function DeskAssembly3D() {
       </mesh>
 
       {isFrameSelected && !posterModalOpen && !bomDrawerOpen && (
-        <Html position={[0, 0.38, DESK_DEPTH / 2]} center zIndexRange={[10, 0]}>
-          <div className="pointer-events-none px-2.5 py-1 rounded-full bg-[#24211E] text-[#FBF8F2] text-[10.5px] whitespace-nowrap shadow-md">
-            承重钢架 · {metalFinish === "matte_black" ? "哑光黑烤漆" : "拉丝银铝"}
+        <Html position={[0, 0.38, depthM / 2]} center zIndexRange={[10, 0]}>
+          <div className="pointer-events-none px-2.5 py-1 rounded-[6px] bg-[#282A27] text-[#F6F3EC] text-[10.5px] whitespace-nowrap shadow-md">
+            Steel Desk Frame · {metalFinish === "matte_black" ? "Matte Black" : "Brushed Aluminum"}
           </div>
         </Html>
       )}
@@ -250,14 +324,18 @@ function SlottedPillar3D({
   pillarHeightM,
   mountMode,
   metalMat,
+  explodedView,
 }: {
   x: number;
   pillarHeightM: number;
   mountMode: "wall_track" | "floor_tension";
   metalMat: THREE.MeshStandardMaterial;
+  explodedView: boolean;
 }) {
   const mats = useStudioMaterials();
   const slotsRef = useRef<THREE.InstancedMesh>(null);
+  const groupRef = useRef<THREE.Group>(null);
+  const explodeRef = useRef(0);
 
   const bottomY = mountMode === "floor_tension" ? 0 : 0.86;
   const actualHeight = mountMode === "floor_tension" ? 2.58 : pillarHeightM;
@@ -276,8 +354,20 @@ function SlottedPillar3D({
     slotsRef.current.instanceMatrix.needsUpdate = true;
   }, [slotCount, bottomY]);
 
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    explodeRef.current = THREE.MathUtils.lerp(
+      explodeRef.current,
+      explodedView ? 1 : 0,
+      prefersReducedMotion() ? 1 : 1 - Math.exp(-8.5 * dt)
+    );
+    if (groupRef.current) {
+      groupRef.current.position.z = -explodeRef.current * 0.05;
+    }
+  });
+
   return (
-    <group position={[x, 0, 0]}>
+    <group ref={groupRef} position={[x, 0, 0]}>
       {/* 主铝合金/钢立柱型材 */}
       <mesh
         position={[0, centerY, BACK_WALL_Z + 0.016]}
@@ -371,13 +461,17 @@ function WallModuleMesh3D({
   const mats = useStudioMaterials();
   const globalWood = useDeskStore((s) => s.deskTopVariantId);
   const globalMetal = useDeskStore((s) => s.deskFrameVariantId);
+  const explodedView = useDeskStore((s) => s.explodedView);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
   const toggleWallModuleOpen = useDeskStore((s) => s.toggleWallModuleOpen);
 
+  const modGroupRef = useRef<THREE.Group>(null);
+  const bracketsRef = useRef<THREE.Group>(null);
   const drawerTopRef = useRef<THREE.Group>(null);
   const glassDoorRef = useRef<THREE.Mesh>(null);
   const openProgressRef = useRef(0);
+  const explodeRef = useRef(0);
 
   const isSelected =
     selectedTarget?.type === "wall_module" && selectedTarget.moduleId === mod.id;
@@ -399,12 +493,27 @@ function WallModuleMesh3D({
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
+    const instant = prefersReducedMotion();
     const target = mod.isOpen ? 1 : 0;
     openProgressRef.current = THREE.MathUtils.lerp(
       openProgressRef.current,
       target,
-      1 - Math.exp(-9 * dt)
+      instant ? 1 : 1 - Math.exp(-9 * dt)
     );
+    explodeRef.current = THREE.MathUtils.lerp(
+      explodeRef.current,
+      explodedView ? 1 : 0,
+      instant ? 1 : 1 - Math.exp(-8.5 * dt)
+    );
+    const e = explodeRef.current;
+    if (modGroupRef.current) {
+      modGroupRef.current.position.z = e * 0.22;
+      modGroupRef.current.position.y =
+        mod.yCm / 100 + (mod.yCm > 165 ? 0.065 : 0.015) * e;
+    }
+    if (bracketsRef.current) {
+      bracketsRef.current.position.z = -e * 0.1;
+    }
     if (drawerTopRef.current) {
       drawerTopRef.current.position.z = openProgressRef.current * 0.14;
     }
@@ -430,23 +539,25 @@ function WallModuleMesh3D({
     const shelfD = 0.29;
     const shelfZ = BACK_WALL_Z + 0.022 + shelfD / 2;
     return (
-      <group position={[centerX, yM, 0]} onClick={handleClick}>
+      <group ref={modGroupRef} position={[centerX, yM, 0]} onClick={handleClick}>
         {/* 多层夹板/实木层板 */}
         <mesh position={[0, 0, shelfZ]} castShadow receiveShadow material={woodBoxMats}>
           <boxGeometry args={[innerW, 0.024, shelfD]} />
         </mesh>
 
-        {/* 左右两端 3mm 碳钢支撑托片（真实铝创 LC 配件结构） */}
-        {[-innerW / 2 + 0.012, innerW / 2 - 0.012].map((bx, i) => (
-          <group key={i} position={[bx, -0.022, BACK_WALL_Z + 0.095]}>
-            <mesh castShadow material={metalMat}>
-              <boxGeometry args={[0.006, 0.02, 0.16]} />
-            </mesh>
-            <mesh position={[0, -0.032, -0.068]} castShadow material={metalMat}>
-              <boxGeometry args={[0.008, 0.075, 0.022]} />
-            </mesh>
-          </group>
-        ))}
+        {/* 左右两端 3mm 碳钢支撑托片（Exploded View 时与层板分离展示） */}
+        <group ref={bracketsRef}>
+          {[-innerW / 2 + 0.012, innerW / 2 - 0.012].map((bx, i) => (
+            <group key={i} position={[bx, -0.022, BACK_WALL_Z + 0.095]}>
+              <mesh castShadow material={metalMat}>
+                <boxGeometry args={[0.006, 0.02, 0.16]} />
+              </mesh>
+              <mesh position={[0, -0.032, -0.068]} castShadow material={metalMat}>
+                <boxGeometry args={[0.008, 0.075, 0.022]} />
+              </mesh>
+            </group>
+          ))}
+        </group>
 
         {/* 层板上的精致书籍装饰物（按 bay index 变化位置） */}
         <group position={[-innerW * 0.25, 0.012, shelfZ - 0.02]}>
@@ -482,7 +593,7 @@ function WallModuleMesh3D({
     const drawerH = innerH / 2 - 0.004;
 
     return (
-      <group position={[centerX, yM, 0]} onClick={handleClick}>
+      <group ref={modGroupRef} position={[centerX, yM, 0]} onClick={handleClick}>
         <group position={[0, 0, cabZ]}>
           {/* 柜体顶/底/左/右/背板 */}
           <mesh position={[0, cabH / 2 - boardT / 2, 0]} castShadow receiveShadow material={woodBoxMats}>
@@ -545,7 +656,7 @@ function WallModuleMesh3D({
     const doorW = (innerW - boardT * 2) / 2 + 0.012;
 
     return (
-      <group position={[centerX, yM, 0]} onClick={handleClick}>
+      <group ref={modGroupRef} position={[centerX, yM, 0]} onClick={handleClick}>
         <group position={[0, 0, cabZ]}>
           <mesh position={[0, cabH / 2 - boardT / 2, 0]} castShadow receiveShadow material={woodBoxMats}>
             <boxGeometry args={[innerW, boardT, cabD]} />
@@ -615,7 +726,7 @@ function WallModuleMesh3D({
           : mats.brushedSilver;
 
   return (
-    <group position={[centerX, yM, 0]} onClick={handleClick}>
+    <group ref={modGroupRef} position={[centerX, yM, 0]} onClick={handleClick}>
       <group position={[0, 0, pegZ]}>
         <RoundedBox args={[innerW, pegH, pegD]} radius={0.004} smoothness={2} castShadow receiveShadow>
           <primitive object={pegMat} attach="material" />
@@ -641,6 +752,7 @@ export function WallTrackSystem3D() {
   const mountMode = useDeskStore((s) => s.mountMode);
   const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const metalFinish = useDeskStore((s) => s.deskFrameVariantId);
+  const explodedView = useDeskStore((s) => s.explodedView);
   const wallBays = useDeskStore((s) => s.wallBays);
   const wallModules = useDeskStore((s) => s.wallModules);
 
@@ -663,6 +775,7 @@ export function WallTrackSystem3D() {
           pillarHeightM={pillarHeightCm / 100}
           mountMode={mountMode}
           metalMat={metalMat}
+          explodedView={explodedView}
         />
       ))}
 
@@ -696,6 +809,12 @@ function DesktopSingleItem3D({
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
   const screenTex = useMemo(() => getMonitorScreenTexture(), []);
+
+  useEffect(() => {
+    return () => {
+      screenTex?.dispose();
+    };
+  }, [screenTex]);
 
   const isSelected =
     selectedTarget?.type === "instance" &&
@@ -821,6 +940,7 @@ function DesktopSingleItem3D({
               />
             )}
           </group>
+          <SelectedWireframe visible={isSelected} position={[0, 0.25, 0]} size={[0.28, 0.52, 0.24]} />
         </group>
       );
     }
@@ -845,6 +965,7 @@ function DesktopSingleItem3D({
               <cylinderGeometry args={[0.008, 0.008, 0.012, 12]} />
             </mesh>
           ))}
+          <SelectedWireframe visible={isSelected} position={[0, 0.08, 0]} size={[0.28, 0.17, 0.16]} />
         </group>
       );
     }
@@ -862,6 +983,7 @@ function DesktopSingleItem3D({
           <mesh position={[-0.04, 0.024, 0]} rotation={[0, 0.2, Math.PI / 2]} material={mats.brass}>
             <cylinderGeometry args={[0.004, 0.004, 0.11, 10]} />
           </mesh>
+          <SelectedWireframe visible={isSelected} position={[0, 0.015, 0]} size={[0.28, 0.04, 0.18]} />
         </group>
       );
     }
@@ -898,6 +1020,7 @@ function DesktopSingleItem3D({
               <sphereGeometry args={[0.026, 10, 8]} />
             </mesh>
           ))}
+          <SelectedWireframe visible={isSelected} position={[0, 0.1, 0]} size={[0.13, 0.21, 0.13]} />
         </group>
       );
     }
@@ -920,6 +1043,7 @@ function DesktopSingleItem3D({
               <cylinderGeometry args={[0.026, 0.026, 0.022, 16]} />
             </mesh>
           ))}
+          <SelectedWireframe visible={isSelected} position={[0, -0.03, 0.02]} size={[0.14, 0.12, 0.09]} />
         </group>
       );
     }
@@ -937,6 +1061,7 @@ function DesktopSingleItem3D({
           <mesh position={[0, 0.045, 0]} material={mats.holeDark}>
             <boxGeometry args={[0.145, 0.015, 0.075]} />
           </mesh>
+          <SelectedWireframe visible={isSelected} size={[0.18, 0.12, 0.11]} />
         </group>
       );
     }
@@ -945,9 +1070,12 @@ function DesktopSingleItem3D({
       const px = pegboardAnchor ? pegboardAnchor.x : xM;
       const py = pegboardAnchor ? pegboardAnchor.y - 0.08 : 1.24;
       return (
-        <mesh position={[px, py, BACK_WALL_Z + 0.06]} castShadow material={metalMat} onClick={onClick}>
-          <boxGeometry args={[0.03, 0.05, 0.05]} />
-        </mesh>
+        <group position={[px, py, BACK_WALL_Z + 0.06]} onClick={onClick}>
+          <mesh castShadow material={metalMat}>
+            <boxGeometry args={[0.03, 0.05, 0.05]} />
+          </mesh>
+          <SelectedWireframe visible={isSelected} size={[0.06, 0.08, 0.08]} />
+        </group>
       );
     }
   }
@@ -957,6 +1085,28 @@ export function DesktopItems3D() {
   const placedItems = useDeskStore((s) => s.placedItems);
   const wallBays = useDeskStore((s) => s.wallBays);
   const wallModules = useDeskStore((s) => s.wallModules);
+  const explodedView = useDeskStore((s) => s.explodedView);
+
+  const desktopGroupRef = useRef<THREE.Group>(null);
+  const pegAccGroupRef = useRef<THREE.Group>(null);
+  const explodeRef = useRef(0);
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    explodeRef.current = THREE.MathUtils.lerp(
+      explodeRef.current,
+      explodedView ? 1 : 0,
+      prefersReducedMotion() ? 1 : 1 - Math.exp(-8.5 * dt)
+    );
+    const e = explodeRef.current;
+    if (desktopGroupRef.current) {
+      desktopGroupRef.current.position.y = e * 0.28;
+    }
+    if (pegAccGroupRef.current) {
+      pegAccGroupRef.current.position.z = e * 0.34;
+      pegAccGroupRef.current.position.y = e * 0.025;
+    }
+  });
 
   const hasRiser = placedItems.some((p) => p.skuId === "RND-RSR-120");
   const { bayCenters } = useMemo(() => computeBayLayout(wallBays), [wallBays]);
@@ -965,47 +1115,81 @@ export function DesktopItems3D() {
   const pegboardAnchor =
     pegMod && pegBay ? { x: pegBay.centerX, y: pegMod.yCm / 100 } : null;
 
+  const isPegboardAccSku = (skuId: string) =>
+    skuId === "RND-HOK-01" ||
+    skuId === "RND-HK-SMALL" ||
+    skuId === "RND-BOX-ORG";
+
   return (
     <group>
-      {placedItems.map((item) => (
-        <DesktopSingleItem3D
-          key={item.instanceId}
-          item={item}
-          hasRiser={hasRiser}
-          pegboardAnchor={pegboardAnchor}
-        />
-      ))}
+      <group ref={desktopGroupRef}>
+        {placedItems
+          .filter((item) => !isPegboardAccSku(item.skuId))
+          .map((item) => (
+            <DesktopSingleItem3D
+              key={item.instanceId}
+              item={item}
+              hasRiser={hasRiser}
+              pegboardAnchor={pegboardAnchor}
+            />
+          ))}
+      </group>
+      <group ref={pegAccGroupRef}>
+        {placedItems
+          .filter((item) => isPegboardAccSku(item.skuId))
+          .map((item) => (
+            <DesktopSingleItem3D
+              key={item.instanceId}
+              item={item}
+              hasRiser={hasRiser}
+              pegboardAnchor={pegboardAnchor}
+            />
+          ))}
+      </group>
     </group>
   );
 }
 
 export function computeCadAnchors(
   deskLength: number,
+  deskDepthCm: number,
   wallBays: WallBaySpec[],
   pillarHeightCm: number,
   mountMode: "wall_track" | "floor_tension"
 ) {
   const { totalWidthM } = computeBayLayout(wallBays);
   const deskW = deskLength / 100;
-  const deskRulerY = DESK_HEIGHT - 0.065;
-  const deskRulerZ = DESK_Z + DESK_DEPTH / 2 + 0.06;
-  const wallTopY =
-    mountMode === "floor_tension" ? 2.42 : 0.86 + pillarHeightCm / 100;
-  const wallRulerY = Math.min(wallTopY + 0.05, 2.22);
+  const depthM = deskDepthCm / 100;
+  const overallWidthM = Math.max(deskW, totalWidthM);
+  const overallWidthCm = Math.round(overallWidthM * 100);
+  const overallHeightM =
+    wallBays.length > 0
+      ? mountMode === "floor_tension"
+        ? 2.42
+        : 0.86 + pillarHeightCm / 100
+      : DESK_HEIGHT;
+  const overallHeightCm = Math.round(overallHeightM * 100);
+
+  const widthY = Math.min(overallHeightM + 0.14, 2.34);
+  const heightX = -overallWidthM / 2 - 0.2;
+  const depthX = deskW / 2 + 0.16;
+  const rulerZ = BACK_WALL_Z + 0.07;
 
   return {
     totalWidthM,
     deskW,
-    deskRulerY,
-    deskRulerZ,
-    wallRulerY,
-    deskAnchor: [0, deskRulerY, deskRulerZ] as const,
-    wallAnchor: [0, wallRulerY + 0.015, BACK_WALL_Z + 0.07] as const,
-    pillarAnchor: [
-      -totalWidthM / 2 - 0.1,
-      0.86 + pillarHeightCm / 200,
-      BACK_WALL_Z + 0.05,
-    ] as const,
+    depthM,
+    overallWidthM,
+    overallWidthCm,
+    overallHeightM,
+    overallHeightCm,
+    widthY,
+    heightX,
+    depthX,
+    rulerZ,
+    widthAnchor: [0, widthY + 0.02, rulerZ] as const,
+    heightAnchor: [heightX - 0.02, overallHeightM / 2, rulerZ] as const,
+    depthAnchor: [depthX + 0.03, 0.05, DESK_Z] as const,
   };
 }
 
@@ -1014,95 +1198,208 @@ export function CadRulers3D() {
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
   const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
   const deskLength = useDeskStore((s) => s.deskLength);
+  const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const wallBays = useDeskStore((s) => s.wallBays);
   const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const mountMode = useDeskStore((s) => s.mountMode);
 
   const anchors = useMemo(
-    () => computeCadAnchors(deskLength, wallBays, pillarHeightCm, mountMode),
-    [deskLength, wallBays, pillarHeightCm, mountMode]
+    () =>
+      computeCadAnchors(
+        deskLength,
+        deskDepthCm,
+        wallBays,
+        pillarHeightCm,
+        mountMode
+      ),
+    [deskLength, deskDepthCm, wallBays, pillarHeightCm, mountMode]
   );
 
   if (!showRulers || posterModalOpen || bomDrawerOpen) return null;
 
-  const { totalWidthM, deskW, deskRulerY, deskRulerZ, wallRulerY } = anchors;
+  const {
+    overallWidthM,
+    overallHeightM,
+    depthM,
+    widthY,
+    heightX,
+    depthX,
+    rulerZ,
+  } = anchors;
 
   return (
     <group>
-      {/* 桌板前缘 CAD 跨度标尺 */}
+      {/* Overall Width dimension line above furniture (P1 architectural style) */}
       <Line
         points={[
-          [-deskW / 2, deskRulerY, deskRulerZ],
-          [deskW / 2, deskRulerY, deskRulerZ],
+          [-overallWidthM / 2, widthY, rulerZ],
+          [overallWidthM / 2, widthY, rulerZ],
         ]}
-        color="#6E4B35"
-        lineWidth={1.3}
+        color="#77766F"
+        lineWidth={1}
         transparent
-        opacity={0.85}
+        opacity={0.78}
       />
       <Line
         points={[
-          [-deskW / 2, deskRulerY - 0.025, deskRulerZ],
-          [-deskW / 2, deskRulerY + 0.045, deskRulerZ],
+          [-overallWidthM / 2, widthY - 0.035, rulerZ],
+          [-overallWidthM / 2, widthY + 0.02, rulerZ],
         ]}
-        color="#6E4B35"
-        lineWidth={1.3}
+        color="#77766F"
+        lineWidth={1}
       />
       <Line
         points={[
-          [deskW / 2, deskRulerY - 0.025, deskRulerZ],
-          [deskW / 2, deskRulerY + 0.045, deskRulerZ],
+          [overallWidthM / 2, widthY - 0.035, rulerZ],
+          [overallWidthM / 2, widthY + 0.02, rulerZ],
         ]}
-        color="#6E4B35"
-        lineWidth={1.3}
+        color="#77766F"
+        lineWidth={1}
       />
 
-      {/* 墙面轨道总跨 & 梯柱高度 CAD 标尺 */}
-      {wallBays.length > 0 && (
+      {/* Overall Height dimension line on left from floor to top */}
+      <Line
+        points={[
+          [heightX, 0.005, rulerZ],
+          [heightX, overallHeightM, rulerZ],
+        ]}
+        color="#77766F"
+        lineWidth={1}
+        transparent
+        opacity={0.78}
+      />
+      <Line
+        points={[
+          [heightX - 0.025, 0.005, rulerZ],
+          [heightX + 0.03, 0.005, rulerZ],
+        ]}
+        color="#77766F"
+        lineWidth={1}
+      />
+      <Line
+        points={[
+          [heightX - 0.025, overallHeightM, rulerZ],
+          [heightX + 0.03, overallHeightM, rulerZ],
+        ]}
+        color="#77766F"
+        lineWidth={1}
+      />
+
+      {/* Overall Depth dimension line along right desk side */}
+      <Line
+        points={[
+          [depthX, 0.02, DESK_Z - depthM / 2],
+          [depthX, 0.02, DESK_Z + depthM / 2],
+        ]}
+        color="#805536"
+        lineWidth={1}
+        transparent
+        opacity={0.75}
+      />
+      <Line
+        points={[
+          [depthX - 0.03, 0.02, DESK_Z - depthM / 2],
+          [depthX + 0.025, 0.02, DESK_Z - depthM / 2],
+        ]}
+        color="#805536"
+        lineWidth={1}
+      />
+      <Line
+        points={[
+          [depthX - 0.03, 0.02, DESK_Z + depthM / 2],
+          [depthX + 0.025, 0.02, DESK_Z + depthM / 2],
+        ]}
+        color="#805536"
+        lineWidth={1}
+      />
+    </group>
+  );
+}
+
+export function SmartSnapGuides3D() {
+  const dragPreview = useDeskStore((s) => s.dragPreview);
+  const deskLength = useDeskStore((s) => s.deskLength);
+  const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
+  const wallBays = useDeskStore((s) => s.wallBays);
+  const wallModules = useDeskStore((s) => s.wallModules);
+
+  if (!dragPreview) return null;
+
+  const snap = evaluateStageDropTarget({
+    skuId: dragPreview.skuId,
+    normX: dragPreview.normX,
+    normY: dragPreview.normY,
+    deskLength,
+    deskDepthCm,
+    wallBays,
+    wallModules,
+  });
+
+  const guideColor = snap.valid ? "#34483A" : "#C77D5B";
+  const { pillarXs } = computeBayLayout(wallBays);
+
+  const wM = Math.max(0.12, snap.widthCm / 100);
+  const dM = Math.max(0.06, snap.depthCm / 100);
+  const hM = Math.max(0.06, snap.heightCm / 100);
+  const xM = snap.xCm / 100;
+  const yM =
+    snap.kind === "wall_module" || snap.kind === "pegboard_accessory"
+      ? snap.yCm / 100
+      : DESK_HEIGHT + hM / 2 + 0.005;
+  const zM =
+    snap.kind === "wall_module"
+      ? BACK_WALL_Z + dM / 2 + 0.025
+      : snap.kind === "pegboard_accessory"
+        ? BACK_WALL_Z + 0.065
+        : DESK_Z + snap.zCm / 100;
+
+  return (
+    <group>
+      {/* Alignment snap grid illuminated on desktop while dragging */}
+      <gridHelper
+        args={[Math.max(2.4, deskLength / 100 + 0.2), 18, "#71816E", "#C8C1B4"]}
+        position={[0, DESK_HEIGHT + 0.003, DESK_Z]}
+      />
+
+      {/* Valid attachment bay pillars illuminated for wall track snapping */}
+      {snap.kind === "wall_module" && wallBays[snap.bayIndex] && (
         <>
-          <Line
-            points={[
-              [-totalWidthM / 2, wallRulerY, BACK_WALL_Z + 0.07],
-              [totalWidthM / 2, wallRulerY, BACK_WALL_Z + 0.07],
-            ]}
-            color="#24211E"
-            lineWidth={1.15}
-            transparent
-            opacity={0.78}
-          />
-          <Line
-            points={[
-              [-totalWidthM / 2, wallRulerY - 0.03, BACK_WALL_Z + 0.07],
-              [-totalWidthM / 2, wallRulerY + 0.02, BACK_WALL_Z + 0.07],
-            ]}
-            color="#24211E"
-            lineWidth={1.15}
-          />
-          <Line
-            points={[
-              [totalWidthM / 2, wallRulerY - 0.03, BACK_WALL_Z + 0.07],
-              [totalWidthM / 2, wallRulerY + 0.02, BACK_WALL_Z + 0.07],
-            ]}
-            color="#24211E"
-            lineWidth={1.15}
-          />
-
-          {/* 左侧立柱高度标尺 */}
-          <Line
-            points={[
-              [-totalWidthM / 2 - 0.08, 0.86, BACK_WALL_Z + 0.05],
-              [
-                -totalWidthM / 2 - 0.08,
-                0.86 + pillarHeightCm / 100,
-                BACK_WALL_Z + 0.05,
-              ],
-            ]}
-            color="#7A746C"
-            lineWidth={1}
-            transparent
-            opacity={0.75}
-          />
+          {[pillarXs[snap.bayIndex], pillarXs[snap.bayIndex + 1]].map(
+            (px, pi) => (
+              <mesh key={pi} position={[px, yM, BACK_WALL_Z + 0.032]}>
+                <boxGeometry args={[0.044, hM + 0.16, 0.018]} />
+                <meshBasicMaterial
+                  color={guideColor}
+                  transparent
+                  opacity={0.45}
+                />
+              </mesh>
+            )
+          )}
         </>
+      )}
+
+      {/* Semi-transparent Smart Snap placement ghost box */}
+      {snap.kind !== "base" && (
+        <group position={[xM, yM, zM]}>
+          <mesh>
+            <boxGeometry args={[wM, hM, dM]} />
+            <meshBasicMaterial
+              color={guideColor}
+              transparent
+              opacity={snap.valid ? 0.24 : 0.28}
+            />
+          </mesh>
+          <mesh>
+            <boxGeometry args={[wM + 0.01, hM + 0.01, dM + 0.01]} />
+            <meshBasicMaterial
+              color={guideColor}
+              wireframe
+              transparent
+              opacity={0.85}
+            />
+          </mesh>
+        </group>
       )}
     </group>
   );

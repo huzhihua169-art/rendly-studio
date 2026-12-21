@@ -45,6 +45,7 @@ export function PosterModal() {
   const roomPresetId = useDeskStore((s) => s.roomPresetId);
   const customWallHex = useDeskStore((s) => s.customWallHex);
   const deskLength = useDeskStore((s) => s.deskLength);
+  const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
   const deskFrameVariantId = useDeskStore((s) => s.deskFrameVariantId);
   const wallBays = useDeskStore((s) => s.wallBays);
@@ -65,6 +66,7 @@ export function PosterModal() {
   const wallHex = customWallHex ?? preset.wallHex;
   const bom = computeBomSummary({
     deskLength,
+    deskDepthCm,
     deskTopVariantId,
     deskFrameVariantId,
     wallBays,
@@ -110,16 +112,16 @@ export function PosterModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[860px] max-h-[92vh] rounded-2xl border border-[#DFD7C8] bg-[#FBF8F2] shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-[860px] max-h-[92vh] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] shadow-2xl flex flex-col overflow-hidden"
       >
         {/* 弹窗操作栏 */}
-        <div className="px-6 py-3.5 border-b border-[#E2DACB] flex flex-wrap items-center justify-between gap-3">
+        <div className="px-6 py-3.5 border-b border-[#D8D2C7] flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-editorial text-[20px] leading-tight text-[#24211E]">
-              杂志风搭配图预览 · Editorial Poster
+            <h2 className="text-[18px] font-semibold leading-tight text-[#282A27]">
+              Export Configuration · Modular Studio Sheet
             </h2>
-            <p className="text-[11.5px] text-[#7A746C]">
-              已将当前桌面搭配自动排版为暖米白纸纹情绪板与手写注释清单海报
+            <p className="text-[11.5px] text-[#77766F]">
+              已将当前搭配渲染图、材质色卡与 1688 真实组件清单整理为可导出配置图
             </p>
           </div>
 
@@ -128,10 +130,10 @@ export function PosterModal() {
               type="button"
               onClick={handleDownloadPng}
               disabled={exportStatus === "exporting"}
-              className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#24211E] text-[#FBF8F2] text-[12px] font-medium hover:bg-[#3A342F] disabled:opacity-60 transition-colors"
+              className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[12px] font-medium hover:bg-[#2A3B2F] disabled:opacity-60 transition-colors"
             >
               {exportStatus === "done" ? (
-                <Check className="w-3.5 h-3.5 text-[#C7A47C]" aria-hidden="true" />
+                <Check className="w-3.5 h-3.5 text-[#D4C1A5]" aria-hidden="true" />
               ) : (
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
               )}
@@ -148,7 +150,7 @@ export function PosterModal() {
               type="button"
               onClick={() => setPosterModalOpen(false)}
               aria-label="关闭海报预览"
-              className="cursor-pointer p-2 rounded-full border border-[#E2DACB] bg-[#F6F1E7] text-[#7A746C] hover:text-[#24211E]"
+              className="cursor-pointer p-2 rounded-[8px] border border-[#D8D2C7] bg-[#EAE6DD] text-[#77766F] hover:text-[#282A27]"
             >
               <X className="w-4 h-4" />
             </button>

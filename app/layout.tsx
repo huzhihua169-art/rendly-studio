@@ -1,22 +1,16 @@
 import type { Metadata } from "next";
-import { Caveat, Inter, Noto_Sans_SC, Playfair_Display } from "next/font/google";
+import { Caveat, Noto_Sans_SC, Poppins } from "next/font/google";
 import "./globals.css";
 
-const playfair = Playfair_Display({
-  variable: "--font-serif",
+const poppins = Poppins({
+  variable: "--font-poppins",
   subsets: ["latin"],
-  style: ["normal", "italic"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
 const caveat = Caveat({
   variable: "--font-hand",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const inter = Inter({
-  variable: "--font-inter",
   subsets: ["latin"],
   display: "swap",
 });
@@ -28,18 +22,18 @@ const notoSansSc = Noto_Sans_SC({
 });
 
 export const metadata: Metadata = {
-  title: "Rendly — AI Modular Desk Design Studio",
+  title: "Rendly Studio — Modular Workspace Configurator",
   description:
-    "Editorial Furniture Moodboard & Modular Desk Studio · Design → Build → Live",
+    "Warm Architectural Studio · Design your ideal workspace, piece by piece.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="zh-CN"
-      className={`${playfair.variable} ${caveat.variable} ${inter.variable} ${notoSansSc.variable} h-full antialiased`}
+      lang="en"
+      className={`${poppins.variable} ${caveat.variable} ${notoSansSc.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-[#F6F1E7] text-[#24211E] selection:bg-[#C7A47C]/30 selection:text-[#24211E]">
+      <body className="min-h-full bg-[#EAE6DD] text-[#282A27] selection:bg-[#34483A]/15 selection:text-[#282A27]">
         {children}
       </body>
     </html>

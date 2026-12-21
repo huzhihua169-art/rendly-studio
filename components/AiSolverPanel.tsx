@@ -31,21 +31,21 @@ export function AiSolverPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-[#E2DACB] bg-[#F6F1E7]/75 p-3.5 space-y-3">
+      <div className="rounded-[10px] border border-[#D8D2C7] bg-[#EAE6DD]/65 p-3.5 space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#24211E]">
-            <Sparkles className="w-3.5 h-3.5 text-[#6E4B35]" />
-            AI 物理尺寸求解器
+          <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#282A27]">
+            <Sparkles className="w-3.5 h-3.5 text-[#34483A]" />
+            空间参数求解器
           </div>
-          <span className="font-mono text-[10px] text-[#7A746C]">
-            仅调用真实 1688 模组
+          <span className="font-mono text-[10px] text-[#77766F]">
+            真实 1688 模组
           </span>
         </div>
 
         <div>
           <div className="flex items-center justify-between text-[11.5px] mb-1.5">
-            <span className="text-[#5B544C]">可用墙面 / 桌搭净宽</span>
-            <span className="font-mono font-medium text-[#24211E] tabular-nums">
+            <span className="text-[#77766F]">可用墙面 / 桌搭净宽</span>
+            <span className="font-mono font-medium text-[#282A27] tabular-nums">
               {wallWidthCm} cm
             </span>
           </div>
@@ -56,9 +56,9 @@ export function AiSolverPanel() {
             step={10}
             value={wallWidthCm}
             onChange={(e) => setWallWidthCm(Number(e.target.value))}
-            className="w-full accent-[#6E4B35] cursor-pointer"
+            className="w-full accent-[#34483A] cursor-pointer"
           />
-          <div className="flex justify-between text-[10px] text-[#7A746C] font-mono">
+          <div className="flex justify-between text-[10px] text-[#77766F] font-mono">
             <span>120cm 小户型</span>
             <span>190cm</span>
             <span>260cm 双人墙</span>
@@ -66,7 +66,7 @@ export function AiSolverPanel() {
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-[11px] text-[#7A746C]">使用场景偏好</div>
+          <div className="text-[11px] text-[#77766F]">使用场景偏好</div>
           <div className="grid grid-cols-3 gap-1.5">
             {[
               { id: "minimal_study" as const, label: "极简书房" },
@@ -77,10 +77,10 @@ export function AiSolverPanel() {
                 key={item.id}
                 type="button"
                 onClick={() => setScenario(item.id)}
-                className={`cursor-pointer py-1.5 px-2 rounded-lg text-[11px] border transition-colors ${
+                className={`cursor-pointer py-1.5 px-2 rounded-[7px] text-[11px] border transition-colors ${
                   scenario === item.id
-                    ? "bg-[#24211E] text-[#FBF8F2] border-[#24211E] font-medium"
-                    : "bg-[#FBF8F2] text-[#5B544C] border-[#DFD7C8] hover:border-[#C7A47C]"
+                    ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A] font-medium"
+                    : "bg-[#F6F3EC] text-[#77766F] border-[#D8D2C7] hover:border-[#71816E]"
                 }`}
               >
                 {item.label}
@@ -90,9 +90,9 @@ export function AiSolverPanel() {
         </div>
 
         <div className="pt-1 flex items-center justify-between gap-2">
-          <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#D8CEBE] bg-[#FBF8F2] text-[11px] text-[#24211E] hover:border-[#6E4B35]">
-            <ImagePlus className="w-3.5 h-3.5 text-[#6E4B35]" />
-            {customRoomImageUrl ? "更换房间实景照" : "上传房间照片融合背景"}
+          <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] border border-[#D8D2C7] bg-[#F6F3EC] text-[11px] text-[#282A27] hover:border-[#34483A]">
+            <ImagePlus className="w-3.5 h-3.5 text-[#34483A]" />
+            {customRoomImageUrl ? "更换房间实景照" : "房间照色调采样"}
             <input
               type="file"
               accept="image/*"
@@ -104,7 +104,7 @@ export function AiSolverPanel() {
             <button
               type="button"
               onClick={clearCustomRoomPhoto}
-              className="cursor-pointer text-[10.5px] text-[#7A746C] underline hover:text-[#24211E]"
+              className="cursor-pointer text-[10.5px] text-[#77766F] underline hover:text-[#282A27]"
             >
               恢复棚拍墙
             </button>
@@ -117,26 +117,26 @@ export function AiSolverPanel() {
         {recommendations.map((opt) => (
           <div
             key={opt.id}
-            className="rounded-xl border border-[#DFD7C8] bg-[#FBF8F2] p-3.5 space-y-2.5 hover:border-[#C7A47C] transition-colors"
+            className="rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC] p-3.5 space-y-2.5 hover:border-[#71816E] transition-colors"
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <span className="inline-block text-[9.5px] px-2 py-0.5 rounded-full bg-[#EFE7D8] text-[#6E4B35] font-medium">
+                <span className="inline-block text-[9.5px] px-2 py-0.5 rounded-[5px] bg-[#E4DED2] text-[#34483A] font-medium">
                   {opt.badge}
                 </span>
-                <h4 className="text-[13px] font-medium text-[#24211E] mt-1">
+                <h4 className="text-[12.5px] font-semibold text-[#282A27] mt-1">
                   {opt.title}
                 </h4>
-                <p className="text-[11px] text-[#7A746C] mt-0.5">
+                <p className="text-[11px] text-[#77766F] mt-0.5">
                   {opt.subtitle}
                 </p>
               </div>
             </div>
 
-            <ul className="space-y-1 text-[10.5px] text-[#5B544C] leading-relaxed bg-[#F6F1E7]/70 rounded-lg p-2.5">
+            <ul className="space-y-1 text-[10.5px] text-[#282A27]/80 leading-relaxed bg-[#EAE6DD]/60 rounded-[7px] p-2.5">
               {opt.reasoningSteps.map((step, i) => (
                 <li key={i} className="flex items-start gap-1.5">
-                  <Check className="w-3 h-3 text-[#6E4B35] shrink-0 mt-0.5" />
+                  <Check className="w-3 h-3 text-[#34483A] shrink-0 mt-0.5" />
                   <span>{step}</span>
                 </li>
               ))}
@@ -145,9 +145,9 @@ export function AiSolverPanel() {
             <button
               type="button"
               onClick={() => applyAiRecommendation(opt)}
-              className="cursor-pointer w-full py-2 rounded-full bg-[#24211E] text-[#FBF8F2] text-[11.5px] font-medium hover:bg-[#3A342F] transition-colors"
+              className="cursor-pointer w-full py-2 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[11.5px] font-medium hover:bg-[#2A3B2F] transition-colors"
             >
-              一键生成此 3D 方案并校核 BOM
+              套用方案到 3D 舞台
             </button>
           </div>
         ))}

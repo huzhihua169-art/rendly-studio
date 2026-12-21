@@ -1,57 +1,57 @@
 @import "tailwindcss";
 
 :root {
-  --bg-paper: #f6f1e7;
-  --bg-card: #fbf8f2;
-  --bg-vellum: #f1eadc;
-  --ink-primary: #24211e;
-  --ink-secondary: #7a746c;
-  --hairline: #e2dacb;
-  --wood-walnut: #6e4b35;
-  --wood-oak: #c7a47c;
-  --metal-black: #1f1f1f;
-  --metal-silver: #c9cdd1;
+  --studio-bg: #eae6dd;
+  --studio-surface: #f6f3ec;
+  --studio-surface-secondary: #e4ded2;
+  --brand-green: #34483a;
+  --brand-green-light: #71816e;
+  --material-walnut: #805536;
+  --material-beige: #d4c1a5;
+  --accent-terracotta: #c77d5b;
+  --ink-primary: #282a27;
+  --ink-muted: #77766f;
+  --border-subtle: #d8d2c7;
 }
 
 @theme inline {
-  --color-background: var(--bg-paper);
+  --color-background: var(--studio-bg);
   --color-foreground: var(--ink-primary);
-  --font-serif: var(--font-serif), "Playfair Display", Georgia, serif;
+  --font-sans: var(--font-poppins), var(--font-noto-sc), system-ui, -apple-system, sans-serif;
   --font-hand: var(--font-hand), "Caveat", cursive;
-  --font-sans: var(--font-inter), var(--font-noto-sc), system-ui, -apple-system, sans-serif;
 }
 
 html,
 body {
-  background-color: var(--bg-paper);
+  background-color: var(--studio-bg);
   color: var(--ink-primary);
   font-family: var(--font-sans);
 }
 
 .font-editorial {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
+  letter-spacing: -0.02em;
 }
 
 .font-handwriting {
   font-family: var(--font-hand);
 }
 
-/* 细腻暖米白纸张肌理底纹（无外部请求，兼容 html-to-image PNG 导出） */
+/* Warm architectural plaster background (compatible with PNG poster export) */
 .paper-grain {
-  background-color: #f6f1e7;
-  background-image:
-    radial-gradient(rgba(36, 33, 30, 0.03) 1px, transparent 0),
-    radial-gradient(rgba(110, 75, 53, 0.025) 1px, transparent 0),
-    linear-gradient(180deg, rgba(251, 248, 242, 0.55) 0%, rgba(246, 241, 231, 0.25) 100%);
-  background-size: 22px 22px, 13px 13px, 100% 100%;
-  background-position: 0 0, 7px 11px, 0 0;
+  background-color: #eae6dd;
+  background-image: linear-gradient(
+    180deg,
+    rgba(246, 243, 236, 0.45) 0%,
+    rgba(234, 230, 221, 0.25) 100%
+  );
 }
 
 .card-paper {
-  background-color: #fbf8f2;
+  background-color: #f6f3ec;
 }
 
-/* 极简杂志风滚动条 */
+/* Subtle architectural scrollbar */
 .editorial-scroll::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -62,12 +62,21 @@ body {
 }
 
 .editorial-scroll::-webkit-scrollbar-thumb {
-  background: rgba(122, 116, 108, 0.28);
+  background: rgba(119, 118, 111, 0.28);
   border-radius: 999px;
 }
 
 .editorial-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(122, 116, 108, 0.45);
+  background: rgba(119, 118, 111, 0.45);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

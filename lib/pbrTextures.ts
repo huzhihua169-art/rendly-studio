@@ -23,7 +23,7 @@ export interface RoomTextureSet {
 
 const woodCache = new Map<string, WoodTextureSet>();
 const metalCache = new Map<string, MetalTextureSet>();
-let roomCache: RoomTextureSet | null = null;
+const roomCache = new Map<string, RoomTextureSet>();
 
 function mulberry32(seed: number) {
   let a = seed;
@@ -235,7 +235,9 @@ export function getMetalTextures(mode: "brushed" | "matte"): MetalTextureSet {
 }
 
 export function getRoomTextures(floorHex: string, plankHex: string): RoomTextureSet {
-  if (roomCache) return roomCache;
+  const key = `${floorHex}|${plankHex}`;
+  const cached = roomCache.get(key);
+  if (cached) return cached;
 
   const rand = mulberry32(808);
   const plaster = makeCanvas(256, 256);
@@ -259,33 +261,44 @@ export function getRoomTextures(floorHex: string, plankHex: string): RoomTexture
   floorBump.ctx.fillStyle = "rgb(132,132,132)";
   floorBump.ctx.fillRect(0, 0, 512, 512);
 
-  const planks = 6;
+  const isStudioFloor = floorHex.toUpperCase() === "#E6E1D7";
+  const planks = isStudioFloor ? 4 : 6;
   const pw = 512 / planks;
   for (let p = 0; p < planks; p++) {
     const x0 = p * pw;
     floor.ctx.fillStyle = p % 2 === 0 ? floorHex : plankHex;
-    floor.ctx.globalAlpha = 0.25;
+    floor.ctx.globalAlpha = isStudioFloor ? 0.14 : 0.25;
     floor.ctx.fillRect(x0, 0, pw, 512);
     floor.ctx.globalAlpha = 1;
     // Seam line
-    floor.ctx.fillStyle = "rgba(36, 33, 30, 0.18)";
-    floor.ctx.fillRect(x0, 0, 2, 512);
-    floorBump.ctx.fillStyle = "rgb(82,82,82)";
-    floorBump.ctx.fillRect(x0, 0, 2, 512);
-    // Horizontal end joint
-    const jy = ((p * 173 + 60) % 440) + 30;
-    floor.ctx.fillRect(x0, jy, pw, 2);
-    floorBump.ctx.fillRect(x0, jy, pw, 2);
+    floor.ctx.fillStyle = isStudioFloor
+      ? "rgba(40, 42, 39, 0.045)"
+      : "rgba(36, 33, 30, 0.18)";
+    floor.ctx.fillRect(x0, 0, isStudioFloor ? 1 : 2, 512);
+    floorBump.ctx.fillStyle = isStudioFloor ? "rgb(118,118,118)" : "rgb(82,82,82)";
+    floorBump.ctx.fillRect(x0, 0, isStudioFloor ? 1 : 2, 512);
+    if (!isStudioFloor) {
+      const jy = ((p * 173 + 60) % 440) + 30;
+      floor.ctx.fillRect(x0, jy, pw, 2);
+      floorBump.ctx.fillRect(x0, jy, pw, 2);
+    }
   }
-  for (let i = 0; i < 300; i++) {
-    floor.ctx.fillStyle = "rgba(60, 40, 24, 0.06)";
-    floor.ctx.fillRect(rand() * 512, rand() * 512, 1.5, 22 + rand() * 48);
+  if (!isStudioFloor) {
+    for (let i = 0; i < 300; i++) {
+      floor.ctx.fillStyle = "rgba(60, 40, 24, 0.06)";
+      floor.ctx.fillRect(rand() * 512, rand() * 512, 1.5, 22 + rand() * 48);
+    }
+  } else {
+    // Subtle plaster floor horizontal hairline tile joints matching P1 studio
+    floor.ctx.fillStyle = "rgba(40, 42, 39, 0.035)";
+    floor.ctx.fillRect(0, 256, 512, 1);
   }
 
-  roomCache = {
+  const res: RoomTextureSet = {
     plasterBump: configureTexture(plaster.canvas, false, 4, 3),
     floorMap: configureTexture(floor.canvas, true, 3, 3),
     floorBump: configureTexture(floorBump.canvas, false, 3, 3),
   };
-  return roomCache;
+  roomCache.set(key, res);
+  return res;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useMemo } from "react";
+import React, { createContext, useContext, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { getMetalTextures, getWoodTextures } from "@/lib/pbrTextures";
 import type { WoodFinishId } from "@/types/catalog";
@@ -41,9 +41,9 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
         map: tex.map,
         roughnessMap: tex.roughnessMap,
         bumpMap: tex.bumpMap,
-        bumpScale: 0.0025,
-        roughness: f === "walnut" ? 0.52 : 0.48,
-        metalness: 0.02,
+        bumpScale: f === "oak" ? 0.003 : 0.0024,
+        roughness: f === "walnut" ? 0.44 : f === "birch" ? 0.50 : 0.56,
+        metalness: f === "walnut" ? 0.03 : 0.015,
       });
       const edgeMat = new THREE.MeshStandardMaterial({
         map: tex.plyEdgeMap,
@@ -167,6 +167,33 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
       bookCovers,
     };
   }, []);
+
+  useEffect(() => {
+    return () => {
+      const seen = new Set<THREE.Material>();
+      const addMat = (m: THREE.Material) => seen.add(m);
+      Object.values(materials.woodFace).forEach(addMat);
+      Object.values(materials.woodMultiBox).forEach((arr) => arr.forEach(addMat));
+      Object.values(materials.woodVerticalPanelBox).forEach((arr) =>
+        arr.forEach(addMat)
+      );
+      [
+        materials.matteBlack,
+        materials.brushedSilver,
+        materials.warmWhite,
+        materials.frostedGlass,
+        materials.brass,
+        materials.terracotta,
+        materials.charcoalPot,
+        materials.oliveLeaf,
+        materials.creamLeather,
+        materials.speakerCloth,
+        materials.holeDark,
+        ...materials.bookCovers,
+      ].forEach(addMat);
+      seen.forEach((m) => m.dispose());
+    };
+  }, [materials]);
 
   return (
     <MaterialsContext.Provider value={materials}>

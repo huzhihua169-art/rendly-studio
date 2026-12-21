@@ -7,6 +7,7 @@ import {
   ContactShadows,
   Environment,
   Lightformer,
+  Line,
   OrbitControls,
 } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -18,6 +19,7 @@ import {
   computeCadAnchors,
   DeskAssembly3D,
   DesktopItems3D,
+  SmartSnapGuides3D,
   WallTrackSystem3D,
 } from "@/components/studio3d/DeskAndWallModules3D";
 import { useDeskStore, type CameraPreset } from "@/store/useDeskStore";
@@ -26,32 +28,40 @@ const CAMERA_PRESETS: Record<
   CameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  hero: { pos: [1.7, 1.6, 3.22], target: [0, 1.15, -0.15] },
-  front: { pos: [0, 1.28, 3.15], target: [0, 1.14, -0.15] },
-  detail: { pos: [0.85, 1.52, 1.32], target: [-0.28, 1.44, -0.25] },
-  wide: { pos: [2.25, 1.82, 3.65], target: [0, 1.08, -0.12] },
+  hero: { pos: [0.36, 1.32, 4.18], target: [0, 1.06, -0.15] },
+  front: { pos: [0, 1.24, 4.22], target: [0, 1.06, -0.15] },
+  top: { pos: [0, 4.15, 0.25], target: [0, 0.78, -0.05] },
+  detail: { pos: [0.85, 1.48, 1.55], target: [-0.24, 1.4, -0.25] },
+  wide: { pos: [1.95, 1.72, 4.65], target: [0, 1.06, -0.12] },
 };
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === "undefined" || !window.matchMedia) return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
 function CameraRig() {
   const cameraPreset = useDeskStore((s) => s.cameraPreset);
-  const panelOpen = useDeskStore((s) => s.panelOpen);
+  const cameraActionSeq = useDeskStore((s) => s.cameraActionSeq);
+  const orbitTool = useDeskStore((s) => s.orbitTool);
+  const zoomRequest = useDeskStore((s) => s.zoomRequest);
+
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const mountedRef = useRef(false);
   const animatingRef = useRef(false);
-  const desiredPosRef = useRef(new THREE.Vector3(2.06, 1.6, 3.22));
-  const desiredTargetRef = useRef(new THREE.Vector3(0.36, 1.15, -0.15));
+  const lastZoomSeqRef = useRef(0);
+  const desiredPosRef = useRef(new THREE.Vector3(...CAMERA_PRESETS.hero.pos));
+  const desiredTargetRef = useRef(
+    new THREE.Vector3(...CAMERA_PRESETS.hero.target)
+  );
   const { camera } = useThree();
 
   useEffect(() => {
     const cfg = CAMERA_PRESETS[cameraPreset];
-    const xShift = panelOpen && cameraPreset !== "detail" ? 0.36 : 0;
-    desiredPosRef.current.set(cfg.pos[0] + xShift, cfg.pos[1], cfg.pos[2]);
-    desiredTargetRef.current.set(
-      cfg.target[0] + xShift,
-      cfg.target[1],
-      cfg.target[2]
-    );
-    if (!mountedRef.current) {
+    desiredPosRef.current.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+    desiredTargetRef.current.set(cfg.target[0], cfg.target[1], cfg.target[2]);
+
+    if (!mountedRef.current || prefersReducedMotion()) {
       mountedRef.current = true;
       camera.position.copy(desiredPosRef.current);
       if (controlsRef.current) {
@@ -62,36 +72,78 @@ function CameraRig() {
       return;
     }
     animatingRef.current = true;
-  }, [cameraPreset, panelOpen, camera]);
+  }, [cameraPreset, cameraActionSeq, camera]);
+
+  useEffect(() => {
+    if (!zoomRequest || zoomRequest.seq === lastZoomSeqRef.current) return;
+    lastZoomSeqRef.current = zoomRequest.seq;
+    const ctrl = controlsRef.current;
+    const target = ctrl ? ctrl.target : desiredTargetRef.current;
+    const offset = camera.position.clone().sub(target);
+    const currentDist = offset.length();
+    const nextDist = THREE.MathUtils.clamp(
+      currentDist * zoomRequest.factor,
+      1.05,
+      5.8
+    );
+    offset.setLength(nextDist);
+    desiredTargetRef.current.copy(target);
+    desiredPosRef.current.copy(target).add(offset);
+
+    if (prefersReducedMotion()) {
+      camera.position.copy(desiredPosRef.current);
+      ctrl?.update();
+      animatingRef.current = false;
+      return;
+    }
+    animatingRef.current = true;
+  }, [zoomRequest, camera]);
 
   useFrame((_, delta) => {
     if (!animatingRef.current || !controlsRef.current) return;
     const dt = Math.min(delta, 0.05);
-    const alpha = 1 - Math.exp(-5.5 * dt);
+    const alpha = 1 - Math.exp(-8.2 * dt);
     camera.position.lerp(desiredPosRef.current, alpha);
     controlsRef.current.target.lerp(desiredTargetRef.current, alpha);
     controlsRef.current.update();
     if (
-      camera.position.distanceTo(desiredPosRef.current) < 0.015 &&
-      controlsRef.current.target.distanceTo(desiredTargetRef.current) < 0.015
+      camera.position.distanceTo(desiredPosRef.current) < 0.01 &&
+      controlsRef.current.target.distanceTo(desiredTargetRef.current) < 0.01
     ) {
       animatingRef.current = false;
     }
   });
 
+  const mouseButtons = useMemo(
+    () =>
+      orbitTool === "pan"
+        ? {
+            LEFT: THREE.MOUSE.PAN,
+            MIDDLE: THREE.MOUSE.DOLLY,
+            RIGHT: THREE.MOUSE.ROTATE,
+          }
+        : {
+            LEFT: THREE.MOUSE.ROTATE,
+            MIDDLE: THREE.MOUSE.DOLLY,
+            RIGHT: THREE.MOUSE.PAN,
+          },
+    [orbitTool]
+  );
+
   return (
     <OrbitControls
       ref={controlsRef}
       makeDefault
-      target={[0.36, 1.15, -0.15]}
+      target={CAMERA_PRESETS.hero.target}
+      mouseButtons={mouseButtons}
       enableDamping
-      dampingFactor={0.07}
-      minDistance={0.95}
-      maxDistance={4.8}
-      minPolarAngle={Math.PI * 0.16}
+      dampingFactor={0.08}
+      minDistance={1.05}
+      maxDistance={5.8}
+      minPolarAngle={0.08}
       maxPolarAngle={Math.PI * 0.495}
-      minAzimuthAngle={-Math.PI * 0.42}
-      maxAzimuthAngle={Math.PI * 0.42}
+      minAzimuthAngle={-Math.PI * 0.45}
+      maxAzimuthAngle={Math.PI * 0.45}
       onStart={() => {
         animatingRef.current = false;
       }}
@@ -137,10 +189,13 @@ function RoomBackdrop3D() {
   const roomPresetId = useDeskStore((s) => s.roomPresetId);
   const customRoomImageUrl = useDeskStore((s) => s.customRoomImageUrl);
   const customWallHex = useDeskStore((s) => s.customWallHex);
+  const showEditGrid = useDeskStore((s) => s.showEditGrid);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
 
   const preset = getRoomPreset(roomPresetId);
   const wallHex = customWallHex ?? preset.wallHex;
+  const isStudioBackdrop = roomPresetId === "limewash" && !customRoomImageUrl;
+
   const roomTex = useMemo(
     () => getRoomTextures(preset.floorHex, preset.floorPlankHex),
     [preset.floorHex, preset.floorPlankHex]
@@ -153,6 +208,12 @@ function RoomBackdrop3D() {
     return tex;
   }, [customRoomImageUrl]);
 
+  useEffect(() => {
+    return () => {
+      customPhotoTex?.dispose();
+    };
+  }, [customPhotoTex]);
+
   return (
     <group
       onClick={(e) => {
@@ -160,56 +221,108 @@ function RoomBackdrop3D() {
         setSelectedTarget(null);
       }}
     >
-      {/* 地板 */}
+      {/* Photographic Studio Floor (wide seamless surface matching #EAE6DD backdrop) */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[0, 0, 0.9]}
+        position={[0, 0, 1.4]}
         receiveShadow
       >
-        <planeGeometry args={[5.8, 4.4]} />
+        <planeGeometry args={[14, 10]} />
         <meshStandardMaterial
           map={roomTex.floorMap}
           bumpMap={roomTex.floorBump}
-          bumpScale={0.002}
+          bumpScale={isStudioBackdrop ? 0.0006 : 0.002}
           color={preset.floorHex}
-          roughness={0.76}
-          metalness={0.02}
-        />
-      </mesh>
-
-      {/* 主背墙 */}
-      <mesh position={[0, 1.45, -0.45]} receiveShadow>
-        <planeGeometry args={[5.8, 2.95]} />
-        <meshStandardMaterial
-          map={customPhotoTex ?? undefined}
-          bumpMap={customPhotoTex ? undefined : roomTex.plasterBump}
-          bumpScale={0.0022}
-          color={customPhotoTex ? "#FFFFFF" : wallHex}
-          roughness={0.92}
+          roughness={isStudioBackdrop ? 0.92 : 0.76}
           metalness={0.01}
         />
       </mesh>
 
-      {/* 左侧建筑转角墙体（带窗光阴影层次） */}
-      <mesh
-        position={[-2.15, 1.45, 0.8]}
-        rotation={[0, Math.PI / 2, 0]}
-        receiveShadow
-      >
-        <planeGeometry args={[2.6, 2.95]} />
+      {/* Main Architectural Studio Back Wall */}
+      <mesh position={[0, 2.2, -0.45]} receiveShadow>
+        <planeGeometry args={[14, 5.2]} />
         <meshStandardMaterial
-          color={preset.wallSecondaryHex}
-          bumpMap={roomTex.plasterBump}
-          bumpScale={0.002}
+          map={customPhotoTex ?? undefined}
+          bumpMap={customPhotoTex ? undefined : roomTex.plasterBump}
+          bumpScale={isStudioBackdrop ? 0.0009 : 0.0022}
+          color={customPhotoTex ? "#FFFFFF" : wallHex}
+          emissive={isStudioBackdrop ? "#EAE6DD" : "#000000"}
+          emissiveIntensity={isStudioBackdrop ? 0.2 : 0}
           roughness={0.94}
+          metalness={0.0}
         />
       </mesh>
 
-      {/* 极简实木踢脚线 */}
-      <mesh position={[0, 0.04, -0.443]} receiveShadow>
-        <boxGeometry args={[5.8, 0.08, 0.014]} />
-        <meshStandardMaterial color={preset.wallSecondaryHex} roughness={0.8} />
-      </mesh>
+      {/* Subtle architectural plaster panel joints on studio wall (P1 look) */}
+      {isStudioBackdrop && (
+        <>
+          {[-2.2, -1.1, 0, 1.1, 2.2].map((vx) => (
+            <Line
+              key={`v-${vx}`}
+              points={[
+                [vx, 0.08, -0.446],
+                [vx, 3.6, -0.446],
+              ]}
+              color="#DDD7CB"
+              lineWidth={0.8}
+              transparent
+              opacity={0.7}
+            />
+          ))}
+          {[0.92, 1.84, 2.76].map((hy) => (
+            <Line
+              key={`h-${hy}`}
+              points={[
+                [-4.5, hy, -0.446],
+                [4.5, hy, -0.446],
+              ]}
+              color="#DDD7CB"
+              lineWidth={0.8}
+              transparent
+              opacity={0.65}
+            />
+          ))}
+        </>
+      )}
+
+      {/* Side corner wall & baseboard only in enclosed room presets */}
+      {!isStudioBackdrop && (
+        <>
+          <mesh
+            position={[-2.25, 1.45, 0.8]}
+            rotation={[0, Math.PI / 2, 0]}
+            receiveShadow
+          >
+            <planeGeometry args={[2.8, 2.95]} />
+            <meshStandardMaterial
+              color={preset.wallSecondaryHex}
+              bumpMap={roomTex.plasterBump}
+              bumpScale={0.002}
+              roughness={0.94}
+            />
+          </mesh>
+          <mesh position={[0, 0.04, -0.443]} receiveShadow>
+            <boxGeometry args={[5.8, 0.08, 0.014]} />
+            <meshStandardMaterial color={preset.wallSecondaryHex} roughness={0.8} />
+          </mesh>
+        </>
+      )}
+
+      {/* Subtle baseboard line in studio mode */}
+      {isStudioBackdrop && (
+        <mesh position={[0, 0.032, -0.444]} receiveShadow>
+          <boxGeometry args={[12, 0.064, 0.01]} />
+          <meshStandardMaterial color="#DFD9CC" roughness={0.88} />
+        </mesh>
+      )}
+
+      {/* Optional subtle alignment grid (hidden by default for clean studio shot) */}
+      {showEditGrid && (
+        <gridHelper
+          args={[4.4, 22, "#71816E", "#CFC8BA"]}
+          position={[0, 0.003, 0.1]}
+        />
+      )}
     </group>
   );
 }
@@ -245,46 +358,47 @@ function projectBadge(
 }
 
 function CadRulerProjector({
-  deskLabelRef,
-  wallLabelRef,
-  pillarLabelRef,
+  widthLabelRef,
+  heightLabelRef,
+  depthLabelRef,
 }: {
-  deskLabelRef: React.RefObject<HTMLDivElement | null>;
-  wallLabelRef: React.RefObject<HTMLDivElement | null>;
-  pillarLabelRef: React.RefObject<HTMLDivElement | null>;
+  widthLabelRef: React.RefObject<HTMLDivElement | null>;
+  heightLabelRef: React.RefObject<HTMLDivElement | null>;
+  depthLabelRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const { camera, size } = useThree();
   const showRulers = useDeskStore((s) => s.showRulers);
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
   const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
   const deskLength = useDeskStore((s) => s.deskLength);
+  const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const wallBays = useDeskStore((s) => s.wallBays);
   const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const mountMode = useDeskStore((s) => s.mountMode);
 
   const anchors = useMemo(
-    () => computeCadAnchors(deskLength, wallBays, pillarHeightCm, mountMode),
-    [deskLength, wallBays, pillarHeightCm, mountMode]
+    () =>
+      computeCadAnchors(
+        deskLength,
+        deskDepthCm,
+        wallBays,
+        pillarHeightCm,
+        mountMode
+      ),
+    [deskLength, deskDepthCm, wallBays, pillarHeightCm, mountMode]
   );
 
   useFrame(() => {
     const active = showRulers && !posterModalOpen && !bomDrawerOpen;
-    const hasWall = active && wallBays.length > 0;
-    projectBadge(deskLabelRef.current, anchors.deskAnchor, active, camera, size);
+    projectBadge(widthLabelRef.current, anchors.widthAnchor, active, camera, size);
     projectBadge(
-      wallLabelRef.current,
-      anchors.wallAnchor,
-      hasWall,
+      heightLabelRef.current,
+      anchors.heightAnchor,
+      active,
       camera,
       size
     );
-    projectBadge(
-      pillarLabelRef.current,
-      anchors.pillarAnchor,
-      hasWall,
-      camera,
-      size
-    );
+    projectBadge(depthLabelRef.current, anchors.depthAnchor, active, camera, size);
   });
 
   return null;
@@ -297,18 +411,27 @@ export function StudioCanvas() {
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
   const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
   const deskLength = useDeskStore((s) => s.deskLength);
+  const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const wallBays = useDeskStore((s) => s.wallBays);
   const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const mountMode = useDeskStore((s) => s.mountMode);
 
-  const deskLabelRef = useRef<HTMLDivElement>(null);
-  const wallLabelRef = useRef<HTMLDivElement>(null);
-  const pillarLabelRef = useRef<HTMLDivElement>(null);
+  const widthLabelRef = useRef<HTMLDivElement>(null);
+  const heightLabelRef = useRef<HTMLDivElement>(null);
+  const depthLabelRef = useRef<HTMLDivElement>(null);
 
   const preset = getRoomPreset(roomPresetId);
   const bgHex = customWallHex ?? preset.wallHex;
-  const totalWidthMm = Math.round(
-    wallBays.reduce((acc, b) => acc + b.widthCm * 10, 0)
+  const anchors = useMemo(
+    () =>
+      computeCadAnchors(
+        deskLength,
+        deskDepthCm,
+        wallBays,
+        pillarHeightCm,
+        mountMode
+      ),
+    [deskLength, deskDepthCm, wallBays, pillarHeightCm, mountMode]
   );
   const rulersVisible = showRulers && !posterModalOpen && !bomDrawerOpen;
 
@@ -317,60 +440,67 @@ export function StudioCanvas() {
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [2.06, 1.6, 3.22], fov: 38, near: 0.1, far: 30 }}
+        camera={{
+          position: CAMERA_PRESETS.hero.pos,
+          fov: 33,
+          near: 0.1,
+          far: 35,
+        }}
         gl={{
           antialias: true,
           preserveDrawingBuffer: true,
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.04,
+          toneMappingExposure: 1.02,
         }}
         className="w-full h-full touch-none"
       >
         <color attach="background" args={[bgHex]} />
-        <fog attach="fog" args={[bgHex, 5.2, 11]} />
+        <fog attach="fog" args={[bgHex, 7.2, 16]} />
 
-        {/* 纯本地棚拍软箱 HDRI 环境反射（零外部网络请求，稳定出高光质感） */}
+        {/* Architectural daylight softboxes (zero external HDRI CDN requests) */}
         <Environment frames={1} resolution={256}>
           <Lightformer
             form="rect"
-            intensity={2.4}
-            color="#FFF3DF"
-            position={[-3.2, 2.6, 2.2]}
-            scale={[3.2, 2.4, 1]}
+            intensity={2.2}
+            color="#FFF7EB"
+            position={[-3.2, 2.8, 2.6]}
+            scale={[3.8, 2.8, 1]}
             target={[0, 1, 0]}
           />
           <Lightformer
             form="rect"
-            intensity={1.1}
-            color="#F6F1E7"
-            position={[0, 4.2, 0.4]}
+            intensity={1.35}
+            color="#F6F3EC"
+            position={[0, 4.4, 0.6]}
             rotation={[Math.PI / 2, 0, 0]}
-            scale={[4.5, 3, 1]}
+            scale={[5.2, 3.6, 1]}
           />
           <Lightformer
             form="rect"
-            intensity={0.9}
-            color="#E4E9F0"
-            position={[3.4, 1.8, 2]}
-            scale={[2.6, 2.2, 1]}
+            intensity={1.0}
+            color="#EEF1F4"
+            position={[3.4, 2.0, 2.4]}
+            scale={[3.0, 2.4, 1]}
             target={[0, 1, 0]}
           />
         </Environment>
 
-        {/* 主自然侧光 + 暖色地面反弹光 */}
-        <hemisphereLight args={["#FFF8EC", "#C2AD94", 0.55]} />
+        {/* Soft architectural studio bounce & warm key light */}
+        <ambientLight intensity={0.28} color="#FFFBF4" />
+        <hemisphereLight args={["#FFFDF9", "#D4C9B8", 0.78]} />
         <directionalLight
-          position={[-2.6, 3.6, 2.8]}
-          intensity={1.75}
-          color="#FFF4E2"
+          position={[-2.4, 3.8, 3.2]}
+          intensity={1.55}
+          color="#FFF7EA"
           castShadow
           shadow-mapSize={[2048, 2048]}
-          shadow-bias={-0.0004}
+          shadow-bias={-0.0003}
+          shadow-radius={4}
           shadow-camera-near={0.5}
-          shadow-camera-far={10}
-          shadow-camera-left={-2.2}
-          shadow-camera-right={2.2}
-          shadow-camera-top={2.5}
+          shadow-camera-far={12}
+          shadow-camera-left={-2.5}
+          shadow-camera-right={2.5}
+          shadow-camera-top={2.8}
           shadow-camera-bottom={-0.5}
         />
 
@@ -379,63 +509,57 @@ export function StudioCanvas() {
           <DeskAssembly3D />
           <WallTrackSystem3D />
           <DesktopItems3D />
+          <SmartSnapGuides3D />
           <CadRulers3D />
         </MaterialsProvider>
 
         <ContactShadows
           position={[0, 0.002, 0]}
-          opacity={0.34}
-          scale={5.2}
-          blur={2.1}
-          far={1.5}
-          color="#24211E"
+          opacity={0.28}
+          scale={5.8}
+          blur={2.4}
+          far={1.4}
+          color="#282A27"
         />
 
         <CameraRig />
         <SnapshotCapturer />
         <CadRulerProjector
-          deskLabelRef={deskLabelRef}
-          wallLabelRef={wallLabelRef}
-          pillarLabelRef={pillarLabelRef}
+          widthLabelRef={widthLabelRef}
+          heightLabelRef={heightLabelRef}
+          depthLabelRef={depthLabelRef}
         />
       </Canvas>
 
-      {/* Projected 3D CAD 标尺数字标签（与 Modal/Header 分层，绝不穿透遮挡） */}
+      {/* Projected Architectural W / H / D Dimension Labels */}
       {rulersVisible && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden z-10"
         >
           <div
-            ref={deskLabelRef}
+            ref={widthLabelRef}
             style={{ display: "none" }}
-            className="absolute top-0 left-0 px-2.5 py-0.5 rounded-full bg-[#FBF8F2]/94 border border-[#C7A47C] text-[#6E4B35] font-mono text-[10px] font-medium whitespace-nowrap shadow-sm"
+            className="absolute top-0 left-0 px-2 py-0.5 rounded-[4px] bg-[#EAE6DD]/92 text-[#282A27] text-[11px] font-medium whitespace-nowrap tabular-nums"
           >
-            {deskLength * 10} mm · 桌面跨度
+            {anchors.overallWidthCm}cm
           </div>
 
-          {wallBays.length > 0 && (
-            <>
-              <div
-                ref={wallLabelRef}
-                style={{ display: "none" }}
-                className="absolute top-0 left-0 px-2.5 py-0.5 rounded-full bg-[#FBF8F2]/94 border border-[#DFD7C8] text-[#24211E] font-mono text-[10px] whitespace-nowrap shadow-sm"
-              >
-                {totalWidthMm} mm 轨道 ({wallBays.map((b) => b.widthCm).join("+")}
-                cm)
-              </div>
+          <div
+            ref={heightLabelRef}
+            style={{ display: "none" }}
+            className="absolute top-0 left-0 px-1.5 py-0.5 rounded-[4px] bg-[#EAE6DD]/92 text-[#282A27] text-[11px] font-medium whitespace-nowrap tabular-nums"
+          >
+            {anchors.overallHeightCm}cm
+          </div>
 
-              <div
-                ref={pillarLabelRef}
-                style={{ display: "none" }}
-                className="absolute top-0 left-0 px-1.5 py-0.5 rounded bg-[#FBF8F2]/92 border border-[#DFD7C8] text-[#5B544C] font-mono text-[9.5px] whitespace-nowrap shadow-sm"
-              >
-                {mountMode === "floor_tension"
-                  ? "2580mm 顶天立地"
-                  : `${pillarHeightCm * 10}mm 梯柱`}
-              </div>
-            </>
-          )}
+          <div
+            ref={depthLabelRef}
+            style={{ display: "none" }}
+            className="absolute top-0 left-0 px-1.5 py-0.5 rounded-[4px] bg-[#EAE6DD]/92 text-[#805536] text-[10.5px] font-medium whitespace-nowrap tabular-nums"
+          >
+            {deskDepthCm}cm
+          </div>
         </div>
       )}
     </div>

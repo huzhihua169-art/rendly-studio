@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 import { catalogItemsBySku, getRoomPreset } from "@/lib/catalog";
 import { computeSnapPosition, getSmartClickPlacement } from "@/lib/snapping";
 import type {
@@ -39,13 +40,22 @@ export type SelectedTarget =
   | { type: "desk_frame" }
   | null;
 
-export type StudioMode = "build" | "ai_design" | "supply_trace";
-export type CameraPreset = "hero" | "front" | "detail" | "wide";
+export type StudioMode = "build" | "ai_design" | "materials" | "supply_trace";
+export type CameraPreset = "hero" | "front" | "top" | "detail" | "wide";
+export type OrbitTool = "rotate" | "pan";
 
 interface DeskGameStoreState {
   sceneMode: "room" | "desk";
   studioMode: StudioMode;
+  viewDimension: "3d" | "2d";
+  searchQuery: string;
   cameraPreset: CameraPreset;
+  cameraActionSeq: number;
+  orbitTool: OrbitTool;
+  showEditGrid: boolean;
+  explodedView: boolean;
+  dragPreview: { skuId: string; normX: number; normY: number } | null;
+  zoomRequest: { seq: number; factor: number } | null;
   showRulers: boolean;
   lampOn: boolean;
   isZooming: boolean;
@@ -56,6 +66,7 @@ interface DeskGameStoreState {
   customWallIsDark: boolean;
 
   deskLength: DeskSpanCm;
+  deskDepthCm: number;
   deskTopVariantId: WoodFinishId;
   deskFrameVariantId: MetalFinishId;
 
@@ -81,7 +92,19 @@ interface DeskGameStoreState {
   // 视角与模式控制
   setSceneMode: (mode: "room" | "desk") => void;
   setStudioMode: (mode: StudioMode) => void;
+  setViewDimension: (dim: "3d" | "2d") => void;
+  toggleViewDimension: () => void;
+  setSearchQuery: (q: string) => void;
   setCameraPreset: (preset: CameraPreset) => void;
+  resetCameraView: () => void;
+  setOrbitTool: (tool: OrbitTool) => void;
+  setShowEditGrid: (show: boolean) => void;
+  setExplodedView: (exploded: boolean) => void;
+  toggleExplodedView: () => void;
+  setDragPreview: (preview: { skuId: string; normX: number; normY: number } | null) => void;
+  setStatusToast: (msg: string | null) => void;
+  triggerCameraZoom: (factor: number) => void;
+  setDeskDepthCm: (depthCm: number) => void;
   setShowRulers: (show: boolean) => void;
   setLampOn: (on: boolean) => void;
   setIsZooming: (zooming: boolean) => void;
@@ -110,7 +133,13 @@ interface DeskGameStoreState {
   removeWallModule: (moduleId: string) => void;
 
   // 桌面与挂件实例动作
-  addPlacedItemAt: (skuId: string, rawX: number, rawY: number) => string | null;
+  addPlacedItemAt: (
+    skuId: string,
+    rawX: number,
+    rawY: number,
+    overrideXCm?: number,
+    overrideZCm?: number
+  ) => string | null;
   quickAddPlacedItem: (skuId: string) => string | null;
   updatePlacedItemPosition: (
     instanceId: string,
@@ -128,6 +157,8 @@ interface DeskGameStoreState {
   applyAiRecommendation: (opt: AiRecommendationOption) => void;
   loadDemoPreset: () => void;
   clearPlacedItems: () => void;
+  exportConfigJson: () => string;
+  importConfigJson: (raw: string) => boolean;
 
   // UI 控制与海报截图
   setSelectedTarget: (target: SelectedTarget) => void;
@@ -262,10 +293,20 @@ function deskSpanToLegacyWidth(d: DeskSpanCm): 210 | 220 {
   return d >= 220 ? 220 : 210;
 }
 
-export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
+export const useDeskStore = create<DeskGameStoreState>()(
+  persist(
+    (set, get) => ({
   sceneMode: "desk",
   studioMode: "build",
+  viewDimension: "3d",
+  searchQuery: "",
   cameraPreset: "hero",
+  cameraActionSeq: 0,
+  orbitTool: "rotate",
+  showEditGrid: false,
+  explodedView: false,
+  dragPreview: null,
+  zoomRequest: null,
   showRulers: true,
   lampOn: true,
   isZooming: false,
@@ -276,6 +317,7 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
   customWallIsDark: false,
 
   deskLength: 210,
+  deskDepthCm: 76,
   deskTopVariantId: "birch",
   deskFrameVariantId: "matte_black",
 
@@ -300,7 +342,51 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
 
   setSceneMode: (mode) => set({ sceneMode: mode, selectedTarget: null }),
   setStudioMode: (mode) => set({ studioMode: mode }),
-  setCameraPreset: (preset) => set({ cameraPreset: preset }),
+  setViewDimension: (dim) => set({ viewDimension: dim }),
+  toggleViewDimension: () =>
+    set((state) => ({
+      viewDimension: state.viewDimension === "3d" ? "2d" : "3d",
+    })),
+  setSearchQuery: (q) => set({ searchQuery: q }),
+  setCameraPreset: (preset) =>
+    set((state) => ({
+      cameraPreset: preset,
+      cameraActionSeq: state.cameraActionSeq + 1,
+    })),
+  resetCameraView: () =>
+    set((state) => ({
+      cameraPreset: "hero",
+      cameraActionSeq: state.cameraActionSeq + 1,
+    })),
+  setOrbitTool: (tool) => set({ orbitTool: tool }),
+  setShowEditGrid: (show) => set({ showEditGrid: show }),
+  setExplodedView: (exploded) =>
+    set({
+      explodedView: exploded,
+      statusToast: exploded
+        ? "Exploded view · Structural separation preview"
+        : null,
+    }),
+  toggleExplodedView: () =>
+    set((state) => {
+      const next = !state.explodedView;
+      return {
+        explodedView: next,
+        statusToast: next
+          ? "Exploded view · Structural separation preview"
+          : null,
+      };
+    }),
+  setDragPreview: (preview) => set({ dragPreview: preview }),
+  setStatusToast: (msg) => set({ statusToast: msg }),
+  triggerCameraZoom: (factor) =>
+    set((state) => ({
+      zoomRequest: {
+        seq: (state.zoomRequest?.seq ?? 0) + 1,
+        factor,
+      },
+    })),
+  setDeskDepthCm: (depthCm) => set({ deskDepthCm: depthCm }),
   setShowRulers: (show) => set({ showRulers: show }),
   setLampOn: (on) => set({ lampOn: on }),
   setIsZooming: (zooming) => set({ isZooming: zooming }),
@@ -458,7 +544,7 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
           : state.selectedTarget,
     })),
 
-  addPlacedItemAt: (skuId, rawX, rawY) => {
+  addPlacedItemAt: (skuId, rawX, rawY, overrideXCm, overrideZCm) => {
     const item = catalogItemsBySku[skuId];
     if (!item) return null;
     const state = get();
@@ -471,7 +557,18 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
     );
     const instanceId = makeInstanceId(skuId);
     const zIndex = state.nextZIndex + 1;
-    const xCm = Math.round(((snapped.x - 50) / 70) * state.deskLength);
+    const xCm =
+      typeof overrideXCm === "number"
+        ? overrideXCm
+        : Math.round(((snapped.x - 50) / 70) * state.deskLength);
+    const defaultZ =
+      item.category === "monitor_riser" || item.category === "monitor_display"
+        ? -15
+        : item.category === "headphone_hook" ||
+            item.category === "small_hook" ||
+            item.category === "storage_box"
+          ? -34
+          : 4;
     const newItem: PlacedItem = {
       instanceId,
       skuId,
@@ -479,7 +576,7 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
       x: snapped.x,
       y: snapped.y,
       xCm,
-      zCm: item.category === "monitor_riser" || item.category === "monitor_display" ? -15 : 4,
+      zCm: typeof overrideZCm === "number" ? overrideZCm : defaultZ,
       zIndex,
       scale: 1,
       snappedTarget: snapped.snappedTarget,
@@ -692,6 +789,7 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
       return {
         studioMode: "build",
         deskLength: opt.deskLength,
+        deskDepthCm: 76,
         deskTopVariantId: opt.woodFinish,
         deskFrameVariantId: opt.metalFinish,
         mountMode: opt.mountMode,
@@ -711,6 +809,7 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
   loadDemoPreset: () =>
     set({
       deskLength: 210,
+      deskDepthCm: 76,
       deskTopVariantId: "birch",
       deskFrameVariantId: "matte_black",
       mountMode: "wall_track",
@@ -719,8 +818,10 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
       wallModules: makeDefaultWallModules(),
       placedItems: makeDefaultDesktopItems(),
       selectedTarget: null,
+      explodedView: false,
+      dragPreview: null,
       cameraPreset: "hero",
-      statusToast: "已重置为 Rendly 旗舰样板：桦木海洋板 × 铝创轨道系统",
+      statusToast: "Reset to flagship Rendly studio setup",
     }),
 
   clearPlacedItems: () =>
@@ -729,8 +830,56 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
       placedItems: [],
       selectedTarget: null,
       lastDroppedInstanceId: null,
-      statusToast: "画布已清空，可从底部道具栏或顶部跨度栏自由搭配",
+      statusToast: "Cleared setup — pick modules from the bottom library",
     }),
+
+  exportConfigJson: () => {
+    const s = get();
+    return JSON.stringify(
+      {
+        version: 1,
+        deskLength: s.deskLength,
+        deskDepthCm: s.deskDepthCm,
+        deskTopVariantId: s.deskTopVariantId,
+        deskFrameVariantId: s.deskFrameVariantId,
+        mountMode: s.mountMode,
+        pillarHeightCm: s.pillarHeightCm,
+        wallBays: s.wallBays,
+        wallModules: s.wallModules,
+        placedItems: s.placedItems,
+        roomPresetId: s.roomPresetId,
+      },
+      null,
+      2
+    );
+  },
+
+  importConfigJson: (raw) => {
+    try {
+      const parsed = JSON.parse(raw) as Partial<DeskGameStoreState>;
+      if (!parsed || typeof parsed.deskLength !== "number") return false;
+      set({
+        deskLength: parsed.deskLength,
+        deskDepthCm:
+          typeof parsed.deskDepthCm === "number" ? parsed.deskDepthCm : 76,
+        deskTopVariantId: parsed.deskTopVariantId ?? "birch",
+        deskFrameVariantId: parsed.deskFrameVariantId ?? "matte_black",
+        mountMode: parsed.mountMode ?? "wall_track",
+        pillarHeightCm: parsed.pillarHeightCm ?? 120,
+        wallBays: Array.isArray(parsed.wallBays)
+          ? parsed.wallBays
+          : [{ widthCm: 60 }, { widthCm: 80 }, { widthCm: 60 }],
+        wallModules: Array.isArray(parsed.wallModules) ? parsed.wallModules : [],
+        placedItems: Array.isArray(parsed.placedItems) ? parsed.placedItems : [],
+        roomPresetId: parsed.roomPresetId ?? "limewash",
+        selectedTarget: null,
+        statusToast: "Imported saved configuration",
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  },
 
   setSelectedTarget: (target) => set({ selectedTarget: target }),
   setActiveDockTab: (tab) => set({ activeDockTab: tab }),
@@ -740,7 +889,29 @@ export const useDeskStore = create<DeskGameStoreState>((set, get) => ({
   requestPosterCapture: () => set({ captureRequestedAt: Date.now() }),
   setPosterSnapshotDataUrl: (dataUrl) => set({ posterSnapshotDataUrl: dataUrl }),
   clearStatusToast: () => set({ statusToast: null }),
-}));
+}),
+    {
+      name: "rendly-studio-config-v1",
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        studioMode: state.studioMode,
+        viewDimension: state.viewDimension,
+        roomPresetId: state.roomPresetId,
+        deskLength: state.deskLength,
+        deskDepthCm: state.deskDepthCm,
+        deskTopVariantId: state.deskTopVariantId,
+        deskFrameVariantId: state.deskFrameVariantId,
+        mountMode: state.mountMode,
+        pillarHeightCm: state.pillarHeightCm,
+        wallBays: state.wallBays,
+        wallModules: state.wallModules,
+        placedItems: state.placedItems,
+        showRulers: state.showRulers,
+        lampOn: state.lampOn,
+      }),
+    }
+  )
+);
 
 export interface BomLineItem {
   key: string;
@@ -757,10 +928,13 @@ export interface BomLineItem {
   isBaseStructure: boolean;
   instanceIds: string[];
   supplierNote?: string;
+  observedPriceCny?: string | null;
+  priceBasis?: "detail_sku" | "listing_promo" | "pending_detail" | "owned";
 }
 
 export function computeBomSummary(state: {
   deskLength: DeskSpanCm;
+  deskDepthCm?: number;
   deskTopVariantId: WoodFinishId;
   deskFrameVariantId: MetalFinishId;
   wallBays?: WallBaySpec[];
@@ -778,19 +952,23 @@ export function computeBomSummary(state: {
           : "RND-TOP-220";
   const topItem = catalogItemsBySku[topSku];
   const frameItem = catalogItemsBySku["RND-FRM-DUAL"];
+  const activeDepth = state.deskDepthCm ?? 76;
 
   if (topItem) {
     const v =
       topItem.variants.find((x) => x.id === state.deskTopVariantId) ??
       topItem.variants[0];
     lines.push({
-      key: `${topSku}:${v.id}`,
+      key: `${topSku}:${v.id}:${activeDepth}`,
       skuId: topSku,
-      name: topItem.name,
+      name:
+        activeDepth === 76
+          ? topItem.name
+          : `${topItem.name}（自定义深度 ${activeDepth}cm · 待核实）`,
       variantId: v.id,
       variantLabel: v.label,
       colorHex: v.colorHex,
-      dimensionsCm: topItem.dimensionsCm,
+      dimensionsCm: { ...topItem.dimensionsCm, d: activeDepth },
       unitPriceUsd: topItem.priceUsd,
       quantity: 1,
       subtotalUsd: topItem.priceUsd,
@@ -798,6 +976,8 @@ export function computeBomSummary(state: {
       isBaseStructure: true,
       instanceIds: [],
       supplierNote: topItem.supplier?.supplierName,
+      observedPriceCny: topItem.supplier?.observedPriceCny,
+      priceBasis: topItem.supplier?.priceBasis,
     });
   }
 
@@ -820,6 +1000,8 @@ export function computeBomSummary(state: {
       isBaseStructure: true,
       instanceIds: [],
       supplierNote: frameItem.supplier?.supplierName,
+      observedPriceCny: frameItem.supplier?.observedPriceCny,
+      priceBasis: frameItem.supplier?.priceBasis,
     });
   }
 
@@ -848,6 +1030,8 @@ export function computeBomSummary(state: {
         isBaseStructure: true,
         instanceIds: [],
         supplierNote: pilItem.supplier?.supplierName,
+        observedPriceCny: pilItem.supplier?.observedPriceCny,
+        priceBasis: pilItem.supplier?.priceBasis,
       });
     }
   }
@@ -897,6 +1081,8 @@ export function computeBomSummary(state: {
         isBaseStructure: true,
         instanceIds: [],
         supplierNote: item.supplier?.supplierName,
+        observedPriceCny: item.supplier?.observedPriceCny,
+        priceBasis: item.supplier?.priceBasis,
       });
     }
   }
@@ -931,6 +1117,8 @@ export function computeBomSummary(state: {
         isBaseStructure: false,
         instanceIds: [placed.instanceId],
         supplierNote: item.supplier?.supplierName,
+        observedPriceCny: item.supplier?.observedPriceCny,
+        priceBasis: item.supplier?.priceBasis,
       });
     }
   }

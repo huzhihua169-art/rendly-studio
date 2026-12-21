@@ -7,7 +7,7 @@ import { PosterModal } from "@/components/PosterModal";
 
 export default function HomePage() {
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#F6F1E7] text-[#24211E]">
+    <div className="relative w-screen h-screen overflow-hidden bg-[#EAE6DD] text-[#282A27]">
       <StudioWorkspace />
       <BomDrawer />
       <PosterModal />

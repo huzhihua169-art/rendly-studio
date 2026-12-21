@@ -14,12 +14,12 @@
   "roomPresets": [
     {
       "id": "limewash",
-      "name": "暖白石灰墙",
-      "subtitle": "Warm Limewash Studio",
-      "wallHex": "#EFE9DE",
-      "wallSecondaryHex": "#E3DBCD",
-      "floorHex": "#C8AD8D",
-      "floorPlankHex": "#B39472",
+      "name": "暖建筑影棚",
+      "subtitle": "Warm Architectural Studio",
+      "wallHex": "#EAE6DD",
+      "wallSecondaryHex": "#E4DED2",
+      "floorHex": "#E6E1D7",
+      "floorPlankHex": "#DDD6C9",
       "isDarkWall": false
     },
     {

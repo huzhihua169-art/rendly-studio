@@ -44,18 +44,18 @@ export function SupplyTracePanel() {
   return (
     <div className="space-y-3.5">
       {/* 顶部提效综述卡片 */}
-      <div className="rounded-xl border border-[#DFD7C8] bg-[#F6F1E7] p-3 space-y-1.5">
+      <div className="rounded-[10px] border border-[#D8D2C7] bg-[#EAE6DD]/70 p-3 space-y-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium text-[#24211E] flex items-center gap-1.5">
-            <Factory className="w-3.5 h-3.5 text-[#6E4B35]" />
-            AI 中国供应链实时拆单路由
+          <span className="text-[11px] font-medium text-[#282A27] flex items-center gap-1.5">
+            <Factory className="w-3.5 h-3.5 text-[#34483A]" />
+            1688 双厂拆单路由
           </span>
-          <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#24211E] text-[#FBF8F2] font-mono">
-            自动防呆 +{trace.autoAccessoriesCount} 辅料
+          <span className="text-[10px] px-2 py-0.5 rounded-[5px] bg-[#34483A] text-[#F6F3EC] font-mono">
+            规则补齐 +{trace.autoAccessoriesCount} 辅料
           </span>
         </div>
-        <p className="text-[10.5px] text-[#7A746C] leading-relaxed">
-          当前 3D 方案已实时拆解为两家 1688 源头厂采购单，并自动补齐易漏的支撑托片与螺丝，仅展示实采价格与核价状态。
+        <p className="text-[10.5px] text-[#77766F] leading-relaxed">
+          当前配置已拆解为两家 1688 源头厂采购单，程序推算的托片/螺丝数量与跨店接口尚需向供应商复核。
         </p>
       </div>
 
