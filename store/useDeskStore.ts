@@ -40,7 +40,7 @@ export type SelectedTarget =
   | { type: "desk_frame" }
   | null;
 
-export type StudioMode = "build" | "ai_design" | "materials" | "supply_trace";
+export type StudioMode = "build" | "ai_design" | "materials";
 export type CameraPreset = "hero" | "front" | "top" | "detail" | "wide";
 export type OrbitTool = "rotate" | "pan";
 
@@ -167,6 +167,7 @@ interface DeskGameStoreState {
   setPosterModalOpen: (open: boolean) => void;
   setPanelOpen: (open: boolean) => void;
   requestPosterCapture: () => void;
+  completePosterCapture: (dataUrl: string | null) => void;
   setPosterSnapshotDataUrl: (dataUrl: string | null) => void;
   clearStatusToast: () => void;
 }
@@ -200,7 +201,7 @@ function makeDefaultDesktopItems(): PlacedItem[] {
       zCm: -14,
       zIndex: 22,
       scale: 1,
-      snappedTarget: "已贴合桌面",
+      snappedTarget: "Snapped to desktop",
     },
     {
       instanceId: "init-mon-1",
@@ -212,7 +213,7 @@ function makeDefaultDesktopItems(): PlacedItem[] {
       zCm: -16,
       zIndex: 29,
       scale: 1,
-      snappedTarget: "已贴合增高架台面",
+      snappedTarget: "Placed on monitor riser",
     },
     {
       instanceId: "init-lamp-1",
@@ -224,7 +225,7 @@ function makeDefaultDesktopItems(): PlacedItem[] {
       zCm: -14,
       zIndex: 30,
       scale: 1,
-      snappedTarget: "已贴合桌面",
+      snappedTarget: "Snapped to desktop",
     },
     {
       instanceId: "init-tray-1",
@@ -236,7 +237,7 @@ function makeDefaultDesktopItems(): PlacedItem[] {
       zCm: 8,
       zIndex: 27,
       scale: 1,
-      snappedTarget: "已贴合桌面",
+      snappedTarget: "Snapped to desktop",
     },
     {
       instanceId: "init-plant-1",
@@ -248,7 +249,7 @@ function makeDefaultDesktopItems(): PlacedItem[] {
       zCm: 10,
       zIndex: 28,
       scale: 1,
-      snappedTarget: "已贴合桌面",
+      snappedTarget: "Snapped to desktop",
     },
     {
       instanceId: "init-marshall-1",
@@ -260,7 +261,7 @@ function makeDefaultDesktopItems(): PlacedItem[] {
       zCm: -12,
       zIndex: 30,
       scale: 1,
-      snappedTarget: "已贴合桌面",
+      snappedTarget: "Snapped to desktop",
     },
     {
       instanceId: "init-hook-1",
@@ -272,7 +273,7 @@ function makeDefaultDesktopItems(): PlacedItem[] {
       zCm: -34,
       zIndex: 32,
       scale: 1,
-      snappedTarget: "已挂载至洞洞板",
+      snappedTarget: "Mounted to pegboard",
     },
     {
       instanceId: "init-box-1",
@@ -284,7 +285,7 @@ function makeDefaultDesktopItems(): PlacedItem[] {
       zCm: -34,
       zIndex: 32,
       scale: 1,
-      snappedTarget: "已挂载至洞洞板",
+      snappedTarget: "Mounted to pegboard",
     },
   ];
 }
@@ -404,7 +405,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
       customRoomImageUrl: dataUrl,
       customWallHex: wallHex,
       customWallIsDark: isDark,
-      statusToast: "已将房间照融合至 3D 背景墙并采样光照色调",
+      statusToast: "Applied room photo backdrop and sampled ambient wall tone",
     }),
 
   clearCustomRoomPhoto: () =>
@@ -417,7 +418,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
   setDeskLength: (length) =>
     set({
       deskLength: length,
-      statusToast: `桌板跨度已实时调整为 ${length}cm`,
+      statusToast: `Desktop span updated to ${length}cm`,
     }),
 
   setDeskTopVariant: (variantId) =>
@@ -428,10 +429,10 @@ export const useDeskStore = create<DeskGameStoreState>()(
       ),
       statusToast:
         variantId === "birch"
-          ? "已切换：桦木海洋板（多层夹板切边）"
+          ? "Finish: Birch Marine Ply"
           : variantId === "walnut"
-            ? "已切换：北美胡桃木哑光木蜡油"
-            : "已切换：北欧浅橡木",
+            ? "Finish: American Walnut"
+            : "Finish: Nordic Light Oak",
     })),
 
   setDeskFrameVariant: (variantId) =>
@@ -439,8 +440,8 @@ export const useDeskStore = create<DeskGameStoreState>()(
       deskFrameVariantId: variantId,
       statusToast:
         variantId === "brushed_silver"
-          ? "金属结构已切换：拉丝阳极氧化铝"
-          : "金属结构已切换：哑光黑粉体烤漆",
+          ? "Frame finish: Brushed Anodized Aluminum"
+          : "Frame finish: Matte Black Steel",
     }),
 
   setMountMode: (mode) =>
@@ -449,14 +450,14 @@ export const useDeskStore = create<DeskGameStoreState>()(
       pillarHeightCm: mode === "floor_tension" ? 200 : state.pillarHeightCm === 200 ? 150 : state.pillarHeightCm,
       statusToast:
         mode === "floor_tension"
-          ? "已切换为免打孔顶天立地立柱体系（租房无损安装）"
-          : "已切换为铝创 606 风格壁挂梯柱系统",
+          ? "Switched to no-drill tension poles"
+          : "Switched to wall-anchored slotted tracks",
     })),
 
   setPillarHeightCm: (heightCm) =>
     set({
       pillarHeightCm: heightCm,
-      statusToast: `已切换铝创加厚梯柱规格：${heightCm}cm`,
+      statusToast: `Upright track height set to ${heightCm}cm`,
     }),
 
   setWallBayLayout: (bays) =>
@@ -468,7 +469,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
         wallBays: bays,
         wallModules: validModules,
         selectedTarget: null,
-        statusToast: `墙面跨度已重排为 ${bays.map((b) => `${b.widthCm}cm`).join(" + ")}`,
+        statusToast: `Wall track layout: ${bays.map((b) => `${b.widthCm}cm`).join(" + ")}`,
       };
     }),
 
@@ -495,16 +496,16 @@ export const useDeskStore = create<DeskGameStoreState>()(
       };
       const label =
         type === "shelf"
-          ? "桦木层板（自动配齐2片托片）"
+          ? "Timber Shelf"
           : type === "drawer_cabinet"
-            ? "双层抽屉柜"
+            ? "Dual-Drawer Module"
             : type === "glass_cabinet"
-              ? "玻璃推拉吊柜"
-              : "拉丝可磁吸洞洞板";
+              ? "Sliding Glass Cabinet"
+              : "Magnetic Steel Pegboard";
       return {
         wallModules: [...state.wallModules, newMod],
         selectedTarget: { type: "wall_module", moduleId: newMod.id },
-        statusToast: `已在第 ${targetBay + 1} 跨加入：${label}`,
+        statusToast: `Added ${label} to Bay ${targetBay + 1}`,
       };
     }),
 
@@ -586,7 +587,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
       nextZIndex: zIndex,
       selectedTarget: { type: "instance", instanceId },
       lastDroppedInstanceId: instanceId,
-      statusToast: snapped.snappedTarget ?? `已放置 ${item.shortName}`,
+      statusToast: snapped.snappedTarget ?? `Placed ${item.shortName}`,
     });
     return instanceId;
   },
@@ -607,14 +608,14 @@ export const useDeskStore = create<DeskGameStoreState>()(
       set({
         deskLength: length,
         selectedTarget: { type: "desk_top" },
-        statusToast: `已切换为 ${length}cm 实木/海洋板桌面`,
+        statusToast: `Desktop span set to ${length}cm`,
       });
       return null;
     }
     if (item.category === "desk_frame") {
       set({
         selectedTarget: { type: "desk_frame" },
-        statusToast: "已选中底座承重桌架",
+        statusToast: "Selected heavy-duty steel desk frame",
       });
       return null;
     }
@@ -624,7 +625,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
         bays.length >= 3 ? bays : [...bays, { widthCm: 60 }];
       set({
         wallBays: nextBays,
-        statusToast: `已扩展至 ${nextBays.length + 1} 根加厚梯柱`,
+        statusToast: `Track layout updated to ${nextBays.length + 1} uprights`,
       });
       return null;
     }
@@ -693,7 +694,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
       nextZIndex: zIndex,
       selectedTarget: { type: "instance", instanceId },
       lastDroppedInstanceId: instanceId,
-      statusToast: snapped.snappedTarget ?? `已放置 ${item.shortName}`,
+      statusToast: snapped.snappedTarget ?? `Placed ${item.shortName}`,
     });
 
     return instanceId;
@@ -740,14 +741,14 @@ export const useDeskStore = create<DeskGameStoreState>()(
       instanceId: copyId,
       xCm: Math.min(Math.round(state.deskLength * 0.4), src.xCm + 16),
       zIndex: nextZ,
-      snappedTarget: "已复制同款模块",
+      snappedTarget: "Duplicated module",
     };
     set({
       placedItems: [...state.placedItems, copyItem],
       nextZIndex: nextZ,
       selectedTarget: { type: "instance", instanceId: copyId },
       lastDroppedInstanceId: copyId,
-      statusToast: "已复制同款模块",
+      statusToast: "Duplicated selected module",
     });
   },
 
@@ -784,7 +785,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
         zCm: d.zCm,
         zIndex: 25 + i,
         scale: 1,
-        snappedTarget: "AI 空间求解自动落位",
+        snappedTarget: "Auto-placed by Space Solver",
       }));
       return {
         studioMode: "build",
@@ -802,7 +803,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
         placedItems: desktop,
         selectedTarget: null,
         cameraPreset: "hero",
-        statusToast: `已套用 AI 方案：${opt.title}`,
+        statusToast: `Applied setup: ${opt.title}`,
       };
     }),
 
@@ -884,15 +885,36 @@ export const useDeskStore = create<DeskGameStoreState>()(
   setSelectedTarget: (target) => set({ selectedTarget: target }),
   setActiveDockTab: (tab) => set({ activeDockTab: tab }),
   setBomDrawerOpen: (open) => set({ bomDrawerOpen: open }),
-  setPosterModalOpen: (open) => set({ posterModalOpen: open }),
+  setPosterModalOpen: (open) =>
+    set(
+      open
+        ? { posterModalOpen: true }
+        : { posterModalOpen: false, captureRequestedAt: 0 }
+    ),
   setPanelOpen: (open) => set({ panelOpen: open }),
-  requestPosterCapture: () => set({ captureRequestedAt: Date.now() }),
+  requestPosterCapture: () =>
+    set((state) =>
+      state.viewDimension === "2d"
+        ? { posterSnapshotDataUrl: null, posterModalOpen: true, captureRequestedAt: 0 }
+        : { captureRequestedAt: Date.now() }
+    ),
+  completePosterCapture: (dataUrl) =>
+    set({
+      posterSnapshotDataUrl: dataUrl,
+      posterModalOpen: true,
+      captureRequestedAt: 0,
+    }),
   setPosterSnapshotDataUrl: (dataUrl) => set({ posterSnapshotDataUrl: dataUrl }),
   clearStatusToast: () => set({ statusToast: null }),
 }),
     {
       name: "rendly-studio-config-v1",
       storage: createJSONStorage(() => localStorage),
+      onRehydrateStorage: () => (state) => {
+        if (state && (state.studioMode as string) === "supply_trace") {
+          state.setStudioMode("build");
+        }
+      },
       partialize: (state) => ({
         studioMode: state.studioMode,
         viewDimension: state.viewDimension,
@@ -964,9 +986,9 @@ export function computeBomSummary(state: {
       name:
         activeDepth === 76
           ? topItem.name
-          : `${topItem.name}（自定义深度 ${activeDepth}cm · 待核实）`,
+          : `${topItem.name} (${activeDepth}cm custom depth)`,
       variantId: v.id,
-      variantLabel: v.label,
+      variantLabel: v.enLabel ?? v.label,
       colorHex: v.colorHex,
       dimensionsCm: { ...topItem.dimensionsCm, d: activeDepth },
       unitPriceUsd: topItem.priceUsd,

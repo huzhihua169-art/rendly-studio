@@ -30,7 +30,6 @@ import {
 } from "@/lib/compatibility";
 import { AiSolverPanel } from "@/components/AiSolverPanel";
 import { ProductIllustration } from "@/components/ProductIllustration";
-import { SupplyTracePanel } from "@/components/SupplyTracePanel";
 import {
   useDeskStore,
   type PlacedItem,
@@ -54,7 +53,6 @@ interface InspectorSummary {
   materialHex: string;
   positionText: string;
   quantity: number;
-  provenanceText: string;
   compat: CompatibilityAssessment;
 }
 
@@ -71,16 +69,6 @@ function getWallModuleSkuAndName(mod: WallModule, bayWidthCm: number) {
           : "RND-PEG-8040";
   const catItem = catalogItemsBySku[skuId];
   return { skuId, catItem };
-}
-
-function formatPriceProvenance(skuId: string): string {
-  const item = catalogItemsBySku[skuId];
-  if (!item) return "Catalog reference";
-  if (item.isOwnedPlaceholder) return "Owned equipment (excl. BOM cost)";
-  if (item.supplier?.observedPriceCny) {
-    return `${item.supplier.supplierName} · ${item.supplier.observedPriceCny}`;
-  }
-  return `${item.supplier?.supplierName ?? "1688"} · Pending detail quote`;
 }
 
 function buildInspectorSummary(params: {
@@ -120,7 +108,6 @@ function buildInspectorSummary(params: {
       materialHex: variant?.colorHex ?? "#D4C1A5",
       positionText: "74cm height · Dual-leg frame",
       quantity: 1,
-      provenanceText: formatPriceProvenance(skuId),
       compat: assessDeskTopCompatibility({ deskLength, deskDepthCm }),
     };
   }
@@ -141,7 +128,6 @@ function buildInspectorSummary(params: {
           ? "Floor standing · Tension poles"
           : "Floor standing · Wall tracks",
       quantity: 1,
-      provenanceText: formatPriceProvenance(skuId),
       compat: assessDeskFrameCompatibility({ deskDepthCm }),
     };
   }
@@ -168,7 +154,6 @@ function buildInspectorSummary(params: {
       quantity: wallModules.filter(
         (m) => getWallModuleSkuAndName(m, wallBays[m.bayIndex]?.widthCm ?? 80).skuId === skuId
       ).length,
-      provenanceText: formatPriceProvenance(skuId),
       compat: assessWallModuleCompatibility({
         mod,
         wallBays,
@@ -195,7 +180,6 @@ function buildInspectorSummary(params: {
       materialHex: variant.colorHex,
       positionText: `X ${placed.xCm >= 0 ? `+${placed.xCm}` : placed.xCm}cm · Z ${placed.zCm >= 0 ? `+${placed.zCm}` : placed.zCm}cm`,
       quantity: placedItems.filter((p) => p.skuId === placed.skuId).length,
-      provenanceText: formatPriceProvenance(item.sku_id),
       compat: assessPlacedItemCompatibility({
         item: placed,
         deskLength,
@@ -210,7 +194,6 @@ function buildInspectorSummary(params: {
 
 const WOOD_SWATCHES: {
   id: WoodFinishId;
-  label: string;
   enName: string;
   note: string;
   surfaceSpec: string;
@@ -219,7 +202,6 @@ const WOOD_SWATCHES: {
 }[] = [
   {
     id: "walnut",
-    label: "北美胡桃木",
     enName: "Walnut Wood",
     note: "Natural, timeless, and refined.",
     surfaceSpec: "Oiled satin · Roughness 0.44",
@@ -228,7 +210,6 @@ const WOOD_SWATCHES: {
   },
   {
     id: "birch",
-    label: "桦木海洋板",
     enName: "Birch Marine Ply",
     note: "Architectural multi-ply clarity.",
     surfaceSpec: "Clearcoat matte · Roughness 0.50",
@@ -237,7 +218,6 @@ const WOOD_SWATCHES: {
   },
   {
     id: "oak",
-    label: "北欧浅橡木",
     enName: "Nordic Light Oak",
     note: "Warm linear grain, soft matte.",
     surfaceSpec: "Open-pore grain · Roughness 0.56",
@@ -279,14 +259,10 @@ const BAY_PRESETS: { id: string; label: string; bays: WallBaySpec[] }[] = [
 export function RightConfigPanel({
   totalPieces,
   totalPriceUsd,
-  verifiedSkuCount,
-  totalSkuCount,
   onTriggerRoomUpload,
 }: {
   totalPieces: number;
   totalPriceUsd: number;
-  verifiedSkuCount?: number;
-  totalSkuCount?: number;
   onTriggerRoomUpload: () => void;
 }) {
   const studioMode = useDeskStore((s) => s.studioMode);
@@ -416,17 +392,13 @@ export function RightConfigPanel({
             <div>
               <div className="text-[10px] tracking-[0.14em] uppercase text-[#77766F]">
                 {studioMode === "ai_design"
-                  ? "Spatial Rule Solver"
-                  : studioMode === "materials"
-                    ? "Material & Backdrop"
-                    : "1688 Supply Routing"}
+                  ? "Space Layout Solver"
+                  : "Material & Backdrop"}
               </div>
               <h2 className="text-[14px] font-semibold text-[#282A27]">
                 {studioMode === "ai_design"
                   ? "Design Presets & Room Sample"
-                  : studioMode === "materials"
-                    ? "Finish & Studio Backdrop"
-                    : "Supply Chain Trace"}
+                  : "Finish & Studio Backdrop"}
               </h2>
             </div>
             <button
@@ -446,7 +418,6 @@ export function RightConfigPanel({
           className="flex-1 overflow-y-auto editorial-scroll p-4 space-y-4 transition-all duration-300"
         >
           {studioMode === "ai_design" && <AiSolverPanel />}
-          {studioMode === "supply_trace" && <SupplyTracePanel />}
 
           {studioMode === "materials" && (
             <div className="space-y-4">
@@ -476,7 +447,7 @@ export function RightConfigPanel({
                         />
                         <div className="min-w-0 flex-1">
                           <div className="text-[12px] font-medium text-[#282A27]">
-                            {w.enName} · {w.label}
+                            {w.enName}
                           </div>
                           <div className="text-[10px] text-[#77766F] truncate">
                             {w.surfaceSpec}
@@ -550,9 +521,7 @@ export function RightConfigPanel({
                         className="w-4 h-4 rounded-full border border-black/15 shrink-0"
                         style={{ backgroundColor: rp.wallHex }}
                       />
-                      <span className="truncate">
-                        {rp.subtitle} · {rp.name}
-                      </span>
+                      <span className="truncate">{rp.name}</span>
                     </button>
                   ))}
                 </div>
@@ -702,12 +671,6 @@ export function RightConfigPanel({
                       <dt className="text-[#77766F]">Installation Method</dt>
                       <dd className="font-medium text-[#282A27] mt-0.5">
                         {inspectorSummary.compat.installationMethod}
-                      </dd>
-                    </div>
-                    <div className="col-span-2 pt-1 border-t border-[#D8D2C7]/70">
-                      <dt className="text-[#77766F]">1688 Provenance</dt>
-                      <dd className="font-medium text-[#282A27] mt-0.5">
-                        {inspectorSummary.provenanceText}
                       </dd>
                     </div>
                   </dl>
@@ -927,10 +890,10 @@ export function RightConfigPanel({
                         <span>Depth</span>
                         <span className="text-[10px]">
                           {deskDepthCm === 76
-                            ? "Catalog 76cm Ref"
+                            ? "Standard 76cm"
                             : deskDepthCm < 65
                               ? "Frame Clash (<65cm)"
-                              : "Custom · Unconfirmed"}
+                              : "Custom Depth"}
                         </span>
                       </div>
                       <div className="grid grid-cols-4 gap-1.5">
@@ -1205,17 +1168,11 @@ export function RightConfigPanel({
           )}
         </div>
 
-        {/* Truthful Primary Action Footer */}
+        {/* Primary Action Footer */}
         <div className="p-3.5 border-t border-[#D8D2C7] bg-[#F6F3EC] shrink-0 space-y-1.5">
           <div className="flex items-center justify-between text-[10.5px] text-[#77766F] tabular-nums">
-            <span>
-              {totalPieces} pcs
-              {typeof verifiedSkuCount === "number" &&
-              typeof totalSkuCount === "number"
-                ? ` · ${verifiedSkuCount}/${totalSkuCount} 1688 priced`
-                : ""}
-            </span>
-            <span title="Design reference estimate in USD (pending detail SKUs included)">
+            <span>{totalPieces} pcs</span>
+            <span title="Estimated total in USD">
               Est. ${totalPriceUsd.toLocaleString()}
             </span>
           </div>

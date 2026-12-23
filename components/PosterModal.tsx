@@ -86,11 +86,11 @@ export function PosterModal() {
       const dataUrl = await toPng(posterRef.current, {
         pixelRatio: 2,
         cacheBust: true,
-        backgroundColor: "#F6F1E7",
+        backgroundColor: "#EAE6DD",
       });
 
       const link = document.createElement("a");
-      link.download = `rendly-editorial-poster-${deskLength}cm-${deskTopVariantId}.png`;
+      link.download = `rendly-studio-spec-${deskLength}cm-${deskTopVariantId}.png`;
       link.href = dataUrl;
       link.click();
 
@@ -106,7 +106,7 @@ export function PosterModal() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="杂志风搭配图预览"
+      aria-label="Modular Studio Spec Sheet Preview"
       onClick={() => setPosterModalOpen(false)}
       className="fixed inset-0 z-50 bg-[#24211E]/45 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
     >
@@ -114,14 +114,14 @@ export function PosterModal() {
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-[860px] max-h-[92vh] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] shadow-2xl flex flex-col overflow-hidden"
       >
-        {/* 弹窗操作栏 */}
+        {/* Modal Toolbar */}
         <div className="px-6 py-3.5 border-b border-[#D8D2C7] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[18px] font-semibold leading-tight text-[#282A27]">
               Export Configuration · Modular Studio Sheet
             </h2>
             <p className="text-[11.5px] text-[#77766F]">
-              已将当前搭配渲染图、材质色卡与 1688 真实组件清单整理为可导出配置图
+              Export-ready layout sheet with studio snapshot, material swatches, and modular SKU breakdown.
             </p>
           </div>
 
@@ -138,18 +138,18 @@ export function PosterModal() {
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
               )}
               {exportStatus === "exporting"
-                ? "正在生成高清 PNG…"
+                ? "Rendering Hi-Res PNG…"
                 : exportStatus === "done"
-                  ? "已下载高清 PNG"
+                  ? "PNG Downloaded"
                   : exportStatus === "error"
-                    ? "导出失败，请重试"
-                    : "一键下载高清 PNG"}
+                    ? "Export failed — retry"
+                    : "Download Hi-Res PNG"}
             </button>
 
             <button
               type="button"
               onClick={() => setPosterModalOpen(false)}
-              aria-label="关闭海报预览"
+              aria-label="Close spec sheet preview"
               className="cursor-pointer p-2 rounded-[8px] border border-[#D8D2C7] bg-[#EAE6DD] text-[#77766F] hover:text-[#282A27]"
             >
               <X className="w-4 h-4" />
@@ -157,20 +157,20 @@ export function PosterModal() {
           </div>
         </div>
 
-        {/* 可滚动的海报本体预览 */}
+        {/* Scrollable Sheet Preview */}
         <div className="flex-1 overflow-y-auto editorial-scroll p-5 bg-[#EAE3D5]/70">
           <div
             ref={posterRef}
             className="w-[760px] max-w-full mx-auto rounded-xl border border-[#DFD7C8] paper-grain p-7 text-[#24211E]"
           >
-            {/* 海报刊头 */}
+            {/* Sheet Header */}
             <div className="pb-4 border-b border-[#E2DACB] flex items-end justify-between gap-4">
               <div>
                 <div className="text-[10px] tracking-[0.22em] uppercase text-[#7A746C]">
-                  Issue No. 01 · Rendly Modular Desk Archive
+                  Issue No. 01 · Rendly Modular Studio Archive
                 </div>
                 <h3 className="font-editorial text-[30px] leading-tight mt-1">
-                  Modular Desk Moodboard
+                  Modular Studio Moodboard
                 </h3>
               </div>
 
@@ -185,11 +185,11 @@ export function PosterModal() {
               </div>
             </div>
 
-            {/* 顶部色彩情绪板色卡 */}
+            {/* Material & Room Swatches */}
             <div className="py-4 border-b border-[#E2DACB] space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[10px] tracking-[0.16em] uppercase text-[#7A746C]">
-                  Material & Room Swatches
+                  Material &amp; Room Swatches
                 </span>
                 <div className="flex items-center gap-1.5">
                   {catalogData.roomSpec.keywords.map((kw) => (
@@ -206,29 +206,29 @@ export function PosterModal() {
               <div className="grid grid-cols-4 gap-3">
                 {[
                   {
-                    label: customWallHex ? "墙面 · 照片采样" : `墙面 · ${preset.name}`,
+                    label: customWallHex ? "Wall · Photo Sample" : `Wall · ${preset.name}`,
                     hex: wallHex,
                   },
-                  { label: "地板参考", hex: preset.floorHex },
+                  { label: "Floor Reference", hex: preset.floorHex },
                   {
                     label:
                       deskTopVariantId === "walnut"
-                        ? "木色 · 北美胡桃木"
+                        ? "Wood · American Walnut"
                         : deskTopVariantId === "birch"
-                          ? "木色 · 桦木海洋板"
-                          : "木色 · 北欧浅橡木",
+                          ? "Wood · Birch Marine Ply"
+                          : "Wood · Nordic Light Oak",
                     hex:
                       deskTopVariantId === "walnut"
-                        ? "#6E4B35"
+                        ? "#805536"
                         : deskTopVariantId === "birch"
-                          ? "#D6BD98"
+                          ? "#D4C1A5"
                           : "#C7A47C",
                   },
                   {
                     label:
                       deskFrameVariantId === "matte_black"
-                        ? "金属 · 哑光黑"
-                        : "金属 · 拉丝银",
+                        ? "Metal · Matte Black"
+                        : "Metal · Brushed Silver",
                     hex:
                       deskFrameVariantId === "matte_black"
                         ? "#1F1F1F"
@@ -256,14 +256,14 @@ export function PosterModal() {
               </div>
             </div>
 
-            {/* 3D 渲染实景主视图（如有捕获） */}
+            {/* 3D Studio Snapshot */}
             {posterSnapshotDataUrl && (
               <div className="pt-4">
                 <div className="rounded-lg overflow-hidden border border-[#DFD7C8] bg-[#EFE9DE] relative">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={posterSnapshotDataUrl}
-                    alt="Rendly 3D 配置实景预览"
+                    alt="Rendly 3D studio configuration preview"
                     className="w-full h-[270px] object-cover"
                   />
                   <div className="absolute bottom-2.5 left-3 px-2.5 py-1 rounded-full bg-[#24211E]/75 text-[#FBF8F2] text-[10px] tracking-[0.12em] uppercase">
@@ -273,7 +273,7 @@ export function PosterModal() {
               </div>
             )}
 
-            {/* 产品拼贴与手写注释矩阵 */}
+            {/* Component Spec Collage */}
             <div className="py-5">
               <div className="rounded-lg border border-[#E6DFD1] bg-[#FBF8F2]/80 p-5">
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-6">
@@ -309,7 +309,7 @@ export function PosterModal() {
                           )}
                           {line.isOwnedPlaceholder && (
                             <span className="absolute bottom-0 right-1 text-[9px] px-1.5 py-0.5 rounded bg-[#EAE2D3] text-[#6E4B35]">
-                              已有设备
+                              Owned Gear
                             </span>
                           )}
                         </div>
@@ -320,7 +320,7 @@ export function PosterModal() {
                         <div className="text-[10px] text-[#7A746C] mt-0.5 tabular-nums">
                           {line.skuId} · {line.variantLabel} ·{" "}
                           {line.isOwnedPlaceholder
-                            ? "已有"
+                            ? "Owned"
                             : `$${line.subtotalUsd}`}
                         </div>
                       </div>
@@ -330,10 +330,10 @@ export function PosterModal() {
               </div>
             </div>
 
-            {/* 海报底部摘要 */}
+            {/* Footer Summary */}
             <div className="pt-3.5 border-t border-[#E2DACB] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7A746C]">
               <span>
-                Rendly — AI Modular Desk Design Studio · Design → Build → Live
+                Rendly Studio — Modular Workspace Configurator · Design → Build → Buy
               </span>
               <span className="font-editorial text-[16px] text-[#24211E] tabular-nums">
                 Est. Total ${bom.totalPriceUsd.toLocaleString()} (Excl. Owned Gear)

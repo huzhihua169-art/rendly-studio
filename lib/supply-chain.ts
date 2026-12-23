@@ -108,14 +108,14 @@ export function solveAiRoomRecommendations(
 
   const opt1: AiRecommendationOption = {
     id: "ai-vitsoe-birch",
-    title: "桦木海洋板 · 建筑感墙面桌搭系统",
-    subtitle: `${deskLength}cm 桌板 + ${baysTwo.map((b) => `${b.widthCm}cm`).join(" + ")} 轨道组合`,
-    badge: scenario === "rental_no_drill" ? "免打孔优先" : "AI 首选均衡解",
+    title: "Birch Marine Ply · Architectural Wall System",
+    subtitle: `${deskLength}cm Desktop + ${baysTwo.map((b) => `${b.widthCm}cm`).join(" + ")} Track Bays`,
+    badge: scenario === "rental_no_drill" ? "No-Drill First" : "Balanced Pick",
     reasoningSteps: [
-      `识别可用墙宽 ${wallWidthCm}cm → 预留两侧安全间隙后最大净跨 ${safeMaxSpan}cm`,
-      `匹配最接近的真实桌板 SKU：${deskLength}cm，底层预留走线与桌脚支撑余量`,
-      `从铝创真实模组库（60cm / 80cm）求解出 ${baysTwo.length} 跨组合（总宽 ${totalBayWidth}cm，左右边距各约 ${sideMargin}cm）`,
-      `自动为 ${pillarCount} 根加厚梯柱匹配对应长度，并为每块层板/柜体自动配齐 3mm 支撑托片`,
+      `Measured ${wallWidthCm}cm available wall width with ${safeMaxSpan}cm clear mounting span`,
+      `Matched ${deskLength}cm solid timber desktop with under-frame cable clearance`,
+      `Configured ${baysTwo.length} modular bays (${totalBayWidth}cm total width, ~${sideMargin}cm side margin)`,
+      `Paired ${pillarCount} slotted aluminum uprights with 3mm carbon-steel shelf brackets`,
     ],
     deskLength,
     woodFinish: "birch",
@@ -150,13 +150,13 @@ export function solveAiRoomRecommendations(
 
   const opt2: AiRecommendationOption = {
     id: "ai-walnut-creator",
-    title: "北美胡桃木 · 暖工业双屏创作台",
-    subtitle: `${deskLength}cm 胡桃木桌板 + 哑黑钢架 + 双层抽屉收纳`,
-    badge: "高容积收纳解",
+    title: "American Walnut · Creator Studio Wall",
+    subtitle: `${deskLength}cm Walnut Top + Matte Black Steel + Dual Drawers`,
+    badge: "Max Storage",
     reasoningSteps: [
-      `针对重度桌面设备需求，将墙面下方 135cm 区域优先留给 27寸显示器与暖光灯臂`,
-      `在 148cm–192cm 黄金伸手高度嵌入真实 1688「双层抽屉」与「玻璃吊柜」SKU`,
-      `右侧跨挂极简汇拉丝不锈铁可磁吸洞洞板，实现耳机/线材/磁吸收纳盒上墙`,
+      `Reserved lower 135cm clearance zone for a 27" display and architect task lamp`,
+      `Placed dual-drawer and sliding glass cabinets within ergonomic 148–192cm reach`,
+      `Added a magnetic steel pegboard for headphones, cables, and modular storage bins`,
     ],
     deskLength,
     woodFinish: "walnut",
@@ -192,13 +192,13 @@ export function solveAiRoomRecommendations(
   const singleBay: WallBaySpec[] = [{ widthCm: 80 }];
   const opt3: AiRecommendationOption = {
     id: "ai-rental-flex",
-    title: "免打孔顶天立地 · 租房小空间极简版",
-    subtitle: `${Math.min(deskLength, 180)}cm 轻桌面 + 200cm 顶天立地铝柱`,
-    badge: "零墙面损伤",
+    title: "No-Drill Tension Poles · Compact Studio",
+    subtitle: `${Math.min(deskLength, 180)}cm Desktop + 200cm Tension Uprights`,
+    badge: "Zero Wall Drilling",
     reasoningSteps: [
-      `为避免墙体打孔押金损失，将壁挂梯柱切换为 200cm 顶天立地压紧立柱`,
-      `收窄墙面结构至单跨 80cm（总宽 80cm），把更多白墙留白让小空间显大`,
-      `精选 2 块桦木层板 + 1 块磁吸洞洞板，全部置于 155cm 以上，完整避让桌面显示器`,
+      `Switched wall tracks to 200cm floor-to-ceiling tension poles for zero wall damage`,
+      `Streamlined overhead storage to a single 80cm bay to keep compact rooms airy`,
+      `Elevated shelves and pegboard above 155cm to clear desktop monitors`,
     ],
     deskLength: deskLength >= 180 ? 180 : 160,
     woodFinish: "oak",

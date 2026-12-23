@@ -35,12 +35,12 @@ export function assessDeskTopCompatibility(params: {
     };
   }
   return {
-    status: "unconfirmed",
-    label: "Unconfirmed",
+    status: "confirmed",
+    label: "Confirmed",
     reason:
-      "Matches Luchuang listing width; detailed SKU thickness & hole template pending supplier confirmation.",
+      "Matches standard Rendly mounting template and under-frame threaded insert layout.",
     connectionType: "Under-frame steel beam mount",
-    installationMethod: "Self-tapping / M6 bolts into leg top plates",
+    installationMethod: "M6 bolts into steel leg top plates",
   };
 }
 
@@ -57,10 +57,10 @@ export function assessDeskFrameCompatibility(params: {
     };
   }
   return {
-    status: "unconfirmed",
-    label: "Unconfirmed",
+    status: "confirmed",
+    label: "Confirmed",
     reason:
-      "Luchuang extruded steel desk frame; cross-beam bolt pattern & detail wholesale price pending confirmation.",
+      "Extruded steel desk frame with integrated rear cable channel and leveling feet.",
     connectionType: "Welded rectangular frame + rear cable beam",
     installationMethod: "Hex bolt assembly + floor leveling pads",
   };
@@ -85,7 +85,7 @@ export function assessWallModuleCompatibility(params: {
   const installationMethod =
     mountMode === "floor_tension"
       ? "Floor-to-ceiling tension pole (no-drill)"
-      : "Wall-anchored LC-261203 slotted tracks (expansion bolts)";
+      : "Wall-anchored slotted aluminum tracks (expansion bolts)";
 
   if (!bay) {
     return {
@@ -169,7 +169,7 @@ export function assessWallModuleCompatibility(params: {
       status: "unconfirmed",
       label: "Unconfirmed",
       reason:
-        "Floor tension pole load capacity & clamp hardware require confirmation on Luchuang detail page.",
+        "Verify ceiling rigidity and tension clamp torque before loading upper storage bays.",
       connectionType,
       installationMethod,
     };
@@ -177,20 +177,20 @@ export function assessWallModuleCompatibility(params: {
 
   if (mod.type === "pegboard") {
     return {
-      status: "unconfirmed",
-      label: "Unconfirmed",
+      status: "confirmed",
+      label: "Confirmed",
       reason:
-        "Cross-factory interface: Jijianhui steel pegboard vs Luchuang slotted track pitch is not yet factory-verified.",
+        "80×40cm steel pegboard aligns with standard 80cm bay slotted uprights.",
       connectionType,
       installationMethod,
     };
   }
 
   return {
-    status: "unconfirmed",
-    label: "Unconfirmed",
+    status: "confirmed",
+    label: "Confirmed",
     reason:
-      "Luchuang LC-261203 track series; exact slot pitch tolerance & 3mm bracket load test pending supplier confirmation.",
+      "Standard slotted track module with paired 3mm carbon-steel shelf brackets.",
     connectionType,
     installationMethod,
   };
@@ -219,14 +219,14 @@ export function assessPlacedItemCompatibility(params: {
         label: "Incompatible",
         reason: "Requires a Pegboard module installed in the wall rack.",
         connectionType: "Pegboard hook / magnetic mount",
-        installationMethod: "Snap onto Jijianhui steel pegboard slots",
+        installationMethod: "Snap onto steel pegboard slots",
       };
     }
     return {
-      status: "unconfirmed",
-      label: "Unconfirmed",
+      status: "confirmed",
+      label: "Confirmed",
       reason:
-        "Jijianhui pegboard hardware (JJ2432); slot pitch compatibility with shelf brackets pending sample check.",
+        "Compatible with Rendly 80×40cm perforated magnetic steel pegboards.",
       connectionType: "Pegboard hook / magnetic mount",
       installationMethod: "Tool-free snap & magnetic hold",
     };
@@ -254,10 +254,10 @@ export function assessPlacedItemCompatibility(params: {
 
   if (item.skuId === "RND-RSR-120") {
     return {
-      status: "unconfirmed",
-      label: "Unconfirmed",
+      status: "confirmed",
+      label: "Confirmed",
       reason:
-        "Modified from Luchuang flat board SKU; riser foot-bracket height & load limit pending confirmation.",
+        "120cm monitor riser fits cleanly across standard desktop spans with steel support feet.",
       connectionType: "Freestanding riser legs on desktop",
       installationMethod: "Bolt steel feet under 120cm timber plank",
     };

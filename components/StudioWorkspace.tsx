@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import {
   Grid3x3,
@@ -24,13 +24,43 @@ import {
   type CameraPreset,
 } from "@/store/useDeskStore";
 
+let cachedWebGLSupport: boolean | null = null;
+
+function detectWebGLSupport(): boolean {
+  if (typeof window === "undefined") return false;
+  if (cachedWebGLSupport !== null) return cachedWebGLSupport;
+  try {
+    const canvas = document.createElement("canvas");
+    const gl =
+      canvas.getContext("webgl2") ||
+      canvas.getContext("webgl") ||
+      canvas.getContext("experimental-webgl");
+    if (!gl) {
+      cachedWebGLSupport = false;
+      return false;
+    }
+    (gl as WebGLRenderingContext)
+      .getExtension("WEBGL_lose_context")
+      ?.loseContext();
+    cachedWebGLSupport = true;
+    return true;
+  } catch {
+    cachedWebGLSupport = false;
+    return false;
+  }
+}
+
+const subscribeNoop = () => () => {};
+const getClientMounted = () => true;
+const getServerMounted = () => false;
+
 const StudioCanvas = dynamic(
   () =>
     import("@/components/studio3d/StudioCanvas").then((m) => m.StudioCanvas),
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-full flex flex-col items-center justify-center bg-[#EAE6DD] text-[#77766F]">
+      <div className="pointer-events-none w-full h-full flex flex-col items-center justify-center bg-[#EAE6DD] text-[#77766F]">
         <div className="text-[24px] font-semibold tracking-tight text-[#282A27]">
           Rendly Studio
         </div>
@@ -73,9 +103,50 @@ export function StudioWorkspace() {
   const setLampOn = useDeskStore((s) => s.setLampOn);
   const setCustomRoomPhoto = useDeskStore((s) => s.setCustomRoomPhoto);
   const setBomDrawerOpen = useDeskStore((s) => s.setBomDrawerOpen);
+  const setViewDimension = useDeskStore((s) => s.setViewDimension);
+  const setStatusToast = useDeskStore((s) => s.setStatusToast);
   const clearStatusToast = useDeskStore((s) => s.clearStatusToast);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const threeReadyRef = useRef(false);
+  const isClient = useSyncExternalStore(
+    subscribeNoop,
+    getClientMounted,
+    getServerMounted
+  );
+  const webglAvailable = isClient ? detectWebGLSupport() : false;
+
+  const handleFallbackTo2D = useCallback(
+    (reason: string) => {
+      threeReadyRef.current = false;
+      setViewDimension("2d");
+      setStatusToast(reason);
+    },
+    [setStatusToast, setViewDimension]
+  );
+
+  // Sync store to 2D only after client mount if WebGL is genuinely unavailable
+  useEffect(() => {
+    if (!isClient) return;
+    if (!detectWebGLSupport() && viewDimension === "3d") {
+      handleFallbackTo2D("WebGL unavailable — switched to interactive 2D view");
+    }
+  }, [isClient, viewDimension, handleFallbackTo2D]);
+
+  // 4-second timeout guard: never block UI if 3D initialization stalls
+  useEffect(() => {
+    if (!isClient || viewDimension !== "3d" || !detectWebGLSupport()) {
+      threeReadyRef.current = false;
+      return;
+    }
+    threeReadyRef.current = false;
+    const timer = window.setTimeout(() => {
+      if (!threeReadyRef.current) {
+        handleFallbackTo2D("3D stage took >4s — switched to instant 2D view");
+      }
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [isClient, viewDimension, handleFallbackTo2D]);
 
   useEffect(() => {
     if (!statusToast) return;
@@ -171,7 +242,16 @@ export function StudioWorkspace() {
               : ""
           }`}
         >
-          {viewDimension === "2d" ? <Elevation2DView /> : <StudioCanvas />}
+          {viewDimension === "2d" || !webglAvailable ? (
+            <Elevation2DView />
+          ) : (
+            <StudioCanvas
+              onReady={() => {
+                threeReadyRef.current = true;
+              }}
+              onFallback={handleFallbackTo2D}
+            />
+          )}
 
           {/* Exploded View illustrative notice */}
           {viewDimension === "3d" &&
@@ -343,14 +423,6 @@ export function StudioWorkspace() {
           <RightConfigPanel
             totalPieces={bom.totalPieces}
             totalPriceUsd={bom.totalPriceUsd}
-            verifiedSkuCount={
-              bom.lines.filter(
-                (l) =>
-                  l.priceBasis === "detail_sku" ||
-                  l.priceBasis === "listing_promo"
-              ).length
-            }
-            totalSkuCount={bom.lines.filter((l) => !l.isOwnedPlaceholder).length}
             onTriggerRoomUpload={() => fileInputRef.current?.click()}
           />
         </div>

@@ -405,10 +405,8 @@ export function BottomComponentLibrary() {
           <div className="text-[10px] text-[#77766F] truncate">
             {hovered.item.shortName} ·{" "}
             {hovered.item.isOwnedPlaceholder
-              ? "Owned gear"
-              : hovered.item.supplier?.observedPriceCny
-                ? `1688 ${hovered.item.supplier.observedPriceCny}`
-                : "1688 Pending quote"}
+              ? "Owned gear · $0"
+              : `$${hovered.item.priceUsd} USD`}
           </div>
         </div>
       )}
@@ -571,9 +569,7 @@ export function BottomComponentLibrary() {
                     <span className="shrink-0 font-mono text-[9px] text-[#77766F] tabular-nums">
                       {item.isOwnedPlaceholder
                         ? "Owned"
-                        : item.supplier?.priceBasis === "detail_sku"
-                          ? `$${item.priceUsd}`
-                          : `Est.$${item.priceUsd}`}
+                        : `$${item.priceUsd}`}
                     </span>
                   </div>
                 </button>

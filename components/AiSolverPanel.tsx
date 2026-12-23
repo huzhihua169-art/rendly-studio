@@ -35,16 +35,16 @@ export function AiSolverPanel() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#282A27]">
             <Sparkles className="w-3.5 h-3.5 text-[#34483A]" />
-            空间参数求解器
+            Space Layout Solver
           </div>
           <span className="font-mono text-[10px] text-[#77766F]">
-            真实 1688 模组
+            Modular Presets
           </span>
         </div>
 
         <div>
           <div className="flex items-center justify-between text-[11.5px] mb-1.5">
-            <span className="text-[#77766F]">可用墙面 / 桌搭净宽</span>
+            <span className="text-[#77766F]">Available Wall Width</span>
             <span className="font-mono font-medium text-[#282A27] tabular-nums">
               {wallWidthCm} cm
             </span>
@@ -59,19 +59,19 @@ export function AiSolverPanel() {
             className="w-full accent-[#34483A] cursor-pointer"
           />
           <div className="flex justify-between text-[10px] text-[#77766F] font-mono">
-            <span>120cm 小户型</span>
+            <span>120cm Compact</span>
             <span>190cm</span>
-            <span>260cm 双人墙</span>
+            <span>260cm Dual Wall</span>
           </div>
         </div>
 
         <div className="space-y-1.5">
-          <div className="text-[11px] text-[#77766F]">使用场景偏好</div>
+          <div className="text-[11px] text-[#77766F]">Setup Focus</div>
           <div className="grid grid-cols-3 gap-1.5">
             {[
-              { id: "minimal_study" as const, label: "极简书房" },
-              { id: "dual_creator" as const, label: "双屏创作" },
-              { id: "rental_no_drill" as const, label: "租房免打孔" },
+              { id: "minimal_study" as const, label: "Minimal Study" },
+              { id: "dual_creator" as const, label: "Dual Creator" },
+              { id: "rental_no_drill" as const, label: "No-Drill Rental" },
             ].map((item) => (
               <button
                 key={item.id}
@@ -92,7 +92,7 @@ export function AiSolverPanel() {
         <div className="pt-1 flex items-center justify-between gap-2">
           <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] border border-[#D8D2C7] bg-[#F6F3EC] text-[11px] text-[#282A27] hover:border-[#34483A]">
             <ImagePlus className="w-3.5 h-3.5 text-[#34483A]" />
-            {customRoomImageUrl ? "更换房间实景照" : "房间照色调采样"}
+            {customRoomImageUrl ? "Replace Room Photo" : "Sample Room Photo"}
             <input
               type="file"
               accept="image/*"
@@ -106,13 +106,13 @@ export function AiSolverPanel() {
               onClick={clearCustomRoomPhoto}
               className="cursor-pointer text-[10.5px] text-[#77766F] underline hover:text-[#282A27]"
             >
-              恢复棚拍墙
+              Reset Studio Wall
             </button>
           )}
         </div>
       </div>
 
-      {/* 3套求解出的真实SKU组合方案 */}
+      {/* Parametric Setup Recommendations */}
       <div className="space-y-2.5">
         {recommendations.map((opt) => (
           <div
@@ -147,7 +147,7 @@ export function AiSolverPanel() {
               onClick={() => applyAiRecommendation(opt)}
               className="cursor-pointer w-full py-2 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[11.5px] font-medium hover:bg-[#2A3B2F] transition-colors"
             >
-              套用方案到 3D 舞台
+              Apply to Studio
             </button>
           </div>
         ))}

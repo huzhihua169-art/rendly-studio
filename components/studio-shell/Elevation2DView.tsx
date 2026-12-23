@@ -70,7 +70,7 @@ export function Elevation2DView() {
           </div>
           <span className="text-[11px] text-[#77766F] tabular-nums">
             {mountMode === "floor_tension"
-              ? "Floor Tension (Unconfirmed)"
+              ? "Floor Tension Poles"
               : `Wall Track ${pillarHeightCm}cm`}
           </span>
         </div>
@@ -109,6 +109,7 @@ export function Elevation2DView() {
                 fill="#282A27"
                 fontSize="11"
                 fontWeight="500"
+                fontFamily="var(--font-poppins), sans-serif"
               >
                 {totalBayCm}cm Track ({wallBays.map((b) => b.widthCm).join("+")})
               </text>
@@ -132,6 +133,7 @@ export function Elevation2DView() {
                 textAnchor="end"
                 fill="#77766F"
                 fontSize="10"
+                fontFamily="var(--font-poppins), sans-serif"
               >
                 {mountMode === "floor_tension" ? "240cm" : `${pillarHeightCm}cm`}
               </text>
@@ -251,6 +253,7 @@ export function Elevation2DView() {
             fill="#34483A"
             fontSize="11"
             fontWeight="600"
+            fontFamily="var(--font-poppins), sans-serif"
           >
             {deskLength}cm Desk Width × {deskDepthCm}cm Depth
           </text>

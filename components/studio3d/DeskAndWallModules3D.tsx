@@ -138,25 +138,34 @@ export function DeskAssembly3D() {
   const frameMat =
     metalFinish === "brushed_silver" ? mats.brushedSilver : mats.matteBlack;
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     const instant = prefersReducedMotion();
     const factor = instant ? 1 : 1 - Math.exp(-9 * dt);
-    currentWidthRef.current = THREE.MathUtils.lerp(
-      currentWidthRef.current,
-      targetWidth,
-      factor
-    );
-    currentDepthRef.current = THREE.MathUtils.lerp(
-      currentDepthRef.current,
-      targetDepth,
-      factor
-    );
-    explodeRef.current = THREE.MathUtils.lerp(
-      explodeRef.current,
-      explodedView ? 1 : 0,
-      instant ? 1 : 1 - Math.exp(-8.5 * dt)
-    );
+    const targetExplode = explodedView ? 1 : 0;
+
+    const wSettled = Math.abs(currentWidthRef.current - targetWidth) < 0.001;
+    const dSettled = Math.abs(currentDepthRef.current - targetDepth) < 0.001;
+    const eSettled = Math.abs(explodeRef.current - targetExplode) < 0.001;
+
+    currentWidthRef.current = wSettled
+      ? targetWidth
+      : THREE.MathUtils.lerp(currentWidthRef.current, targetWidth, factor);
+    currentDepthRef.current = dSettled
+      ? targetDepth
+      : THREE.MathUtils.lerp(currentDepthRef.current, targetDepth, factor);
+    explodeRef.current = eSettled
+      ? targetExplode
+      : THREE.MathUtils.lerp(
+          explodeRef.current,
+          targetExplode,
+          instant ? 1 : 1 - Math.exp(-8.5 * dt)
+        );
+
+    if (!wSettled || !dSettled || !eSettled) {
+      state.invalidate();
+    }
+
     const w = currentWidthRef.current;
     const d = currentDepthRef.current;
     const e = explodeRef.current;
@@ -354,13 +363,18 @@ function SlottedPillar3D({
     slotsRef.current.instanceMatrix.needsUpdate = true;
   }, [slotCount, bottomY]);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
-    explodeRef.current = THREE.MathUtils.lerp(
-      explodeRef.current,
-      explodedView ? 1 : 0,
-      prefersReducedMotion() ? 1 : 1 - Math.exp(-8.5 * dt)
-    );
+    const targetExplode = explodedView ? 1 : 0;
+    const settled = Math.abs(explodeRef.current - targetExplode) < 0.001;
+    explodeRef.current = settled
+      ? targetExplode
+      : THREE.MathUtils.lerp(
+          explodeRef.current,
+          targetExplode,
+          prefersReducedMotion() ? 1 : 1 - Math.exp(-8.5 * dt)
+        );
+    if (!settled) state.invalidate();
     if (groupRef.current) {
       groupRef.current.position.z = -explodeRef.current * 0.05;
     }
@@ -491,20 +505,33 @@ function WallModuleMesh3D({
   const metalMat =
     metalFinish === "brushed_silver" ? mats.brushedSilver : mats.matteBlack;
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     const instant = prefersReducedMotion();
     const target = mod.isOpen ? 1 : 0;
-    openProgressRef.current = THREE.MathUtils.lerp(
-      openProgressRef.current,
-      target,
-      instant ? 1 : 1 - Math.exp(-9 * dt)
-    );
-    explodeRef.current = THREE.MathUtils.lerp(
-      explodeRef.current,
-      explodedView ? 1 : 0,
-      instant ? 1 : 1 - Math.exp(-8.5 * dt)
-    );
+    const targetExplode = explodedView ? 1 : 0;
+    const openSettled = Math.abs(openProgressRef.current - target) < 0.001;
+    const expSettled = Math.abs(explodeRef.current - targetExplode) < 0.001;
+
+    openProgressRef.current = openSettled
+      ? target
+      : THREE.MathUtils.lerp(
+          openProgressRef.current,
+          target,
+          instant ? 1 : 1 - Math.exp(-9 * dt)
+        );
+    explodeRef.current = expSettled
+      ? targetExplode
+      : THREE.MathUtils.lerp(
+          explodeRef.current,
+          targetExplode,
+          instant ? 1 : 1 - Math.exp(-8.5 * dt)
+        );
+
+    if (!openSettled || !expSettled) {
+      state.invalidate();
+    }
+
     const e = explodeRef.current;
     if (modGroupRef.current) {
       modGroupRef.current.position.z = e * 0.22;
@@ -712,7 +739,7 @@ function WallModuleMesh3D({
     );
   }
 
-  // Pegboard (极简汇拉丝不锈铁可磁吸洞洞板)
+  // Pegboard (80x40cm perforated magnetic steel pegboard)
   const pegH = 0.4;
   const pegD = 0.022;
   const pegZ = BACK_WALL_Z + 0.018 + pegD / 2;
@@ -1091,13 +1118,18 @@ export function DesktopItems3D() {
   const pegAccGroupRef = useRef<THREE.Group>(null);
   const explodeRef = useRef(0);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
-    explodeRef.current = THREE.MathUtils.lerp(
-      explodeRef.current,
-      explodedView ? 1 : 0,
-      prefersReducedMotion() ? 1 : 1 - Math.exp(-8.5 * dt)
-    );
+    const targetExplode = explodedView ? 1 : 0;
+    const settled = Math.abs(explodeRef.current - targetExplode) < 0.001;
+    explodeRef.current = settled
+      ? targetExplode
+      : THREE.MathUtils.lerp(
+          explodeRef.current,
+          targetExplode,
+          prefersReducedMotion() ? 1 : 1 - Math.exp(-8.5 * dt)
+        );
+    if (!settled) state.invalidate();
     const e = explodeRef.current;
     if (desktopGroupRef.current) {
       desktopGroupRef.current.position.y = e * 0.28;

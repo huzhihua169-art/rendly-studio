@@ -8,7 +8,6 @@ const NAV_ITEMS: { id: StudioMode; label: string }[] = [
   { id: "build", label: "Build" },
   { id: "ai_design", label: "Design" },
   { id: "materials", label: "Materials" },
-  { id: "supply_trace", label: "Supply" },
 ];
 
 export function TopNav({ totalPieces }: { totalPieces: number }) {
@@ -24,19 +23,19 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
 
   return (
     <header className="h-[64px] shrink-0 border-b border-[#D8D2C7] bg-[#EAE6DD] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 z-30">
-      {/* Left: Recognizable Rendly architectural roof wordmark */}
+      {/* Left: Clean Rendly architectural roof wordmark (no subtitle) */}
       <button
         type="button"
         onClick={() => {
           setStudioMode("build");
           setPanelOpen(true);
         }}
-        className="cursor-pointer flex flex-col items-start text-left group shrink-0"
+        className="cursor-pointer flex items-center text-left group shrink-0"
       >
-        <div className="flex items-center gap-0.5 text-[#282A27]">
+        <div className="flex items-center text-[#282A27]">
           <svg
             viewBox="0 0 112 28"
-            className="h-[26px] w-auto overflow-visible"
+            className="h-[28px] w-auto overflow-visible"
             aria-label="Rendly"
           >
             {/* Architectural house roof spanning above "re" */}
@@ -61,9 +60,6 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
             </text>
           </svg>
         </div>
-        <span className="text-[7.5px] tracking-[0.18em] uppercase text-[#77766F] pl-1 -mt-0.5">
-          Rent-Friendly Home
-        </span>
       </button>
 
       {/* Center: Workflow Navigation */}

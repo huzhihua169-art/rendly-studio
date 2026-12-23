@@ -54,7 +54,7 @@ function CameraRig() {
   const desiredTargetRef = useRef(
     new THREE.Vector3(...CAMERA_PRESETS.hero.target)
   );
-  const { camera } = useThree();
+  const { camera, invalidate } = useThree();
 
   useEffect(() => {
     const cfg = CAMERA_PRESETS[cameraPreset];
@@ -69,10 +69,12 @@ function CameraRig() {
         controlsRef.current.update();
       }
       animatingRef.current = false;
+      invalidate();
       return;
     }
     animatingRef.current = true;
-  }, [cameraPreset, cameraActionSeq, camera]);
+    invalidate();
+  }, [cameraPreset, cameraActionSeq, camera, invalidate]);
 
   useEffect(() => {
     if (!zoomRequest || zoomRequest.seq === lastZoomSeqRef.current) return;
@@ -94,10 +96,12 @@ function CameraRig() {
       camera.position.copy(desiredPosRef.current);
       ctrl?.update();
       animatingRef.current = false;
+      invalidate();
       return;
     }
     animatingRef.current = true;
-  }, [zoomRequest, camera]);
+    invalidate();
+  }, [zoomRequest, camera, invalidate]);
 
   useFrame((_, delta) => {
     if (!animatingRef.current || !controlsRef.current) return;
@@ -107,10 +111,15 @@ function CameraRig() {
     controlsRef.current.target.lerp(desiredTargetRef.current, alpha);
     controlsRef.current.update();
     if (
-      camera.position.distanceTo(desiredPosRef.current) < 0.01 &&
-      controlsRef.current.target.distanceTo(desiredTargetRef.current) < 0.01
+      camera.position.distanceTo(desiredPosRef.current) < 0.008 &&
+      controlsRef.current.target.distanceTo(desiredTargetRef.current) < 0.008
     ) {
+      camera.position.copy(desiredPosRef.current);
+      controlsRef.current.target.copy(desiredTargetRef.current);
+      controlsRef.current.update();
       animatingRef.current = false;
+    } else {
+      invalidate();
     }
   });
 
@@ -154,10 +163,9 @@ function CameraRig() {
 function SnapshotCapturer() {
   const { gl, scene, camera } = useThree();
   const captureRequestedAt = useDeskStore((s) => s.captureRequestedAt);
-  const setPosterSnapshotDataUrl = useDeskStore(
-    (s) => s.setPosterSnapshotDataUrl
+  const completePosterCapture = useDeskStore(
+    (s) => s.completePosterCapture
   );
-  const setPosterModalOpen = useDeskStore((s) => s.setPosterModalOpen);
   const lastHandledRef = useRef(0);
 
   useEffect(() => {
@@ -168,18 +176,16 @@ function SnapshotCapturer() {
     gl.render(scene, camera);
     try {
       const dataUrl = gl.domElement.toDataURL("image/png");
-      setPosterSnapshotDataUrl(dataUrl);
+      completePosterCapture(dataUrl);
     } catch {
-      setPosterSnapshotDataUrl(null);
+      completePosterCapture(null);
     }
-    setPosterModalOpen(true);
   }, [
     captureRequestedAt,
     gl,
     scene,
     camera,
-    setPosterSnapshotDataUrl,
-    setPosterModalOpen,
+    completePosterCapture,
   ]);
 
   return null;
@@ -404,7 +410,85 @@ function CadRulerProjector({
   return null;
 }
 
-export function StudioCanvas() {
+function DemandInvalidator() {
+  const { invalidate } = useThree();
+  const deskLength = useDeskStore((s) => s.deskLength);
+  const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
+  const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
+  const deskFrameVariantId = useDeskStore((s) => s.deskFrameVariantId);
+  const mountMode = useDeskStore((s) => s.mountMode);
+  const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
+  const wallBays = useDeskStore((s) => s.wallBays);
+  const wallModules = useDeskStore((s) => s.wallModules);
+  const placedItems = useDeskStore((s) => s.placedItems);
+  const selectedTarget = useDeskStore((s) => s.selectedTarget);
+  const explodedView = useDeskStore((s) => s.explodedView);
+  const dragPreview = useDeskStore((s) => s.dragPreview);
+  const showRulers = useDeskStore((s) => s.showRulers);
+  const showEditGrid = useDeskStore((s) => s.showEditGrid);
+  const lampOn = useDeskStore((s) => s.lampOn);
+  const roomPresetId = useDeskStore((s) => s.roomPresetId);
+  const customRoomImageUrl = useDeskStore((s) => s.customRoomImageUrl);
+  const customWallHex = useDeskStore((s) => s.customWallHex);
+  const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
+  const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
+
+  useEffect(() => {
+    invalidate();
+  }, [
+    invalidate,
+    deskLength,
+    deskDepthCm,
+    deskTopVariantId,
+    deskFrameVariantId,
+    mountMode,
+    pillarHeightCm,
+    wallBays,
+    wallModules,
+    placedItems,
+    selectedTarget,
+    explodedView,
+    dragPreview,
+    showRulers,
+    showEditGrid,
+    lampOn,
+    roomPresetId,
+    customRoomImageUrl,
+    customWallHex,
+    posterModalOpen,
+    bomDrawerOpen,
+  ]);
+
+  return null;
+}
+
+class CanvasErrorBoundary extends React.Component<
+  { onError?: () => void; children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError?.();
+  }
+
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
+
+export function StudioCanvas({
+  onReady,
+  onFallback,
+}: {
+  onReady?: () => void;
+  onFallback?: (reason: string) => void;
+}) {
   const roomPresetId = useDeskStore((s) => s.roomPresetId);
   const customWallHex = useDeskStore((s) => s.customWallHex);
   const showRulers = useDeskStore((s) => s.showRulers);
@@ -437,99 +521,111 @@ export function StudioCanvas() {
 
   return (
     <div className="relative w-full h-full">
-      <Canvas
-        shadows
-        dpr={[1, 2]}
-        camera={{
-          position: CAMERA_PRESETS.hero.pos,
-          fov: 33,
-          near: 0.1,
-          far: 35,
-        }}
-        gl={{
-          antialias: true,
-          preserveDrawingBuffer: true,
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.02,
-        }}
-        className="w-full h-full touch-none"
+      <CanvasErrorBoundary
+        onError={() =>
+          onFallback?.("WebGL renderer error — switched to interactive 2D view")
+        }
       >
-        <color attach="background" args={[bgHex]} />
-        <fog attach="fog" args={[bgHex, 7.2, 16]} />
+        <Canvas
+          frameloop="demand"
+          shadows
+          dpr={[1, 2]}
+          camera={{
+            position: CAMERA_PRESETS.hero.pos,
+            fov: 33,
+            near: 0.1,
+            far: 35,
+          }}
+          gl={{
+            antialias: true,
+            preserveDrawingBuffer: true,
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: 1.02,
+          }}
+          onCreated={({ invalidate }) => {
+            invalidate();
+            onReady?.();
+          }}
+          className="w-full h-full touch-none"
+        >
+          <color attach="background" args={[bgHex]} />
+          <fog attach="fog" args={[bgHex, 7.2, 16]} />
 
-        {/* Architectural daylight softboxes (zero external HDRI CDN requests) */}
-        <Environment frames={1} resolution={256}>
-          <Lightformer
-            form="rect"
-            intensity={2.2}
-            color="#FFF7EB"
-            position={[-3.2, 2.8, 2.6]}
-            scale={[3.8, 2.8, 1]}
-            target={[0, 1, 0]}
+          {/* Architectural daylight softboxes (zero external HDRI CDN requests) */}
+          <Environment frames={1} resolution={256}>
+            <Lightformer
+              form="rect"
+              intensity={2.2}
+              color="#FFF7EB"
+              position={[-3.2, 2.8, 2.6]}
+              scale={[3.8, 2.8, 1]}
+              target={[0, 1, 0]}
+            />
+            <Lightformer
+              form="rect"
+              intensity={1.35}
+              color="#F6F3EC"
+              position={[0, 4.4, 0.6]}
+              rotation={[Math.PI / 2, 0, 0]}
+              scale={[5.2, 3.6, 1]}
+            />
+            <Lightformer
+              form="rect"
+              intensity={1.0}
+              color="#EEF1F4"
+              position={[3.4, 2.0, 2.4]}
+              scale={[3.0, 2.4, 1]}
+              target={[0, 1, 0]}
+            />
+          </Environment>
+
+          {/* Soft architectural studio bounce & warm key light */}
+          <ambientLight intensity={0.28} color="#FFFBF4" />
+          <hemisphereLight args={["#FFFDF9", "#D4C9B8", 0.78]} />
+          <directionalLight
+            position={[-2.4, 3.8, 3.2]}
+            intensity={1.55}
+            color="#FFF7EA"
+            castShadow
+            shadow-mapSize={[2048, 2048]}
+            shadow-bias={-0.0003}
+            shadow-radius={4}
+            shadow-camera-near={0.5}
+            shadow-camera-far={12}
+            shadow-camera-left={-2.5}
+            shadow-camera-right={2.5}
+            shadow-camera-top={2.8}
+            shadow-camera-bottom={-0.5}
           />
-          <Lightformer
-            form="rect"
-            intensity={1.35}
-            color="#F6F3EC"
-            position={[0, 4.4, 0.6]}
-            rotation={[Math.PI / 2, 0, 0]}
-            scale={[5.2, 3.6, 1]}
+
+          <MaterialsProvider>
+            <RoomBackdrop3D />
+            <DeskAssembly3D />
+            <WallTrackSystem3D />
+            <DesktopItems3D />
+            <SmartSnapGuides3D />
+            <CadRulers3D />
+          </MaterialsProvider>
+
+          <ContactShadows
+            position={[0, 0.002, 0]}
+            opacity={0.28}
+            scale={5.8}
+            blur={2.4}
+            far={1.4}
+            color="#282A27"
           />
-          <Lightformer
-            form="rect"
-            intensity={1.0}
-            color="#EEF1F4"
-            position={[3.4, 2.0, 2.4]}
-            scale={[3.0, 2.4, 1]}
-            target={[0, 1, 0]}
+
+          <DemandInvalidator />
+          <CameraRig />
+          <SnapshotCapturer />
+          <CadRulerProjector
+            widthLabelRef={widthLabelRef}
+            heightLabelRef={heightLabelRef}
+            depthLabelRef={depthLabelRef}
           />
-        </Environment>
-
-        {/* Soft architectural studio bounce & warm key light */}
-        <ambientLight intensity={0.28} color="#FFFBF4" />
-        <hemisphereLight args={["#FFFDF9", "#D4C9B8", 0.78]} />
-        <directionalLight
-          position={[-2.4, 3.8, 3.2]}
-          intensity={1.55}
-          color="#FFF7EA"
-          castShadow
-          shadow-mapSize={[2048, 2048]}
-          shadow-bias={-0.0003}
-          shadow-radius={4}
-          shadow-camera-near={0.5}
-          shadow-camera-far={12}
-          shadow-camera-left={-2.5}
-          shadow-camera-right={2.5}
-          shadow-camera-top={2.8}
-          shadow-camera-bottom={-0.5}
-        />
-
-        <MaterialsProvider>
-          <RoomBackdrop3D />
-          <DeskAssembly3D />
-          <WallTrackSystem3D />
-          <DesktopItems3D />
-          <SmartSnapGuides3D />
-          <CadRulers3D />
-        </MaterialsProvider>
-
-        <ContactShadows
-          position={[0, 0.002, 0]}
-          opacity={0.28}
-          scale={5.8}
-          blur={2.4}
-          far={1.4}
-          color="#282A27"
-        />
-
-        <CameraRig />
-        <SnapshotCapturer />
-        <CadRulerProjector
-          widthLabelRef={widthLabelRef}
-          heightLabelRef={heightLabelRef}
-          depthLabelRef={depthLabelRef}
-        />
-      </Canvas>
+        </Canvas>
+      </CanvasErrorBoundary>
 
       {/* Projected Architectural W / H / D Dimension Labels */}
       {rulersVisible && (

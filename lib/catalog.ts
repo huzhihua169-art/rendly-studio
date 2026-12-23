@@ -13,10 +13,10 @@ export const catalogItemsBySku: Record<string, CatalogItem> = Object.fromEntries
 );
 
 export const DOCK_TABS: { id: DockTabId; label: string }[] = [
-  { id: "pillars_frames", label: "立柱与框架" },
-  { id: "shelves_boards", label: "层板与洞洞板" },
-  { id: "hooks_smalls", label: "挂件与小物" },
-  { id: "desk_devices", label: "桌面设备与氛围" },
+  { id: "pillars_frames", label: "Pillars & Frames" },
+  { id: "shelves_boards", label: "Shelves & Pegboards" },
+  { id: "hooks_smalls", label: "Hooks & Smalls" },
+  { id: "desk_devices", label: "Desk Gear & Lighting" },
 ];
 
 export function getVariant(item: CatalogItem, variantId: string) {
@@ -35,7 +35,7 @@ export function getRoomPreset(id: RoomPreset["id"]): RoomPreset {
 }
 
 /**
- * 读取用户上传的房间照，返回 DataURL 及采样的主墙面参考色值
+ * Sample dominant wall color from an uploaded room photo and return DataURL
  */
 export async function processRoomPhoto(file: File): Promise<{
   dataUrl: string;
@@ -45,7 +45,7 @@ export async function processRoomPhoto(file: File): Promise<{
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("读取图片失败"));
+    reader.onerror = () => reject(new Error("Failed to read image file"));
     reader.readAsDataURL(file);
   });
 

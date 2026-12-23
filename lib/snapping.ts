@@ -71,7 +71,7 @@ export function computeSnapPosition(
       }
       y = DESK_SURFACE_Y;
       guideLineY = DESK_SURFACE_Y;
-      snappedTarget = "已贴合桌面上沿立起";
+      snappedTarget = "Snapped to desktop rear edge";
       break;
     }
 
@@ -79,7 +79,6 @@ export function computeSnapPosition(
       x = gsap.utils.clamp(15, 85, x);
       y = gsap.utils.clamp(18, 63, y);
 
-      // 若落在两根立柱中间附近，吸附到两柱中点
       if (pillars.length >= 2) {
         for (let i = 0; i < pillars.length; i++) {
           for (let j = i + 1; j < pillars.length; j++) {
@@ -87,39 +86,36 @@ export function computeSnapPosition(
             if (Math.abs(x - mid) <= 4.5 && Math.abs(pillars[i].x - pillars[j].x) <= 34) {
               x = mid;
               highlightedIds.push(pillars[i].instanceId, pillars[j].instanceId);
-              mountHint = "已跨立柱吸附";
-              snappedTarget = "已对齐立柱区间";
+              mountHint = "Bay aligned";
+              snappedTarget = "Aligned between uprights";
               break;
             }
           }
         }
       }
 
-      // 靠近单根立柱居中或端点吸附
       if (highlightedIds.length === 0) {
         for (const p of pillars) {
           if (Math.abs(x - p.x) <= 3.5) {
             x = p.x;
             guideLineX = p.x;
             highlightedIds.push(p.instanceId);
-            mountHint = "已吸附立柱";
-            snappedTarget = "已吸附至立柱";
+            mountHint = "Upright snap";
+            snappedTarget = "Snapped to upright track";
             break;
           }
         }
       }
 
-      // 与其他层板或洞洞板水平对齐
       for (const ref of [...shelves, ...pegboards]) {
         if (Math.abs(y - ref.y) <= 2.8) {
           y = ref.y;
           guideLineY = ref.y;
-          snappedTarget = snappedTarget ?? "已水平对齐";
+          snappedTarget = snappedTarget ?? "Level aligned";
           break;
         }
       }
 
-      // 靠近标准立柱层高档位轻吸附
       if (!guideLineY && pillars.length > 0) {
         for (const tierY of [38.5, 48]) {
           if (Math.abs(y - tierY) <= 2.4) {
@@ -136,7 +132,6 @@ export function computeSnapPosition(
       x = gsap.utils.clamp(16, 84, x);
       y = gsap.utils.clamp(22, 57, y);
 
-      // 与已有洞洞板左右无缝拼接
       for (const peg of pegboards) {
         const sideOffset = 21.5;
         if (Math.abs(x - (peg.x - sideOffset)) <= 2.8) {
@@ -144,7 +139,7 @@ export function computeSnapPosition(
           y = peg.y;
           guideLineY = peg.y;
           highlightedIds.push(peg.instanceId);
-          snappedTarget = "已拼接相邻洞洞板";
+          snappedTarget = "Aligned with adjacent pegboard";
           break;
         }
         if (Math.abs(x - (peg.x + sideOffset)) <= 2.8) {
@@ -152,25 +147,23 @@ export function computeSnapPosition(
           y = peg.y;
           guideLineY = peg.y;
           highlightedIds.push(peg.instanceId);
-          snappedTarget = "已拼接相邻洞洞板";
+          snappedTarget = "Aligned with adjacent pegboard";
           break;
         }
       }
 
-      // 靠近桌面基准水平线吸附
       if (!guideLineY && y >= 52) {
         y = 56.5;
         guideLineY = 56.5;
-        snappedTarget = snappedTarget ?? "已贴合桌面立面";
+        snappedTarget = snappedTarget ?? "Aligned above desktop";
       }
 
-      // 水平对齐层板
       if (!guideLineY) {
         for (const shf of shelves) {
           if (Math.abs(y - shf.y) <= 2.8) {
             y = shf.y;
             guideLineY = shf.y;
-            snappedTarget = snappedTarget ?? "已水平对齐层板";
+            snappedTarget = snappedTarget ?? "Level aligned to shelf";
             break;
           }
         }
@@ -179,22 +172,19 @@ export function computeSnapPosition(
     }
 
     case "mount_target": {
-      // 优先检测洞洞板挂载区
       for (const peg of pegboards) {
         if (Math.abs(x - peg.x) <= 10.5 && Math.abs(y - peg.y) <= 10.5) {
-          // 轻微网格孔位吸附
           const localDx = gsap.utils.snap(2.4, x - peg.x);
           const localDy = gsap.utils.snap(2.8, y - peg.y);
           x = gsap.utils.clamp(peg.x - 9, peg.x + 9, peg.x + localDx);
           y = gsap.utils.clamp(peg.y - 8, peg.y + 8, peg.y + localDy);
           highlightedIds.push(peg.instanceId);
-          mountHint = "可挂载";
-          snappedTarget = "已挂载至洞洞板";
+          mountHint = "Mountable";
+          snappedTarget = "Mounted to pegboard";
           break;
         }
       }
 
-      // 其次检测立柱挂载
       if (highlightedIds.length === 0) {
         for (const pil of pillars) {
           if (Math.abs(x - pil.x) <= 4.5 && y >= 31 && y <= 69) {
@@ -202,19 +192,18 @@ export function computeSnapPosition(
             y = gsap.utils.clamp(35, 65, y);
             guideLineX = pil.x;
             highlightedIds.push(pil.instanceId);
-            mountHint = "可挂载";
-            snappedTarget = "已挂载至立柱";
+            mountHint = "Mountable";
+            snappedTarget = "Mounted to upright";
             break;
           }
         }
       }
 
-      // 若拖至桌边下沿，吸附夹持在桌边
       if (highlightedIds.length === 0 && y >= 65) {
         x = gsap.utils.clamp(bounds.left + 2, bounds.right - 2, x);
         y = DESK_SURFACE_Y + 2.2;
         guideLineY = DESK_SURFACE_Y;
-        snappedTarget = "已夹持于桌板边缘";
+        snappedTarget = "Clamped to desktop edge";
       }
       break;
     }
@@ -225,7 +214,6 @@ export function computeSnapPosition(
         item.category === "desk_tray" ||
         item.category === "ambient_gear";
 
-      // 1. 尝试贴合层板表面
       if (canSitOnShelf) {
         for (const shf of shelves) {
           const halfSpan = shf.skuId === "RND-SHF-100" ? 11.5 : 7.2;
@@ -237,14 +225,13 @@ export function computeSnapPosition(
             y = shf.y - 1.4;
             guideLineY = y;
             highlightedIds.push(shf.instanceId);
-            mountHint = "可置放层板";
-            snappedTarget = "已贴合悬浮层板";
+            mountHint = "Shelf surface";
+            snappedTarget = "Placed on wall shelf";
             break;
           }
         }
       }
 
-      // 2. 尝试贴合增高架顶面（增高架本身不叠加在增高架上）
       if (highlightedIds.length === 0 && item.category !== "monitor_riser") {
         for (const riser of risers) {
           if (
@@ -256,19 +243,18 @@ export function computeSnapPosition(
             y = riserTopY;
             guideLineY = riserTopY;
             highlightedIds.push(riser.instanceId);
-            mountHint = "贴合增高架";
-            snappedTarget = "已贴合增高架台面";
+            mountHint = "Riser surface";
+            snappedTarget = "Placed on monitor riser";
             break;
           }
         }
       }
 
-      // 3. 贴合主桌面
       if (highlightedIds.length === 0 && y >= 48) {
         x = gsap.utils.clamp(bounds.left + 3, bounds.right - 3, x);
         y = DESK_SURFACE_Y;
         guideLineY = DESK_SURFACE_Y;
-        snappedTarget = "已贴合桌面";
+        snappedTarget = "Snapped to desktop";
       }
       break;
     }
