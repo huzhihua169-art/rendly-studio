@@ -1,7 +1,11 @@
 "use client";
 
 import React, { useId } from "react";
-import type { CatalogItem, ProductVariant } from "@/types/catalog";
+import type {
+  CatalogItem,
+  ProductVariant,
+  RoomObstacleType,
+} from "@/types/catalog";
 
 interface ProductIllustrationProps {
   item: CatalogItem;
@@ -588,6 +592,88 @@ export function ProductIllustration({
       );
     }
 
+    case "life_prop": {
+      if (item.sku_id === "RND-PROP-PS5") {
+        const isBlack = variant.id === "matte_black";
+        const shell = isBlack ? "#272926" : "#F3EFE6";
+        const edge = isBlack ? "#181917" : "#D6CFC1";
+        return (
+          <svg
+            viewBox="0 0 120 120"
+            className={`w-full h-full select-none ${className}`}
+            aria-label={item.name}
+          >
+            <ellipse cx="60" cy="106" rx="30" ry="4.5" fill="#24211E" opacity="0.14" />
+            <rect x="46" y="18" width="28" height="82" rx="4" fill="#1E201D" />
+            <path d="M 42 15 C 44 45 44 75 43 102 L 50 100 L 50 17 Z" fill={shell} stroke={edge} strokeWidth="0.9" />
+            <path d="M 78 15 C 76 45 76 75 77 102 L 70 100 L 70 17 Z" fill={shell} stroke={edge} strokeWidth="0.9" />
+            <line x1="48" y1="24" x2="48" y2="52" stroke="#4D78A8" strokeWidth="1.4" opacity="0.7" />
+            <rect x="38" y="99" width="44" height="5" rx="2.5" fill="#282A27" />
+          </svg>
+        );
+      }
+
+      if (item.sku_id === "RND-PROP-PC") {
+        const isSilver = variant.id === "brushed_silver";
+        const chassis = isSilver ? "#C9CDD1" : "#262825";
+        const stroke = isSilver ? "#92979D" : "#181917";
+        return (
+          <svg
+            viewBox="0 0 130 120"
+            className={`w-full h-full select-none ${className}`}
+            aria-label={item.name}
+          >
+            <ellipse cx="65" cy="104" rx="38" ry="5" fill="#24211E" opacity="0.14" />
+            <rect x="35" y="20" width="60" height="78" rx="4" fill={chassis} stroke={stroke} strokeWidth="1.2" />
+            <rect x="41" y="26" width="48" height="54" rx="2" fill="#181917" opacity="0.55" />
+            <rect x="43" y="83" width="44" height="9" rx="1.5" fill="#805536" />
+            <circle cx="84" cy="30" r="2" fill="#C77D5B" />
+            <rect x="40" y="98" width="8" height="4" rx="1" fill="#181917" />
+            <rect x="82" y="98" width="8" height="4" rx="1" fill="#181917" />
+          </svg>
+        );
+      }
+
+      if (item.sku_id === "RND-PROP-TURNTABLE") {
+        const plinth = variant.id === "walnut" ? "#7B553C" : "#242623";
+        const stroke = variant.id === "walnut" ? "#543726" : "#141513";
+        return (
+          <svg
+            viewBox="0 0 160 110"
+            className={`w-full h-full select-none ${className}`}
+            aria-label={item.name}
+          >
+            <ellipse cx="80" cy="92" rx="64" ry="5" fill="#24211E" opacity="0.12" />
+            <rect x="20" y="54" width="120" height="32" rx="4" fill={plinth} stroke={stroke} strokeWidth="1.2" />
+            <ellipse cx="66" cy="52" rx="36" ry="9" fill="#20211F" stroke="#5A5D58" strokeWidth="1" />
+            <ellipse cx="66" cy="51" rx="11" ry="3" fill="#C77D5B" />
+            <ellipse cx="66" cy="51" rx="2.5" ry="1" fill="#D8D2C7" />
+            <rect x="112" y="47" width="16" height="8" rx="2" fill="#C9CDD1" />
+            <path d="M 120 50 L 106 58 L 96 57" fill="none" stroke="#C9CDD1" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+        );
+      }
+
+      // Hardcover art books stack
+      const spine1 = variant.id === "moss_neutral" ? "#71816E" : "#C77D5B";
+      const spine2 = variant.id === "moss_neutral" ? "#34483A" : "#805536";
+      const spine3 = "#E4DED2";
+      return (
+        <svg
+          viewBox="0 0 140 110"
+          className={`w-full h-full select-none ${className}`}
+          aria-label={item.name}
+        >
+          <ellipse cx="70" cy="94" rx="48" ry="5" fill="#24211E" opacity="0.12" />
+          <rect x="30" y="72" width="80" height="18" rx="2" fill={spine2} stroke="#282A27" strokeWidth="0.9" />
+          <rect x="34" y="55" width="72" height="16" rx="2" fill={spine1} stroke="#282A27" strokeWidth="0.9" />
+          <rect x="38" y="38" width="64" height="16" rx="2" fill={spine3} stroke="#77766F" strokeWidth="0.9" />
+          <line x1="42" y1="63" x2="88" y2="63" stroke="#F6F3EC" strokeWidth="1.2" opacity="0.55" />
+          <line x1="46" y1="46" x2="82" y2="46" stroke="#282A27" strokeWidth="1" opacity="0.4" />
+        </svg>
+      );
+    }
+
     case "ambient_gear": {
       if (item.isOwnedPlaceholder) {
         const isCream = variant.id === "cream_brass";
@@ -671,4 +757,55 @@ export function ProductIllustration({
       );
     }
   }
+}
+
+export function ObstacleIllustration({
+  type,
+  className = "",
+}: {
+  type: RoomObstacleType;
+  className?: string;
+}) {
+  if (type === "door") {
+    return (
+      <svg viewBox="0 0 120 120" className={`w-full h-full ${className}`} aria-label="Door">
+        <rect x="34" y="14" width="52" height="92" rx="2" fill="#EAE6DD" stroke="#282A27" strokeWidth="2" />
+        <rect x="40" y="20" width="40" height="86" fill="#D4C1A5" stroke="#805536" strokeWidth="1" />
+        <rect x="46" y="28" width="28" height="32" rx="1" fill="none" stroke="#805536" strokeWidth="0.9" opacity="0.6" />
+        <circle cx="73" cy="64" r="3" fill="#34483A" />
+      </svg>
+    );
+  }
+  if (type === "window") {
+    return (
+      <svg viewBox="0 0 140 120" className={`w-full h-full ${className}`} aria-label="Window">
+        <rect x="20" y="22" width="100" height="72" rx="2" fill="#DCE5E8" stroke="#282A27" strokeWidth="2" />
+        <line x1="70" y1="22" x2="70" y2="94" stroke="#282A27" strokeWidth="1.8" />
+        <line x1="20" y1="58" x2="120" y2="58" stroke="#282A27" strokeWidth="1.2" opacity="0.55" />
+        <rect x="16" y="94" width="108" height="6" rx="1.5" fill="#D8D2C7" stroke="#77766F" strokeWidth="1" />
+      </svg>
+    );
+  }
+  if (type === "bay_window") {
+    return (
+      <svg viewBox="0 0 150 120" className={`w-full h-full ${className}`} aria-label="Bay Window">
+        <polygon points="18,22 36,16 114,16 132,22 132,90 114,96 36,96 18,90" fill="#DCE5E8" stroke="#282A27" strokeWidth="2" />
+        <line x1="36" y1="16" x2="36" y2="96" stroke="#282A27" strokeWidth="1.5" />
+        <line x1="114" y1="16" x2="114" y2="96" stroke="#282A27" strokeWidth="1.5" />
+        <line x1="75" y1="16" x2="75" y2="96" stroke="#77766F" strokeWidth="1.1" strokeDasharray="3 2" />
+        <rect x="14" y="90" width="122" height="10" rx="2" fill="#E4DED2" stroke="#282A27" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 120 120" className={`w-full h-full ${className}`} aria-label="Power Outlet">
+      <rect x="34" y="34" width="52" height="52" rx="6" fill="#F6F3EC" stroke="#282A27" strokeWidth="1.8" />
+      <rect x="44" y="45" width="32" height="12" rx="2" fill="#E4DED2" stroke="#77766F" strokeWidth="0.9" />
+      <rect x="44" y="63" width="32" height="12" rx="2" fill="#E4DED2" stroke="#77766F" strokeWidth="0.9" />
+      <circle cx="54" cy="51" r="1.8" fill="#282A27" />
+      <circle cx="66" cy="51" r="1.8" fill="#282A27" />
+      <circle cx="54" cy="69" r="1.8" fill="#282A27" />
+      <circle cx="66" cy="69" r="1.8" fill="#282A27" />
+    </svg>
+  );
 }

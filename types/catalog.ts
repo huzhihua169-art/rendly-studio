@@ -13,13 +13,26 @@ export type CategoryId =
   | "desk_tray"
   | "monitor_riser"
   | "monitor_display"
-  | "ambient_gear";
+  | "ambient_gear"
+  | "life_prop";
 
 export type DockTabId =
   | "pillars_frames"
   | "shelves_boards"
   | "hooks_smalls"
-  | "desk_devices";
+  | "desk_devices"
+  | "life_props"
+  | "room_elements";
+
+export type BuyPhase = "phase_1" | "phase_2";
+
+export type RoomObstacleType = "door" | "window" | "bay_window" | "outlet";
+
+export type RoomSetupId =
+  | "gaming_work"
+  | "living_media"
+  | "compact_studio"
+  | "blank_wall";
 
 export type SnapBehavior =
   | "desk_base"
@@ -40,6 +53,7 @@ export interface ProductVariant {
   colorHex: string;
   materialRole: MaterialRole;
   finishNote: string;
+  shopifyVariantId?: string;
 }
 
 export interface DimensionsCm {
@@ -74,6 +88,7 @@ export interface CatalogItem {
   defaultVariantId: string;
   priceUsd: number;
   isOwnedPlaceholder?: boolean;
+  isLifeProp?: boolean;
   isBaseStructure?: boolean;
   mountType:
     | "frame_mounted"

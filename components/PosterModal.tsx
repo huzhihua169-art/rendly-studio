@@ -1,14 +1,15 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { toPng } from "html-to-image";
-import { Check, Download, X } from "lucide-react";
+import { Check, Copy, Download, Link2, Mail, X } from "lucide-react";
 import {
   catalogData,
   catalogItemsBySku,
   getRoomPreset,
   getVariant,
 } from "@/lib/catalog";
+import { ROOM_SETUPS } from "@/lib/sandbox";
 import { computeBomSummary, useDeskStore } from "@/store/useDeskStore";
 import { ProductIllustration } from "@/components/ProductIllustration";
 
@@ -42,8 +43,13 @@ function PosterArrow() {
 
 export function PosterModal() {
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
+  const roomSetupId = useDeskStore((s) => s.roomSetupId);
+  const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
+  const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
   const roomPresetId = useDeskStore((s) => s.roomPresetId);
   const customWallHex = useDeskStore((s) => s.customWallHex);
+  const hasDesk = useDeskStore((s) => s.hasDesk);
+  const deskPhase = useDeskStore((s) => s.deskPhase);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
@@ -52,19 +58,36 @@ export function PosterModal() {
   const wallModules = useDeskStore((s) => s.wallModules);
   const placedItems = useDeskStore((s) => s.placedItems);
   const posterSnapshotDataUrl = useDeskStore((s) => s.posterSnapshotDataUrl);
+  const leadEmail = useDeskStore((s) => s.leadEmail);
 
   const setPosterModalOpen = useDeskStore((s) => s.setPosterModalOpen);
+  const getShareConfigToken = useDeskStore((s) => s.getShareConfigToken);
+  const setLeadEmail = useDeskStore((s) => s.setLeadEmail);
 
   const posterRef = useRef<HTMLDivElement>(null);
   const [exportStatus, setExportStatus] = useState<
     "idle" | "exporting" | "done" | "error"
   >("idle");
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [emailInput, setEmailInput] = useState(leadEmail);
+  const [emailNotice, setEmailNotice] = useState<string | null>(null);
+
+  const shareUrl = useMemo(() => {
+    if (!posterModalOpen) return "";
+    const token = getShareConfigToken();
+    if (typeof window === "undefined") return `?cfg=${token}`;
+    return `${window.location.origin}${window.location.pathname}?cfg=${token}`;
+  }, [posterModalOpen, getShareConfigToken]);
 
   if (!posterModalOpen) return null;
 
+  const setupMeta =
+    ROOM_SETUPS.find((s) => s.id === roomSetupId) ?? ROOM_SETUPS[0];
   const preset = getRoomPreset(roomPresetId);
   const wallHex = customWallHex ?? preset.wallHex;
   const bom = computeBomSummary({
+    hasDesk,
+    deskPhase,
     deskLength,
     deskDepthCm,
     deskTopVariantId,
@@ -73,6 +96,37 @@ export function PosterModal() {
     wallModules,
     placedItems,
   });
+
+  const handleCopyShareLink = async () => {
+    const token = getShareConfigToken();
+    const nextUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}${window.location.pathname}?cfg=${token}`
+        : `?cfg=${token}`;
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `?cfg=${token}`);
+    }
+    try {
+      await navigator.clipboard.writeText(nextUrl);
+    } catch {
+      // Clipboard fallback in non-HTTPS contexts still updates URL bar
+    }
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2600);
+  };
+
+  const handleLeadSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = emailInput.trim();
+    if (!trimmed || !trimmed.includes("@")) {
+      setEmailNotice("Enter a valid email address first.");
+      return;
+    }
+    setLeadEmail(trimmed);
+    setEmailNotice(
+      "Draft saved locally with your ?cfg archive link · Automated email dispatch connects on Shopify publish."
+    );
+  };
 
   const handleDownloadPng = async () => {
     if (!posterRef.current) return;
@@ -90,7 +144,7 @@ export function PosterModal() {
       });
 
       const link = document.createElement("a");
-      link.download = `rendly-studio-spec-${deskLength}cm-${deskTopVariantId}.png`;
+      link.download = `rendly-${roomSetupId}-${wallWidthCm}cm.png`;
       link.href = dataUrl;
       link.click();
 
@@ -106,26 +160,40 @@ export function PosterModal() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Modular Studio Spec Sheet Preview"
+      aria-label="Save and Share Setup"
       onClick={() => setPosterModalOpen(false)}
       className="fixed inset-0 z-50 bg-[#24211E]/45 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[860px] max-h-[92vh] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-[880px] max-h-[92vh] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] shadow-2xl flex flex-col overflow-hidden"
       >
         {/* Modal Toolbar */}
         <div className="px-6 py-3.5 border-b border-[#D8D2C7] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[18px] font-semibold leading-tight text-[#282A27]">
-              Export Configuration · Modular Studio Sheet
+              Save &amp; Share Setup
             </h2>
             <p className="text-[11.5px] text-[#77766F]">
-              Export-ready layout sheet with studio snapshot, material swatches, and modular SKU breakdown.
+              Copy a permanent layout URL (?cfg=), save your Phase 2 wishlist, or export your studio spec sheet.
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              data-copy-share-link="true"
+              className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border border-[#D8D2C7] bg-[#EAE6DD] text-[#282A27] text-[12px] font-medium hover:border-[#34483A] transition-colors"
+            >
+              {copiedLink ? (
+                <Check className="w-3.5 h-3.5 text-[#34483A]" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+              <span>{copiedLink ? "Share Link Copied" : "Copy Share Link"}</span>
+            </button>
+
             <button
               type="button"
               onClick={handleDownloadPng}
@@ -143,18 +211,57 @@ export function PosterModal() {
                   ? "PNG Downloaded"
                   : exportStatus === "error"
                     ? "Export failed — retry"
-                    : "Download Hi-Res PNG"}
+                    : "Download PNG"}
             </button>
 
             <button
               type="button"
               onClick={() => setPosterModalOpen(false)}
-              aria-label="Close spec sheet preview"
+              aria-label="Close save and share dialog"
               className="cursor-pointer p-2 rounded-[8px] border border-[#D8D2C7] bg-[#EAE6DD] text-[#77766F] hover:text-[#282A27]"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
+        </div>
+
+        {/* Share URL & Lead Capture Row */}
+        <div className="px-6 py-3 border-b border-[#D8D2C7] bg-[#EAE6DD]/45 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="flex items-center gap-2 rounded-[8px] border border-[#D8D2C7] bg-[#F6F3EC] px-2.5 py-1.5">
+            <Link2 className="w-3.5 h-3.5 text-[#34483A] shrink-0" />
+            <input
+              type="text"
+              readOnly
+              value={shareUrl}
+              aria-label="Shareable configuration URL"
+              onClick={(e) => (e.target as HTMLInputElement).select()}
+              className="flex-1 min-w-0 bg-transparent text-[11px] font-mono text-[#282A27] focus:outline-none"
+            />
+          </div>
+
+          <form onSubmit={handleLeadSubmit} className="flex items-center gap-2">
+            <div className="flex-1 flex items-center gap-1.5 rounded-[8px] border border-[#D8D2C7] bg-[#F6F3EC] px-2.5 py-1.5">
+              <Mail className="w-3.5 h-3.5 text-[#77766F] shrink-0" />
+              <input
+                type="email"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="Email your BOM & Phase 2 list..."
+                className="flex-1 min-w-0 bg-transparent text-[11.5px] text-[#282A27] placeholder:text-[#77766F] focus:outline-none"
+              />
+            </div>
+            <button
+              type="submit"
+              className="cursor-pointer shrink-0 px-3 py-1.5 rounded-[8px] bg-[#282A27] text-[#F6F3EC] text-[11px] font-medium hover:bg-[#34483A] transition-colors"
+            >
+              Save Setup
+            </button>
+          </form>
+          {emailNotice && (
+            <div className="md:col-span-2 text-[10.5px] text-[#34483A]">
+              {emailNotice}
+            </div>
+          )}
         </div>
 
         {/* Scrollable Sheet Preview */}
@@ -167,20 +274,20 @@ export function PosterModal() {
             <div className="pb-4 border-b border-[#E2DACB] flex items-end justify-between gap-4">
               <div>
                 <div className="text-[10px] tracking-[0.22em] uppercase text-[#7A746C]">
-                  Issue No. 01 · Rendly Modular Studio Archive
+                  Rendly Studio Archive · {setupMeta.name}
                 </div>
-                <h3 className="font-editorial text-[30px] leading-tight mt-1">
-                  Modular Studio Moodboard
+                <h3 className="font-editorial text-[28px] leading-tight mt-1">
+                  Modular Space Moodboard
                 </h3>
               </div>
 
               <div className="text-right">
-                <div className="font-handwriting text-[20px] leading-none text-[#6E4B35]">
-                  {catalogData.roomSpec.dimensionsM.w}m ×{" "}
-                  {catalogData.roomSpec.dimensionsM.d}m Studio
+                <div className="font-handwriting text-[20px] leading-none text-[#6E4B35] tabular-nums">
+                  {wallWidthCm}×{ceilingHeightCm}cm Architectural Wall
                 </div>
                 <div className="mt-1 text-[10.5px] tracking-[0.12em] uppercase text-[#7A746C] tabular-nums">
-                  {deskLength} CM SPAN · {bom.totalPieces} PIECES
+                  {hasDesk ? `${deskLength} CM DESK · ` : "WALL SYSTEM · "}
+                  {bom.totalPieces} PIECES · P1 ${bom.phase1TotalUsd.toLocaleString()}
                 </div>
               </div>
             </div>
@@ -264,10 +371,12 @@ export function PosterModal() {
                   <img
                     src={posterSnapshotDataUrl}
                     alt="Rendly 3D studio configuration preview"
-                    className="w-full h-[270px] object-cover"
+                    className="w-full h-[260px] object-cover"
                   />
                   <div className="absolute bottom-2.5 left-3 px-2.5 py-1 rounded-full bg-[#24211E]/75 text-[#FBF8F2] text-[10px] tracking-[0.12em] uppercase">
-                    Live 3D PBR Render · {deskLength}cm Desk + {wallBays.map((b) => b.widthCm).join("+")}cm Wall Track
+                    Live 3D Render ·{" "}
+                    {hasDesk ? `${deskLength}cm Desk + ` : ""}
+                    {wallBays.map((b) => `${b.widthCm}cm`).join(" + ") || "Custom Wall"}
                   </div>
                 </div>
               </div>
@@ -292,7 +401,11 @@ export function PosterModal() {
                         <PosterArrow />
 
                         <div className="relative w-full h-24 flex items-center justify-center px-3 my-1">
-                          <div className="w-32 h-20 flex items-center justify-center">
+                          <div
+                            className={`w-32 h-20 flex items-center justify-center ${
+                              line.buyPhase === "phase_2" ? "opacity-55" : ""
+                            }`}
+                          >
                             <ProductIllustration
                               item={item}
                               variant={variant}
@@ -307,9 +420,14 @@ export function PosterModal() {
                               ×{line.quantity}
                             </span>
                           )}
+                          {line.buyPhase === "phase_2" && (
+                            <span className="absolute bottom-0 left-1 text-[8.5px] px-1.5 py-0.5 rounded bg-[#71816E]/20 text-[#34483A]">
+                              Phase 2
+                            </span>
+                          )}
                           {line.isOwnedPlaceholder && (
-                            <span className="absolute bottom-0 right-1 text-[9px] px-1.5 py-0.5 rounded bg-[#EAE2D3] text-[#6E4B35]">
-                              Owned Gear
+                            <span className="absolute bottom-0 right-1 text-[9px] px-1.5 py-0.5 rounded bg-[#EAE2D3] text-[#71816E]">
+                              Owned Decor
                             </span>
                           )}
                         </div>
@@ -320,7 +438,7 @@ export function PosterModal() {
                         <div className="text-[10px] text-[#7A746C] mt-0.5 tabular-nums">
                           {line.skuId} · {line.variantLabel} ·{" "}
                           {line.isOwnedPlaceholder
-                            ? "Owned"
+                            ? "$0"
                             : `$${line.subtotalUsd}`}
                         </div>
                       </div>
@@ -333,10 +451,13 @@ export function PosterModal() {
             {/* Footer Summary */}
             <div className="pt-3.5 border-t border-[#E2DACB] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7A746C]">
               <span>
-                Rendly Studio — Modular Workspace Configurator · Design → Build → Buy
+                Rendly Studio — Modular Space Sandbox · Design → Build → Buy
               </span>
               <span className="font-editorial text-[16px] text-[#24211E] tabular-nums">
-                Est. Total ${bom.totalPriceUsd.toLocaleString()} (Excl. Owned Gear)
+                Phase 1: ${bom.phase1TotalUsd.toLocaleString()} USD
+                {bom.phase2TotalUsd > 0
+                  ? ` · Phase 2: $${bom.phase2TotalUsd.toLocaleString()}`
+                  : ""}
               </span>
             </div>
           </div>

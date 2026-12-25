@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Download, Search, X } from "lucide-react";
+import { Search, Share2, Volume2, VolumeX, X } from "lucide-react";
 import { useDeskStore, type StudioMode } from "@/store/useDeskStore";
 
 const NAV_ITEMS: { id: StudioMode; label: string }[] = [
@@ -13,9 +13,11 @@ const NAV_ITEMS: { id: StudioMode; label: string }[] = [
 export function TopNav({ totalPieces }: { totalPieces: number }) {
   const studioMode = useDeskStore((s) => s.studioMode);
   const searchQuery = useDeskStore((s) => s.searchQuery);
+  const soundMuted = useDeskStore((s) => s.soundMuted);
   const setStudioMode = useDeskStore((s) => s.setStudioMode);
   const setPanelOpen = useDeskStore((s) => s.setPanelOpen);
   const setSearchQuery = useDeskStore((s) => s.setSearchQuery);
+  const toggleSoundMuted = useDeskStore((s) => s.toggleSoundMuted);
   const setBomDrawerOpen = useDeskStore((s) => s.setBomDrawerOpen);
   const requestPosterCapture = useDeskStore((s) => s.requestPosterCapture);
 
@@ -92,8 +94,8 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
         })}
       </nav>
 
-      {/* Right: Search + BOM count + Export */}
-      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+      {/* Right: Search + Audio Mute + BOM count + Save & Share */}
+      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
         {searchOpen ? (
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] border border-[#D8D2C7] bg-[#F6F3EC]">
             <Search className="w-3.5 h-3.5 text-[#77766F]" />
@@ -129,6 +131,25 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
           </button>
         )}
 
+        <button
+          type="button"
+          onClick={toggleSoundMuted}
+          aria-label={soundMuted ? "Unmute tactile snap audio" : "Mute tactile snap audio"}
+          aria-pressed={!soundMuted}
+          title={soundMuted ? "Unmute Snap Audio" : "Mute Snap Audio"}
+          className={`cursor-pointer p-1.5 rounded-[7px] transition-colors duration-200 ${
+            soundMuted
+              ? "text-[#77766F] hover:bg-[#E4DED2]"
+              : "text-[#34483A] hover:bg-[#E4DED2]"
+          }`}
+        >
+          {soundMuted ? (
+            <VolumeX className="w-4 h-4" />
+          ) : (
+            <Volume2 className="w-4 h-4" />
+          )}
+        </button>
+
         <span className="h-4 w-px bg-[#D8D2C7]" aria-hidden="true" />
 
         <button
@@ -145,10 +166,10 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
         <button
           type="button"
           onClick={() => requestPosterCapture()}
-          className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[12px] font-medium hover:bg-[#2A3B2F] transition-colors duration-200 shadow-xs"
+          className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[12px] font-medium hover:bg-[#2A3B2F] transition-colors duration-200 shadow-xs active:scale-[0.98]"
         >
-          <Download className="w-3.5 h-3.5 hidden sm:inline" />
-          <span>Export</span>
+          <Share2 className="w-3.5 h-3.5 hidden sm:inline" />
+          <span>Save &amp; Share</span>
         </button>
       </div>
     </header>

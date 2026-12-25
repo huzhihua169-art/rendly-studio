@@ -1,20 +1,51 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useRef, useState } from "react";
+import { AlertTriangle, Layers } from "lucide-react";
+import {
+  clampModuleYCm,
+  computeBayBoundsCm,
+  detectRoomCollisions,
+  snap5Cm,
+} from "@/lib/sandbox";
 import { useDeskStore } from "@/store/useDeskStore";
 
-const WOOD_HEX: Record<string, string> = {
+const FINISH_HEX: Record<string, string> = {
   walnut: "#805536",
   birch: "#D4C1A5",
   oak: "#C7A47C",
-};
-
-const METAL_HEX: Record<string, string> = {
   matte_black: "#282A27",
   brushed_silver: "#B9BDC2",
+  warm_white: "#EDE8DD",
 };
 
+type DragSession =
+  | {
+      kind: "wall_module";
+      moduleId: string;
+      startClientY: number;
+      startYCm: number;
+    }
+  | {
+      kind: "obstacle";
+      obstacleId: string;
+      startClientX: number;
+      startClientY: number;
+      startXCm: number;
+      startYCm: number;
+    }
+  | {
+      kind: "placed_item";
+      instanceId: string;
+      startClientX: number;
+      startXCm: number;
+    };
+
 export function Elevation2DView() {
+  const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
+  const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
+  const hasDesk = useDeskStore((s) => s.hasDesk);
+  const deskPhase = useDeskStore((s) => s.deskPhase);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
@@ -23,27 +54,67 @@ export function Elevation2DView() {
   const wallModules = useDeskStore((s) => s.wallModules);
   const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const mountMode = useDeskStore((s) => s.mountMode);
+  const obstacles = useDeskStore((s) => s.obstacles);
   const placedItems = useDeskStore((s) => s.placedItems);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
+  const setWallModulePos = useDeskStore((s) => s.setWallModulePos);
+  const updateObstacle = useDeskStore((s) => s.updateObstacle);
+  const setPlacedItemMount = useDeskStore((s) => s.setPlacedItemMount);
 
-  const woodFill = WOOD_HEX[deskTopVariantId] ?? "#805536";
-  const metalFill = METAL_HEX[deskFrameVariantId] ?? "#282A27";
+  const svgRef = useRef<SVGSVGElement>(null);
+  const dragRef = useRef<DragSession | null>(null);
+  const [hoverSnapCm, setHoverSnapCm] = useState<string | null>(null);
 
-  const pxPerCm = 2.1;
+  const collision = useMemo(
+    () =>
+      detectRoomCollisions({
+        obstacles,
+        wallBays,
+        wallModules,
+        pillarHeightCm,
+        mountMode,
+        ceilingHeightCm,
+        hasDesk,
+        deskLength,
+      }),
+    [obstacles, wallBays, wallModules, pillarHeightCm, mountMode, ceilingHeightCm, hasDesk, deskLength]
+  );
+
+  const woodFill = FINISH_HEX[deskTopVariantId] ?? "#805536";
+  const metalFill = FINISH_HEX[deskFrameVariantId] ?? "#282A27";
+
+  const pxPerCm = Math.min(
+    2.1,
+    600 / Math.max(wallWidthCm, hasDesk ? deskLength : 120),
+    330 / Math.max(220, ceilingHeightCm)
+  );
   const centerX = 360;
-  const floorY = 420;
+  const floorY = 416;
+  const wallPxW = wallWidthCm * pxPerCm;
+  const wallLeft = centerX - wallPxW / 2;
+  const wallTopY = floorY - ceilingHeightCm * pxPerCm;
+
   const deskTopY = floorY - 75 * pxPerCm;
   const deskPxW = deskLength * pxPerCm;
   const deskLeft = centerX - deskPxW / 2;
+  const deskIsGhost = deskPhase === "phase_2";
 
-  const totalBayCm = wallBays.reduce((a, b) => a + b.widthCm, 0);
-  const trackStartX = centerX - (totalBayCm * pxPerCm) / 2;
-  const trackBottomY = floorY - 86 * pxPerCm;
+  const { totalWidthCm, bays } = useMemo(
+    () => computeBayBoundsCm(wallBays),
+    [wallBays]
+  );
+  const trackStartX = centerX - (totalWidthCm * pxPerCm) / 2;
+  const trackBottomY =
+    mountMode === "floor_tension"
+      ? floorY
+      : hasDesk
+        ? floorY - 86 * pxPerCm
+        : floorY - 20 * pxPerCm;
   const trackTopY =
     mountMode === "floor_tension"
-      ? floorY - 240 * pxPerCm
-      : trackBottomY - pillarHeightCm * pxPerCm;
+      ? wallTopY
+      : Math.max(wallTopY + 8, trackBottomY - pillarHeightCm * pxPerCm);
 
   const bayOffsets: number[] = [trackStartX];
   let cur = trackStartX;
@@ -52,90 +123,274 @@ export function Elevation2DView() {
     bayOffsets.push(cur);
   }
 
+  const clientDeltaToCm = (deltaPx: number) => {
+    const svg = svgRef.current;
+    if (!svg) return deltaPx / pxPerCm;
+    const rect = svg.getBoundingClientRect();
+    const scaleX = 720 / Math.max(1, rect.width);
+    return (deltaPx * scaleX) / pxPerCm;
+  };
+
+  const clientXToBayIndex = (clientX: number) => {
+    const svg = svgRef.current;
+    if (!svg || bays.length === 0) return 0;
+    const rect = svg.getBoundingClientRect();
+    const svgX = ((clientX - rect.left) / Math.max(1, rect.width)) * 720;
+    const cmFromCenter = (svgX - centerX) / pxPerCm;
+    let bestIdx = 0;
+    let bestDist = Infinity;
+    bays.forEach((b) => {
+      const dist = Math.abs(b.centerCm - cmFromCenter);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = b.index;
+      }
+    });
+    return bestIdx;
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const sess = dragRef.current;
+    if (!sess) return;
+    if (sess.kind === "wall_module") {
+      const dyCm = -clientDeltaToCm(e.clientY - sess.startClientY);
+      const nextY = clampModuleYCm(sess.startYCm + dyCm, {
+        hasDesk,
+        ceilingHeightCm,
+      });
+      const bayIndex = clientXToBayIndex(e.clientX);
+      setWallModulePos(sess.moduleId, bayIndex, nextY);
+      setHoverSnapCm(`Bay ${bayIndex + 1} · ${nextY}cm (5cm snap)`);
+    } else if (sess.kind === "obstacle") {
+      const dxCm = clientDeltaToCm(e.clientX - sess.startClientX);
+      const dyCm = -clientDeltaToCm(e.clientY - sess.startClientY);
+      const nx = snap5Cm(sess.startXCm + dxCm);
+      const ny = snap5Cm(sess.startYCm + dyCm);
+      updateObstacle(sess.obstacleId, { xCm: nx, yCm: ny });
+      setHoverSnapCm(`X ${nx >= 0 ? `+${nx}` : nx}cm · Y ${ny}cm`);
+    } else if (sess.kind === "placed_item") {
+      const dxCm = clientDeltaToCm(e.clientX - sess.startClientX);
+      const nx = snap5Cm(sess.startXCm + dxCm);
+      setPlacedItemMount(sess.instanceId, { xCm: nx });
+      setHoverSnapCm(`Offset ${nx >= 0 ? `+${nx}` : nx}cm (5cm snap)`);
+    }
+  };
+
+  const endDrag = () => {
+    dragRef.current = null;
+    setHoverSnapCm(null);
+  };
+
   return (
     <div
       onClick={() => setSelectedTarget(null)}
-      className="w-full h-full flex flex-col items-center justify-center bg-[#EAE6DD] p-4 sm:p-8"
+      className={`w-full h-full flex flex-col items-center justify-center bg-[#EAE6DD] px-3 sm:px-6 pb-4 overflow-y-auto transition-[padding] duration-150 ${
+        selectedTarget ? "pt-16 sm:pt-18" : "pt-11 sm:pt-12"
+      }`}
     >
-      <div className="w-full max-w-[740px] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] p-4 sm:p-6 shadow-xs">
-        <div className="flex items-center justify-between border-b border-[#D8D2C7] pb-2.5 mb-3">
+      <div className="w-full max-w-[780px] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8D2C7] pb-2.5 mb-2.5">
           <div>
             <div className="text-[10px] tracking-[0.14em] uppercase text-[#77766F]">
-              Synchronized 2D Architectural Elevation
+              Synchronized 2D Architectural Elevation · Drag to 5cm Snap
             </div>
-            <div className="text-[14px] font-medium text-[#282A27] tabular-nums">
-              {deskLength}×{deskDepthCm}cm Desk ·{" "}
-              {wallBays.map((b) => `${b.widthCm}cm`).join(" + ")} Wall Bays
+            <div className="text-[13.5px] font-medium text-[#282A27] tabular-nums">
+              {wallWidthCm}×{ceilingHeightCm}cm Wall
+              {hasDesk ? ` · ${deskLength}×${deskDepthCm}cm Desk` : " · Wall-Only Layout"}
+              {wallBays.length > 0
+                ? ` · ${wallBays.map((b) => `${b.widthCm}cm`).join("+")} Bays`
+                : " · No Bays"}
             </div>
           </div>
-          <span className="text-[11px] text-[#77766F] tabular-nums">
-            {mountMode === "floor_tension"
-              ? "Floor Tension Poles"
-              : `Wall Track ${pillarHeightCm}cm`}
-          </span>
+
+          <div className="flex items-center gap-2">
+            {hoverSnapCm && (
+              <span className="px-2 py-0.5 rounded-[5px] bg-[#34483A] text-[#F6F3EC] text-[10.5px] tabular-nums">
+                {hoverSnapCm}
+              </span>
+            )}
+            <span className="text-[11px] text-[#77766F] tabular-nums inline-flex items-center gap-1">
+              <Layers className="w-3.5 h-3.5 text-[#34483A]" />
+              {mountMode === "floor_tension"
+                ? `Tension Poles (${ceilingHeightCm}cm)`
+                : `Wall Track (${pillarHeightCm}cm)`}
+            </span>
+          </div>
         </div>
 
+        {collision.messages.length > 0 && (
+          <div className="mb-2.5 flex items-center gap-2 rounded-[8px] border border-[#B93829]/35 bg-[#B93829]/10 px-3 py-1.5 text-[11px] text-[#8E2418]">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#B93829]" />
+            <span className="truncate font-medium">
+              Collision Alert: {collision.messages[0]}
+            </span>
+          </div>
+        )}
+
         <svg
+          ref={svgRef}
           viewBox="0 0 720 455"
-          className="w-full h-auto"
+          className="w-full h-auto touch-none select-none"
           role="img"
           aria-label="Interactive 2D Architectural Elevation"
+          onPointerMove={handlePointerMove}
+          onPointerUp={endDrag}
+          onPointerLeave={endDrag}
         >
-          {/* Architectural studio backdrop */}
+          {/* Room boundary elevation wall */}
+          <rect
+            x={wallLeft}
+            y={wallTopY}
+            width={wallPxW}
+            height={floorY - wallTopY}
+            fill="#EAE6DD"
+            fillOpacity={0.52}
+            stroke="#C7BFB0"
+            strokeWidth="1"
+            strokeDasharray="4 4"
+          />
+
+          {/* Top room width ruler */}
           <line
-            x1="40"
+            x1={wallLeft}
+            y1={Math.max(18, wallTopY - 12)}
+            x2={wallLeft + wallPxW}
+            y2={Math.max(18, wallTopY - 12)}
+            stroke="#9B968B"
+            strokeWidth="0.9"
+          />
+          <text
+            x={centerX}
+            y={Math.max(13, wallTopY - 17)}
+            textAnchor="middle"
+            fill="#77766F"
+            fontSize="10"
+            fontFamily="var(--font-poppins), sans-serif"
+          >
+            Room Wall: {wallWidthCm}cm W × {ceilingHeightCm}cm H
+          </text>
+
+          {/* Floor line */}
+          <line
+            x1="36"
             y1={floorY}
-            x2="680"
+            x2="684"
             y2={floorY}
             stroke="#282A27"
             strokeWidth="1.2"
           />
 
-          {/* Track width dimension line */}
+          {/* Room Obstacles (Door / Window / Bay Window / Power Outlet) */}
+          {obstacles.map((obs) => {
+            const ox = centerX + (obs.xCm - obs.widthCm / 2) * pxPerCm;
+            const ow = obs.widthCm * pxPerCm;
+            const oh = obs.heightCm * pxPerCm;
+            const oy = floorY - (obs.yCm + obs.heightCm) * pxPerCm;
+            const isSel =
+              selectedTarget?.type === "obstacle" &&
+              selectedTarget.obstacleId === obs.id;
+            const isCol = collision.collidingObstacleIds.includes(obs.id);
+            const strokeColor = isCol
+              ? "#B93829"
+              : isSel
+                ? "#34483A"
+                : "#77766F";
+
+            return (
+              <g
+                key={obs.id}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedTarget({ type: "obstacle", obstacleId: obs.id });
+                }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setSelectedTarget({ type: "obstacle", obstacleId: obs.id });
+                  dragRef.current = {
+                    kind: "obstacle",
+                    obstacleId: obs.id,
+                    startClientX: e.clientX,
+                    startClientY: e.clientY,
+                    startXCm: obs.xCm,
+                    startYCm: obs.yCm,
+                  };
+                }}
+                className="cursor-grab active:cursor-grabbing"
+              >
+                <rect
+                  x={ox}
+                  y={oy}
+                  width={ow}
+                  height={oh}
+                  rx="2"
+                  fill={
+                    isCol
+                      ? "rgba(185, 56, 41, 0.16)"
+                      : obs.type === "door"
+                        ? "#DFD7C8"
+                        : obs.type === "outlet"
+                          ? "#F6F3EC"
+                          : "#DCE5E8"
+                  }
+                  stroke={strokeColor}
+                  strokeWidth={isCol || isSel ? "2" : "1.1"}
+                  strokeDasharray={isCol ? "4 3" : undefined}
+                />
+                {obs.type === "window" || obs.type === "bay_window" ? (
+                  <line
+                    x1={ox + ow / 2}
+                    y1={oy}
+                    x2={ox + ow / 2}
+                    y2={oy + oh}
+                    stroke={strokeColor}
+                    strokeWidth="0.9"
+                    opacity="0.7"
+                  />
+                ) : null}
+                {obs.type === "door" && (
+                  <circle
+                    cx={ox + ow - Math.max(5, ow * 0.14)}
+                    cy={oy + oh * 0.52}
+                    r="2.4"
+                    fill={strokeColor}
+                  />
+                )}
+                <text
+                  x={ox + ow / 2}
+                  y={obs.type === "outlet" ? oy - 4 : oy + 12}
+                  textAnchor="middle"
+                  fill={isCol ? "#B93829" : "#5F5E57"}
+                  fontSize="9"
+                  fontWeight="600"
+                  fontFamily="var(--font-poppins), sans-serif"
+                >
+                  {isCol ? `Overlap · ${obs.label}` : obs.label}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Track width dimension */}
           {wallBays.length > 0 && (
             <g>
               <line
                 x1={trackStartX}
-                y1={trackTopY - 18}
-                x2={trackStartX + totalBayCm * pxPerCm}
-                y2={trackTopY - 18}
+                y1={trackTopY - 8}
+                x2={trackStartX + totalWidthCm * pxPerCm}
+                y2={trackTopY - 8}
                 stroke="#77766F"
-                strokeWidth="1"
+                strokeWidth="0.9"
               />
               <text
                 x={centerX}
-                y={trackTopY - 24}
+                y={trackTopY - 13}
                 textAnchor="middle"
                 fill="#282A27"
-                fontSize="11"
+                fontSize="10"
                 fontWeight="500"
                 fontFamily="var(--font-poppins), sans-serif"
               >
-                {totalBayCm}cm Track ({wallBays.map((b) => b.widthCm).join("+")})
-              </text>
-            </g>
-          )}
-
-          {/* Left pillar height ruler */}
-          {wallBays.length > 0 && (
-            <g>
-              <line
-                x1={trackStartX - 24}
-                y1={trackTopY}
-                x2={trackStartX - 24}
-                y2={trackBottomY}
-                stroke="#77766F"
-                strokeWidth="1"
-              />
-              <text
-                x={trackStartX - 30}
-                y={(trackTopY + trackBottomY) / 2}
-                textAnchor="end"
-                fill="#77766F"
-                fontSize="10"
-                fontFamily="var(--font-poppins), sans-serif"
-              >
-                {mountMode === "floor_tension" ? "240cm" : `${pillarHeightCm}cm`}
+                {totalWidthCm}cm Track ({wallBays.map((b) => b.widthCm).join("+")})
               </text>
             </g>
           )}
@@ -145,15 +400,15 @@ export function Elevation2DView() {
             bayOffsets.map((px, i) => (
               <rect
                 key={i}
-                x={px - 3}
+                x={px - 2.6}
                 y={trackTopY}
-                width="6"
-                height={(mountMode === "floor_tension" ? floorY : trackBottomY) - trackTopY}
+                width="5.2"
+                height={Math.max(12, trackBottomY - trackTopY)}
                 fill={metalFill}
               />
             ))}
 
-          {/* Wall Modules */}
+          {/* Wall Modules (Interactive vertical & cross-bay drag + Phase 2 Blueprint Ghost + Red collision) */}
           {wallModules.map((mod) => {
             const bay = wallBays[mod.bayIndex];
             if (!bay) return null;
@@ -163,12 +418,21 @@ export function Elevation2DView() {
             const isSel =
               selectedTarget?.type === "wall_module" &&
               selectedTarget.moduleId === mod.id;
+            const isGhost = mod.buyPhase === "phase_2";
+            const isCol = collision.collidingModuleIds.includes(mod.id);
             const h =
               mod.type === "shelf"
-                ? 7
+                ? Math.max(6, 3.2 * pxPerCm)
                 : mod.type === "pegboard"
                   ? 40 * pxPerCm
-                  : 32 * pxPerCm;
+                  : mod.type === "drawer_cabinet"
+                    ? 24 * pxPerCm
+                    : 32 * pxPerCm;
+
+            const modFill =
+              mod.type === "pegboard"
+                ? FINISH_HEX[mod.finishId ?? deskFrameVariantId] ?? "#2E302C"
+                : FINISH_HEX[mod.finishId ?? deskTopVariantId] ?? woodFill;
 
             return (
               <g
@@ -177,7 +441,17 @@ export function Elevation2DView() {
                   e.stopPropagation();
                   setSelectedTarget({ type: "wall_module", moduleId: mod.id });
                 }}
-                className="cursor-pointer"
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  setSelectedTarget({ type: "wall_module", moduleId: mod.id });
+                  dragRef.current = {
+                    kind: "wall_module",
+                    moduleId: mod.id,
+                    startClientY: e.clientY,
+                    startYCm: mod.yCm,
+                  };
+                }}
+                className="cursor-grab active:cursor-grabbing"
               >
                 <rect
                   x={x1}
@@ -185,10 +459,27 @@ export function Elevation2DView() {
                   width={w}
                   height={h}
                   rx="2"
-                  fill={mod.type === "pegboard" ? "#2E302C" : woodFill}
-                  stroke={isSel ? "#34483A" : "#282A27"}
-                  strokeWidth={isSel ? "2.4" : "0.9"}
-                  opacity={mod.type === "glass_cabinet" ? 0.85 : 1}
+                  fill={isGhost ? "#8FA191" : modFill}
+                  fillOpacity={
+                    isCol
+                      ? 0.55
+                      : isGhost
+                        ? 0.25
+                        : mod.type === "glass_cabinet"
+                          ? 0.85
+                          : 1
+                  }
+                  stroke={
+                    isCol
+                      ? "#B93829"
+                      : isGhost
+                        ? "#34483A"
+                        : isSel
+                          ? "#34483A"
+                          : "#282A27"
+                  }
+                  strokeWidth={isCol || isSel ? "2.2" : "1"}
+                  strokeDasharray={isGhost ? "5 3" : undefined}
                 />
                 {mod.type === "drawer_cabinet" && (
                   <line
@@ -196,148 +487,227 @@ export function Elevation2DView() {
                     y1={y}
                     x2={x1 + w - 4}
                     y2={y}
-                    stroke="#282A27"
+                    stroke={isGhost ? "#34483A" : "#282A27"}
                     strokeWidth="0.9"
+                    strokeDasharray={isGhost ? "3 2" : undefined}
                   />
+                )}
+                {isGhost && (
+                  <text
+                    x={x1 + w - 5}
+                    y={y - h / 2 + 10}
+                    textAnchor="end"
+                    fill="#34483A"
+                    fontSize="8.5"
+                    fontWeight="600"
+                    fontFamily="var(--font-poppins), sans-serif"
+                  >
+                    PHASE 2
+                  </text>
                 )}
               </g>
             );
           })}
 
-          {/* Desk Legs */}
-          <rect
-            x={deskLeft + 18}
-            y={deskTopY + 6}
-            width="8"
-            height={floorY - (deskTopY + 6)}
-            fill={metalFill}
-          />
-          <rect
-            x={deskLeft + deskPxW - 26}
-            y={deskTopY + 6}
-            width="8"
-            height={floorY - (deskTopY + 6)}
-            fill={metalFill}
-          />
+          {/* Optional Desk Station */}
+          {hasDesk && (
+            <g>
+              <rect
+                x={deskLeft + 14}
+                y={deskTopY + 6}
+                width="7"
+                height={floorY - (deskTopY + 6)}
+                fill={deskIsGhost ? "#8FA191" : metalFill}
+                fillOpacity={deskIsGhost ? 0.3 : 1}
+                stroke={collision.deskColliding ? "#B93829" : undefined}
+                strokeDasharray={deskIsGhost ? "4 3" : undefined}
+              />
+              <rect
+                x={deskLeft + deskPxW - 21}
+                y={deskTopY + 6}
+                width="7"
+                height={floorY - (deskTopY + 6)}
+                fill={deskIsGhost ? "#8FA191" : metalFill}
+                fillOpacity={deskIsGhost ? 0.3 : 1}
+                stroke={collision.deskColliding ? "#B93829" : undefined}
+                strokeDasharray={deskIsGhost ? "4 3" : undefined}
+              />
+              <rect
+                x={deskLeft}
+                y={deskTopY}
+                width={deskPxW}
+                height="8"
+                rx="1.5"
+                fill={deskIsGhost ? "#8FA191" : woodFill}
+                fillOpacity={deskIsGhost ? 0.32 : 1}
+                stroke={
+                  collision.deskColliding
+                    ? "#B93829"
+                    : selectedTarget?.type === "desk_top"
+                      ? "#34483A"
+                      : "#282A27"
+                }
+                strokeWidth={
+                  collision.deskColliding || selectedTarget?.type === "desk_top"
+                    ? "2.2"
+                    : "1"
+                }
+                strokeDasharray={deskIsGhost ? "5 3" : undefined}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedTarget({ type: "desk_top" });
+                }}
+                className="cursor-pointer"
+              />
+              <line
+                x1={deskLeft}
+                y1={floorY + 18}
+                x2={deskLeft + deskPxW}
+                y2={floorY + 18}
+                stroke="#34483A"
+                strokeWidth="1.1"
+              />
+              <text
+                x={centerX}
+                y={floorY + 32}
+                textAnchor="middle"
+                fill="#34483A"
+                fontSize="10.5"
+                fontWeight="600"
+                fontFamily="var(--font-poppins), sans-serif"
+              >
+                {deskLength}cm Desk Width × {deskDepthCm}cm Depth
+              </text>
+            </g>
+          )}
 
-          {/* Desk Top */}
-          <rect
-            x={deskLeft}
-            y={deskTopY}
-            width={deskPxW}
-            height="9"
-            rx="1.5"
-            fill={woodFill}
-            stroke={selectedTarget?.type === "desk_top" ? "#34483A" : "#282A27"}
-            strokeWidth={selectedTarget?.type === "desk_top" ? "2.2" : "1"}
-            onClick={(e) => {
-              e.stopPropagation();
-              setSelectedTarget({ type: "desk_top" });
-            }}
-            className="cursor-pointer"
-          />
-
-          {/* Desk Span Dimension Line */}
-          <line
-            x1={deskLeft}
-            y1={floorY + 20}
-            x2={deskLeft + deskPxW}
-            y2={floorY + 20}
-            stroke="#34483A"
-            strokeWidth="1.1"
-          />
-          <text
-            x={centerX}
-            y={floorY + 34}
-            textAnchor="middle"
-            fill="#34483A"
-            fontSize="11"
-            fontWeight="600"
-            fontFamily="var(--font-poppins), sans-serif"
-          >
-            {deskLength}cm Desk Width × {deskDepthCm}cm Depth
-          </text>
-
-          {/* Desktop Placed Items */}
+          {/* Placed Gear & Free Life Props (on Desk OR Wall Shelf) */}
           {placedItems.map((item) => {
+            if (!hasDesk && item.mountZone !== "shelf" && item.mountZone !== "pegboard") {
+              return null;
+            }
+            const hostShelf = item.wallModuleId
+              ? wallModules.find((m) => m.id === item.wallModuleId)
+              : null;
+            const surfaceY =
+              item.mountZone === "shelf"
+                ? floorY -
+                  ((hostShelf
+                    ? hostShelf.type === "drawer_cabinet"
+                      ? hostShelf.yCm + 12
+                      : hostShelf.yCm + 2
+                    : item.yCm ?? 145) *
+                    pxPerCm)
+                : item.mountZone === "pegboard"
+                  ? floorY - 145 * pxPerCm
+                  : deskTopY;
             const cx = centerX + item.xCm * pxPerCm;
             const isSel =
               selectedTarget?.type === "instance" &&
               selectedTarget.instanceId === item.instanceId;
+            const isGhost = item.buyPhase === "phase_2";
+
+            const dragStart = (e: React.PointerEvent<SVGElement>) => {
+              e.stopPropagation();
+              setSelectedTarget({ type: "instance", instanceId: item.instanceId });
+              dragRef.current = {
+                kind: "placed_item",
+                instanceId: item.instanceId,
+                startClientX: e.clientX,
+                startXCm: item.xCm,
+              };
+            };
+
             if (item.skuId === "RND-RSR-120") {
               return (
                 <rect
                   key={item.instanceId}
                   x={cx - 60 * pxPerCm}
-                  y={deskTopY - 12 * pxPerCm}
+                  y={surfaceY - 10 * pxPerCm}
                   width={120 * pxPerCm}
-                  height={6}
-                  fill={woodFill}
+                  height="5"
+                  fill={isGhost ? "#8FA191" : woodFill}
+                  fillOpacity={isGhost ? 0.32 : 1}
                   stroke={isSel ? "#34483A" : "#282A27"}
                   strokeWidth={isSel ? "2" : "0.8"}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedTarget({
-                      type: "instance",
-                      instanceId: item.instanceId,
-                    });
-                  }}
-                  className="cursor-pointer"
+                  strokeDasharray={isGhost ? "4 3" : undefined}
+                  onPointerDown={dragStart}
+                  onClick={(e) => e.stopPropagation()}
+                  className="cursor-grab active:cursor-grabbing"
                 />
               );
             }
+
             if (item.skuId === "RND-OWN-MONITOR") {
               return (
                 <g
                   key={item.instanceId}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedTarget({
-                      type: "instance",
-                      instanceId: item.instanceId,
-                    });
-                  }}
-                  className="cursor-pointer"
+                  onPointerDown={dragStart}
+                  onClick={(e) => e.stopPropagation()}
+                  className="cursor-grab active:cursor-grabbing"
                 >
                   <rect
-                    x={cx - 30 * pxPerCm}
-                    y={deskTopY - 52 * pxPerCm}
-                    width={60 * pxPerCm}
-                    height={36 * pxPerCm}
+                    x={cx - 28 * pxPerCm}
+                    y={surfaceY - 48 * pxPerCm}
+                    width={56 * pxPerCm}
+                    height={33 * pxPerCm}
                     rx="2"
                     fill="#282A27"
                     stroke={isSel ? "#34483A" : "#77766F"}
                     strokeWidth={isSel ? "2.4" : "1"}
                   />
                   <rect
-                    x={cx - 4}
-                    y={deskTopY - 16 * pxPerCm}
-                    width="8"
+                    x={cx - 3.5}
+                    y={surfaceY - 15 * pxPerCm}
+                    width="7"
                     height={14 * pxPerCm}
                     fill="#282A27"
                   />
                 </g>
               );
             }
+
+            const wPx =
+              item.skuId === "RND-PROP-TURNTABLE"
+                ? 38 * pxPerCm
+                : item.skuId === "RND-PROP-PC"
+                  ? 21 * pxPerCm
+                  : item.skuId === "RND-PROP-PS5"
+                    ? 12 * pxPerCm
+                    : 24 * pxPerCm;
+            const hPx =
+              item.skuId === "RND-PROP-PC" || item.skuId === "RND-PROP-PS5"
+                ? 36 * pxPerCm
+                : item.skuId === "RND-LMP-WARM"
+                  ? 38 * pxPerCm
+                  : 18 * pxPerCm;
+            const propFill =
+              item.skuId === "RND-PROP-PS5"
+                ? "#F3EFE6"
+                : item.skuId === "RND-PROP-TURNTABLE"
+                  ? "#805536"
+                  : item.skuId === "RND-PLT-MINI"
+                    ? "#71816E"
+                    : item.skuId === "RND-PROP-BOOKS"
+                      ? "#C77D5B"
+                      : "#E4DED2";
+
             return (
               <rect
                 key={item.instanceId}
-                x={cx - 12}
-                y={deskTopY - 22}
-                width="24"
-                height="20"
-                rx="3"
-                fill="#E4DED2"
+                x={cx - wPx / 2}
+                y={surfaceY - hPx}
+                width={wPx}
+                height={hPx}
+                rx="2.5"
+                fill={isGhost ? "#8FA191" : propFill}
+                fillOpacity={isGhost ? 0.35 : 0.95}
                 stroke={isSel ? "#34483A" : "#77766F"}
                 strokeWidth={isSel ? "2.2" : "1"}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedTarget({
-                    type: "instance",
-                    instanceId: item.instanceId,
-                  });
-                }}
-                className="cursor-pointer"
+                strokeDasharray={isGhost ? "4 3" : undefined}
+                onPointerDown={dragStart}
+                onClick={(e) => e.stopPropagation()}
+                className="cursor-grab active:cursor-grabbing"
               />
             );
           })}

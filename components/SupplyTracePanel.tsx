@@ -6,6 +6,7 @@ import { computeSupplyChainTrace } from "@/lib/supply-chain";
 import { useDeskStore } from "@/store/useDeskStore";
 
 export function SupplyTracePanel() {
+  const hasDesk = useDeskStore((s) => s.hasDesk);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
   const deskFrameVariantId = useDeskStore((s) => s.deskFrameVariantId);
@@ -19,6 +20,7 @@ export function SupplyTracePanel() {
     () =>
       computeSupplyChainTrace({
         deskLength,
+        hasDesk,
         woodFinish: deskTopVariantId,
         metalFinish: deskFrameVariantId,
         mountMode,
@@ -30,6 +32,7 @@ export function SupplyTracePanel() {
         hasLamp: placedItems.some((p) => p.skuId === "RND-LMP-WARM"),
       }),
     [
+      hasDesk,
       deskLength,
       deskTopVariantId,
       deskFrameVariantId,

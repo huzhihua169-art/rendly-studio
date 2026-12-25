@@ -48,6 +48,72 @@
   ],
   "items": [
     {
+      "sku_id": "RND-TOP-120",
+      "name": "120cm Compact Studio Desktop",
+      "shortName": "120cm Top",
+      "editorialLabel": "120cm Compact Studio Top",
+      "category": "desk_top",
+      "dockTab": "pillars_frames",
+      "snapBehavior": "desk_base",
+      "anchorMode": "bottom",
+      "dimensionsCm": {
+        "w": 120,
+        "d": 75,
+        "h": 3
+      },
+      "variants": [
+        {
+          "id": "walnut",
+          "label": "American Walnut",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201000101"
+        },
+        {
+          "id": "birch",
+          "label": "Birch Marine Ply",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201000102"
+        },
+        {
+          "id": "oak",
+          "label": "Nordic Light Oak",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201000103"
+        }
+      ],
+      "defaultVariantId": "walnut",
+      "priceUsd": 290,
+      "isBaseStructure": true,
+      "mountType": "frame_mounted",
+      "compatibleWith": [
+        "desk_frame"
+      ],
+      "defaultPosition": {
+        "x": 50,
+        "y": 73
+      },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "铝创家居(泉州)有限公司",
+        "city": "福建泉州",
+        "storeUrl": "https://shop01i188810v095.1688.com/",
+        "offerUrl": null,
+        "factorySkuName": "铝创桌面组件 · 120*75cm 紧凑 studio 桌板",
+        "observedPriceCny": "¥66 红包价 (列表展示价，待核实全尺寸报价)",
+        "priceBasis": "listing_promo"
+      }
+    },
+    {
       "sku_id": "RND-TOP-160",
       "name": "160cm Compact Timber Desktop",
       "shortName": "160cm Top",
@@ -59,7 +125,7 @@
       "dimensionsCm": {
         "w": 160,
         "d": 75,
-        "h": 3.0
+        "h": 3
       },
       "variants": [
         {
@@ -68,7 +134,8 @@
           "enLabel": "American Walnut",
           "colorHex": "#6E4B35",
           "materialRole": "wood",
-          "finishNote": "Matte hardwax oil · Cathedral woodgrain"
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201000201"
         },
         {
           "id": "birch",
@@ -76,7 +143,8 @@
           "enLabel": "Birch Marine Ply",
           "colorHex": "#D6BD98",
           "materialRole": "wood",
-          "finishNote": "13-ply birch core · Clear matte seal"
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201000202"
         },
         {
           "id": "oak",
@@ -84,7 +152,8 @@
           "enLabel": "Nordic Light Oak",
           "colorHex": "#C7A47C",
           "materialRole": "wood",
-          "finishNote": "Open-pore clear coat · Linear grain"
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201000203"
         }
       ],
       "defaultVariantId": "walnut",
@@ -122,7 +191,7 @@
       "dimensionsCm": {
         "w": 180,
         "d": 78,
-        "h": 3.0
+        "h": 3
       },
       "variants": [
         {
@@ -131,7 +200,8 @@
           "enLabel": "American Walnut",
           "colorHex": "#6E4B35",
           "materialRole": "wood",
-          "finishNote": "Matte hardwax oil · Cathedral woodgrain"
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201000301"
         },
         {
           "id": "birch",
@@ -139,7 +209,8 @@
           "enLabel": "Birch Marine Ply",
           "colorHex": "#D6BD98",
           "materialRole": "wood",
-          "finishNote": "13-ply birch core · Clear matte seal"
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201000302"
         },
         {
           "id": "oak",
@@ -147,7 +218,8 @@
           "enLabel": "Nordic Light Oak",
           "colorHex": "#C7A47C",
           "materialRole": "wood",
-          "finishNote": "Open-pore clear coat · Linear grain"
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201000303"
         }
       ],
       "defaultVariantId": "birch",
@@ -194,7 +266,8 @@
           "enLabel": "American Walnut",
           "colorHex": "#6E4B35",
           "materialRole": "wood",
-          "finishNote": "Matte hardwax oil · Cathedral woodgrain"
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201000401"
         },
         {
           "id": "birch",
@@ -202,7 +275,8 @@
           "enLabel": "Birch Marine Ply",
           "colorHex": "#D6BD98",
           "materialRole": "wood",
-          "finishNote": "13-ply birch core · Clear matte seal"
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201000402"
         },
         {
           "id": "oak",
@@ -210,7 +284,8 @@
           "enLabel": "Nordic Light Oak",
           "colorHex": "#C7A47C",
           "materialRole": "wood",
-          "finishNote": "Open-pore clear coat · Linear grain"
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201000403"
         }
       ],
       "defaultVariantId": "walnut",
@@ -257,7 +332,8 @@
           "enLabel": "American Walnut",
           "colorHex": "#6E4B35",
           "materialRole": "wood",
-          "finishNote": "Matte hardwax oil · Cathedral woodgrain"
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201000501"
         },
         {
           "id": "birch",
@@ -265,7 +341,8 @@
           "enLabel": "Birch Marine Ply",
           "colorHex": "#D6BD98",
           "materialRole": "wood",
-          "finishNote": "13-ply birch core · Clear matte seal"
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201000502"
         },
         {
           "id": "oak",
@@ -273,7 +350,8 @@
           "enLabel": "Nordic Light Oak",
           "colorHex": "#C7A47C",
           "materialRole": "wood",
-          "finishNote": "Open-pore clear coat · Linear grain"
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201000503"
         }
       ],
       "defaultVariantId": "walnut",
@@ -320,7 +398,8 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "Fine-textured powder coat"
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201000601"
         },
         {
           "id": "brushed_silver",
@@ -328,7 +407,8 @@
           "enLabel": "Brushed Silver Steel",
           "colorHex": "#C9CDD1",
           "materialRole": "metal",
-          "finishNote": "Satin anodized architectural finish"
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201000602"
         }
       ],
       "defaultVariantId": "matte_black",
@@ -375,7 +455,8 @@
           "enLabel": "Anodized Silver Aluminum",
           "colorHex": "#C9CDD1",
           "materialRole": "metal",
-          "finishNote": "Satin anodized architectural finish"
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201000701"
         },
         {
           "id": "matte_black",
@@ -383,7 +464,8 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "Fine-textured powder coat"
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201000702"
         }
       ],
       "defaultVariantId": "brushed_silver",
@@ -430,7 +512,8 @@
           "enLabel": "Birch Marine Ply",
           "colorHex": "#D6BD98",
           "materialRole": "wood",
-          "finishNote": "13-ply birch core · Clear matte seal"
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201000801"
         },
         {
           "id": "walnut",
@@ -438,7 +521,8 @@
           "enLabel": "American Walnut",
           "colorHex": "#6E4B35",
           "materialRole": "wood",
-          "finishNote": "Matte hardwax oil · Cathedral woodgrain"
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201000802"
         },
         {
           "id": "oak",
@@ -446,7 +530,8 @@
           "enLabel": "Nordic Light Oak",
           "colorHex": "#C7A47C",
           "materialRole": "wood",
-          "finishNote": "Open-pore clear coat · Linear grain"
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201000803"
         },
         {
           "id": "matte_black",
@@ -454,7 +539,8 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "Fine-textured powder coat"
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201000804"
         }
       ],
       "defaultVariantId": "birch",
@@ -502,7 +588,8 @@
           "enLabel": "American Walnut",
           "colorHex": "#6E4B35",
           "materialRole": "wood",
-          "finishNote": "Matte hardwax oil · Cathedral woodgrain"
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201000901"
         },
         {
           "id": "birch",
@@ -510,7 +597,8 @@
           "enLabel": "Birch Marine Ply",
           "colorHex": "#D6BD98",
           "materialRole": "wood",
-          "finishNote": "13-ply birch core · Clear matte seal"
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201000902"
         },
         {
           "id": "oak",
@@ -518,7 +606,8 @@
           "enLabel": "Nordic Light Oak",
           "colorHex": "#C7A47C",
           "materialRole": "wood",
-          "finishNote": "Open-pore clear coat · Linear grain"
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201000903"
         },
         {
           "id": "matte_black",
@@ -526,7 +615,8 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "Fine-textured powder coat"
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201000904"
         }
       ],
       "defaultVariantId": "walnut",
@@ -574,7 +664,8 @@
           "enLabel": "Birch Marine Ply",
           "colorHex": "#D6BD98",
           "materialRole": "wood",
-          "finishNote": "13-ply birch core · Clear matte seal"
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201001001"
         },
         {
           "id": "walnut",
@@ -582,7 +673,8 @@
           "enLabel": "American Walnut",
           "colorHex": "#6E4B35",
           "materialRole": "wood",
-          "finishNote": "Matte hardwax oil · Cathedral woodgrain"
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201001002"
         },
         {
           "id": "oak",
@@ -590,7 +682,8 @@
           "enLabel": "Nordic Light Oak",
           "colorHex": "#C7A47C",
           "materialRole": "wood",
-          "finishNote": "Open-pore clear coat · Linear grain"
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201001003"
         },
         {
           "id": "matte_black",
@@ -598,7 +691,8 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "Fine-textured powder coat"
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201001004"
         }
       ],
       "defaultVariantId": "birch",
@@ -645,7 +739,8 @@
           "enLabel": "Birch Marine Ply",
           "colorHex": "#D6BD98",
           "materialRole": "wood",
-          "finishNote": "13-ply birch core · Clear matte seal"
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201001101"
         },
         {
           "id": "walnut",
@@ -653,7 +748,8 @@
           "enLabel": "American Walnut",
           "colorHex": "#6E4B35",
           "materialRole": "wood",
-          "finishNote": "Matte hardwax oil · Cathedral woodgrain"
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201001102"
         },
         {
           "id": "matte_black",
@@ -661,7 +757,8 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "Fine-textured powder coat"
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201001103"
         }
       ],
       "defaultVariantId": "birch",
@@ -707,7 +804,8 @@
           "enLabel": "Birch & Frosted Glass",
           "colorHex": "#D6BD98",
           "materialRole": "glass",
-          "finishNote": "Birch plywood frame with frosted sliding glass"
+          "finishNote": "Birch plywood frame with frosted sliding glass",
+          "shopifyVariantId": "49201001201"
         },
         {
           "id": "walnut",
@@ -715,7 +813,8 @@
           "enLabel": "Walnut & Smoked Glass",
           "colorHex": "#6E4B35",
           "materialRole": "glass",
-          "finishNote": "Walnut frame with smoked sliding glass"
+          "finishNote": "Walnut frame with smoked sliding glass",
+          "shopifyVariantId": "49201001202"
         }
       ],
       "defaultVariantId": "birch",
@@ -761,7 +860,8 @@
           "enLabel": "Brushed Magnetic Steel",
           "colorHex": "#C9CDD1",
           "materialRole": "metal",
-          "finishNote": "Satin anodized architectural finish"
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201001301"
         },
         {
           "id": "matte_black",
@@ -769,7 +869,8 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "Fine-textured powder coat"
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201001302"
         },
         {
           "id": "warm_white",
@@ -777,7 +878,8 @@
           "enLabel": "Warm Ivory Coat",
           "colorHex": "#F2ECE1",
           "materialRole": "neutral",
-          "finishNote": "Soft matte eggshell powder coat"
+          "finishNote": "Soft matte eggshell powder coat",
+          "shopifyVariantId": "49201001303"
         }
       ],
       "defaultVariantId": "brushed_silver",
@@ -824,7 +926,8 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "Fine-textured powder coat"
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201001401"
         },
         {
           "id": "brushed_silver",
@@ -832,7 +935,8 @@
           "enLabel": "Brushed Silver Steel",
           "colorHex": "#C9CDD1",
           "materialRole": "metal",
-          "finishNote": "Satin anodized architectural finish"
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201001402"
         }
       ],
       "defaultVariantId": "matte_black",
@@ -880,7 +984,8 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "Fine-textured powder coat"
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201001501"
         },
         {
           "id": "brushed_silver",
@@ -888,7 +993,8 @@
           "enLabel": "Brushed Silver Steel",
           "colorHex": "#C9CDD1",
           "materialRole": "metal",
-          "finishNote": "Satin anodized architectural finish"
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201001502"
         }
       ],
       "defaultVariantId": "brushed_silver",
@@ -935,7 +1041,8 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "Fine-textured powder coat"
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201001601"
         },
         {
           "id": "warm_white",
@@ -943,7 +1050,8 @@
           "enLabel": "Warm Ivory Coat",
           "colorHex": "#F2ECE1",
           "materialRole": "neutral",
-          "finishNote": "Soft matte eggshell powder coat"
+          "finishNote": "Soft matte eggshell powder coat",
+          "shopifyVariantId": "49201001602"
         }
       ],
       "defaultVariantId": "warm_white",
@@ -972,11 +1080,11 @@
     },
     {
       "sku_id": "RND-PLT-MINI",
-      "name": "Ceramic Mini Olive",
-      "shortName": "Mini Plant",
-      "editorialLabel": "Ceramic Mini Olive",
+      "name": "Botanical Planter (Owned)",
+      "shortName": "Indoor Plant",
+      "editorialLabel": "Botanical Planter ( Decor)",
       "category": "mini_plant",
-      "dockTab": "hooks_smalls",
+      "dockTab": "life_props",
       "snapBehavior": "desk_surface",
       "anchorMode": "bottom",
       "dimensionsCm": {
@@ -1003,18 +1111,22 @@
         }
       ],
       "defaultVariantId": "terracotta",
-      "priceUsd": 24,
+      "priceUsd": 0,
       "mountType": "desktop",
       "compatibleWith": [
+        "desk_top",
         "overhead_shelf",
-        "monitor_riser",
-        "desk_top"
+        "cabinet_drawer",
+        "cabinet_glass",
+        "monitor_riser"
       ],
       "defaultPosition": {
         "x": 29,
         "y": 30
       },
-      "imageUrl": null
+      "imageUrl": null,
+      "isOwnedPlaceholder": true,
+      "isLifeProp": true
     },
     {
       "sku_id": "RND-TRY-01",
@@ -1037,7 +1149,8 @@
           "enLabel": "American Walnut",
           "colorHex": "#6E4B35",
           "materialRole": "wood",
-          "finishNote": "Matte hardwax oil · Cathedral woodgrain"
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201001801"
         },
         {
           "id": "matte_black",
@@ -1045,7 +1158,8 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "Fine-textured powder coat"
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201001802"
         }
       ],
       "defaultVariantId": "walnut",
@@ -1082,7 +1196,8 @@
           "enLabel": "American Walnut",
           "colorHex": "#6E4B35",
           "materialRole": "wood",
-          "finishNote": "Matte hardwax oil · Cathedral woodgrain"
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201001901"
         },
         {
           "id": "birch",
@@ -1090,7 +1205,8 @@
           "enLabel": "Birch Marine Ply",
           "colorHex": "#D6BD98",
           "materialRole": "wood",
-          "finishNote": "13-ply birch core · Clear matte seal"
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201001902"
         },
         {
           "id": "oak",
@@ -1098,7 +1214,8 @@
           "enLabel": "Nordic Light Oak",
           "colorHex": "#C7A47C",
           "materialRole": "wood",
-          "finishNote": "Open-pore clear coat · Linear grain"
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201001903"
         }
       ],
       "defaultVariantId": "walnut",
@@ -1129,7 +1246,7 @@
       "shortName": "27\" Display",
       "editorialLabel": "27\" Display (Owned)",
       "category": "monitor_display",
-      "dockTab": "desk_devices",
+      "dockTab": "life_props",
       "snapBehavior": "desk_surface",
       "anchorMode": "bottom",
       "dimensionsCm": {
@@ -1160,14 +1277,18 @@
       "isOwnedPlaceholder": true,
       "mountType": "desktop",
       "compatibleWith": [
-        "monitor_riser",
-        "desk_top"
+        "desk_top",
+        "overhead_shelf",
+        "cabinet_drawer",
+        "cabinet_glass",
+        "monitor_riser"
       ],
       "defaultPosition": {
         "x": 40,
         "y": 65
       },
-      "imageUrl": null
+      "imageUrl": null,
+      "isLifeProp": true
     },
     {
       "sku_id": "RND-LMP-WARM",
@@ -1190,7 +1311,8 @@
           "enLabel": "Matte Black Steel",
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
-          "finishNote": "Fine-textured powder coat"
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201002101"
         },
         {
           "id": "brushed_silver",
@@ -1198,7 +1320,8 @@
           "enLabel": "Brushed Silver Steel",
           "colorHex": "#C9CDD1",
           "materialRole": "metal",
-          "finishNote": "Satin anodized architectural finish"
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201002102"
         }
       ],
       "defaultVariantId": "matte_black",
@@ -1221,7 +1344,7 @@
       "shortName": "Marshall Speaker",
       "editorialLabel": "Marshall Speaker (Owned)",
       "category": "ambient_gear",
-      "dockTab": "desk_devices",
+      "dockTab": "life_props",
       "snapBehavior": "desk_surface",
       "anchorMode": "bottom",
       "dimensionsCm": {
@@ -1254,11 +1377,207 @@
       "compatibleWith": [
         "desk_top",
         "overhead_shelf",
+        "cabinet_drawer",
+        "cabinet_glass",
         "monitor_riser"
       ],
       "defaultPosition": {
         "x": 76,
         "y": 71
+      },
+      "imageUrl": null,
+      "isLifeProp": true
+    },
+    {
+      "sku_id": "RND-PROP-PS5",
+      "name": "PS5 Console (Owned)",
+      "shortName": "PS5 Console",
+      "editorialLabel": "PS5 Console (Owned Decor)",
+      "category": "life_prop",
+      "dockTab": "life_props",
+      "snapBehavior": "desk_surface",
+      "anchorMode": "bottom",
+      "dimensionsCm": {
+        "w": 11,
+        "d": 26,
+        "h": 39
+      },
+      "variants": [
+        {
+          "id": "warm_white",
+          "label": "Matte Shell White",
+          "enLabel": "Matte Shell White",
+          "colorHex": "#F3EFE6",
+          "materialRole": "owned",
+          "finishNote": "Owned console prop · Dual-shell tower"
+        },
+        {
+          "id": "matte_black",
+          "label": "Midnight Black Plate",
+          "enLabel": "Midnight Black Plate",
+          "colorHex": "#232422",
+          "materialRole": "owned",
+          "finishNote": "Owned console prop · Dark edition"
+        }
+      ],
+      "defaultVariantId": "warm_white",
+      "priceUsd": 0,
+      "isOwnedPlaceholder": true,
+      "isLifeProp": true,
+      "mountType": "desktop",
+      "compatibleWith": [
+        "desk_top",
+        "overhead_shelf",
+        "cabinet_drawer",
+        "cabinet_glass"
+      ],
+      "defaultPosition": {
+        "x": 74,
+        "y": 66
+      },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-PROP-PC",
+      "name": "ITX PC Tower (Owned)",
+      "shortName": "PC Tower",
+      "editorialLabel": "ITX PC Tower (Owned Decor)",
+      "category": "life_prop",
+      "dockTab": "life_props",
+      "snapBehavior": "desk_surface",
+      "anchorMode": "bottom",
+      "dimensionsCm": {
+        "w": 21,
+        "d": 38,
+        "h": 42
+      },
+      "variants": [
+        {
+          "id": "matte_black",
+          "label": "Anodized Slate Aluminum",
+          "enLabel": "Anodized Slate Aluminum",
+          "colorHex": "#252624",
+          "materialRole": "owned",
+          "finishNote": "Owned workstation prop · Walnut accent bar"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "Bead-Blasted Silver",
+          "enLabel": "Bead-Blasted Silver",
+          "colorHex": "#C8CCC9",
+          "materialRole": "owned",
+          "finishNote": "Owned workstation prop · SFF chassis"
+        }
+      ],
+      "defaultVariantId": "matte_black",
+      "priceUsd": 0,
+      "isOwnedPlaceholder": true,
+      "isLifeProp": true,
+      "mountType": "desktop",
+      "compatibleWith": [
+        "desk_top",
+        "overhead_shelf"
+      ],
+      "defaultPosition": {
+        "x": 78,
+        "y": 66
+      },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-PROP-TURNTABLE",
+      "name": "Hi-Fi Turntable (Owned)",
+      "shortName": "Turntable",
+      "editorialLabel": "Hi-Fi Turntable (Owned Decor)",
+      "category": "life_prop",
+      "dockTab": "life_props",
+      "snapBehavior": "desk_surface",
+      "anchorMode": "bottom",
+      "dimensionsCm": {
+        "w": 42,
+        "d": 32,
+        "h": 13
+      },
+      "variants": [
+        {
+          "id": "walnut",
+          "label": "Walnut Plinth",
+          "enLabel": "Walnut Plinth",
+          "colorHex": "#7A5236",
+          "materialRole": "owned",
+          "finishNote": "Owned analog turntable · Brushed platter"
+        },
+        {
+          "id": "matte_black",
+          "label": "Matte Black Plinth",
+          "enLabel": "Matte Black Plinth",
+          "colorHex": "#222321",
+          "materialRole": "owned",
+          "finishNote": "Owned analog turntable · Aluminum arm"
+        }
+      ],
+      "defaultVariantId": "walnut",
+      "priceUsd": 0,
+      "isOwnedPlaceholder": true,
+      "isLifeProp": true,
+      "mountType": "desktop",
+      "compatibleWith": [
+        "desk_top",
+        "overhead_shelf",
+        "cabinet_drawer"
+      ],
+      "defaultPosition": {
+        "x": 50,
+        "y": 66
+      },
+      "imageUrl": null
+    },
+    {
+      "sku_id": "RND-PROP-BOOKS",
+      "name": "Monograph Book Stack (Owned)",
+      "shortName": "Art Books",
+      "editorialLabel": "Monograph Books (Owned Decor)",
+      "category": "life_prop",
+      "dockTab": "life_props",
+      "snapBehavior": "desk_surface",
+      "anchorMode": "bottom",
+      "dimensionsCm": {
+        "w": 28,
+        "d": 22,
+        "h": 24
+      },
+      "variants": [
+        {
+          "id": "warm_linen",
+          "label": "Linen & Terracotta Spines",
+          "enLabel": "Linen & Terracotta Spines",
+          "colorHex": "#C77D5B",
+          "materialRole": "owned",
+          "finishNote": "Owned book collection · Architectural spines"
+        },
+        {
+          "id": "moss_neutral",
+          "label": "Moss & Stone Spines",
+          "enLabel": "Moss & Stone Spines",
+          "colorHex": "#71816E",
+          "materialRole": "owned",
+          "finishNote": "Owned book collection · Neutral gallery tones"
+        }
+      ],
+      "defaultVariantId": "warm_linen",
+      "priceUsd": 0,
+      "isOwnedPlaceholder": true,
+      "isLifeProp": true,
+      "mountType": "desktop",
+      "compatibleWith": [
+        "desk_top",
+        "overhead_shelf",
+        "cabinet_drawer",
+        "cabinet_glass"
+      ],
+      "defaultPosition": {
+        "x": 34,
+        "y": 50
       },
       "imageUrl": null
     }

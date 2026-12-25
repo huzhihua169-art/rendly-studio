@@ -3,11 +3,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import {
+  AlertTriangle,
   Grid3x3,
   Hand,
   Layers,
   Lightbulb,
   Move3d,
+  Plus,
   RotateCcw,
   Ruler,
   ZoomIn,
@@ -18,6 +20,8 @@ import { LeftGuidanceRail } from "@/components/studio-shell/LeftGuidanceRail";
 import { Elevation2DView } from "@/components/studio-shell/Elevation2DView";
 import { RightConfigPanel } from "@/components/studio-shell/RightConfigPanel";
 import { BottomComponentLibrary } from "@/components/studio-shell/BottomComponentLibrary";
+import { FloatingModuleInspector } from "@/components/studio-shell/FloatingModuleInspector";
+import { detectRoomCollisions, ROOM_SETUPS } from "@/lib/sandbox";
 import {
   computeBomSummary,
   useDeskStore,
@@ -73,6 +77,11 @@ const StudioCanvas = dynamic(
 );
 
 export function StudioWorkspace() {
+  const roomSetupId = useDeskStore((s) => s.roomSetupId);
+  const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
+  const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
+  const hasDesk = useDeskStore((s) => s.hasDesk);
+  const deskPhase = useDeskStore((s) => s.deskPhase);
   const viewDimension = useDeskStore((s) => s.viewDimension);
   const toggleViewDimension = useDeskStore((s) => s.toggleViewDimension);
   const cameraPreset = useDeskStore((s) => s.cameraPreset);
@@ -86,8 +95,11 @@ export function StudioWorkspace() {
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
   const deskFrameVariantId = useDeskStore((s) => s.deskFrameVariantId);
+  const mountMode = useDeskStore((s) => s.mountMode);
+  const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const wallBays = useDeskStore((s) => s.wallBays);
   const wallModules = useDeskStore((s) => s.wallModules);
+  const obstacles = useDeskStore((s) => s.obstacles);
   const placedItems = useDeskStore((s) => s.placedItems);
   const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
@@ -106,15 +118,30 @@ export function StudioWorkspace() {
   const setViewDimension = useDeskStore((s) => s.setViewDimension);
   const setStatusToast = useDeskStore((s) => s.setStatusToast);
   const clearStatusToast = useDeskStore((s) => s.clearStatusToast);
+  const applyRoomSetup = useDeskStore((s) => s.applyRoomSetup);
+  const addWallBay = useDeskStore((s) => s.addWallBay);
+  const hydrateFromQuery = useDeskStore((s) => s.hydrateFromQuery);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const threeReadyRef = useRef(false);
+  const hydratedQueryRef = useRef(false);
   const isClient = useSyncExternalStore(
     subscribeNoop,
     getClientMounted,
     getServerMounted
   );
   const webglAvailable = isClient ? detectWebGLSupport() : false;
+
+  // Restore shared room configuration if ?cfg=... is present in URL
+  useEffect(() => {
+    if (!isClient || hydratedQueryRef.current) return;
+    hydratedQueryRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const cfg = params.get("cfg");
+    if (cfg) {
+      hydrateFromQuery(cfg);
+    }
+  }, [isClient, hydrateFromQuery]);
 
   const handleFallbackTo2D = useCallback(
     (reason: string) => {
@@ -157,6 +184,8 @@ export function StudioWorkspace() {
   const bom = useMemo(
     () =>
       computeBomSummary({
+        hasDesk,
+        deskPhase,
         deskLength,
         deskDepthCm,
         deskTopVariantId,
@@ -166,6 +195,8 @@ export function StudioWorkspace() {
         placedItems,
       }),
     [
+      hasDesk,
+      deskPhase,
       deskLength,
       deskDepthCm,
       deskTopVariantId,
@@ -174,6 +205,21 @@ export function StudioWorkspace() {
       wallModules,
       placedItems,
     ]
+  );
+
+  const collision = useMemo(
+    () =>
+      detectRoomCollisions({
+        obstacles,
+        wallBays,
+        wallModules,
+        pillarHeightCm,
+        mountMode,
+        ceilingHeightCm,
+        hasDesk,
+        deskLength,
+      }),
+    [obstacles, wallBays, wallModules, pillarHeightCm, mountMode, ceilingHeightCm, hasDesk, deskLength]
   );
 
   const handleRoomUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -204,31 +250,49 @@ export function StudioWorkspace() {
         {/* Area 2: Left Guidance Column (~20% desktop width) */}
         <LeftGuidanceRail />
 
-        {/* Mobile/Tablet Compact Guidance Strip (<1024px) */}
-        <div className="lg:hidden px-4 py-2.5 border-b border-[#D8D2C7] bg-[#EAE6DD] flex items-center justify-between gap-3 shrink-0">
-          <div>
-            <div className="text-[16px] font-semibold text-[#282A27] leading-tight">
-              Rendly Studio
+        {/* Mobile/Tablet Compact Room Setups & Quick Actions Strip (<1024px) */}
+        <div className="lg:hidden px-4 py-2 border-b border-[#D8D2C7] bg-[#EAE6DD] space-y-2 shrink-0">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-[15px] font-semibold text-[#282A27] leading-tight">
+                Rendly Studio
+              </div>
+              <div className="text-[11px] text-[#77766F] tabular-nums">
+                {wallWidthCm}×{ceilingHeightCm}cm · {bom.totalPieces} pcs · ${bom.phase1TotalUsd.toLocaleString()}
+              </div>
             </div>
-            <div className="text-[11px] text-[#77766F] tabular-nums">
-              {deskLength}cm × {deskDepthCm}cm · {bom.totalPieces} components
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleViewDimension}
+                className="cursor-pointer px-2.5 py-1 rounded-[7px] border border-[#D8D2C7] bg-[#F6F3EC] text-[11px] font-medium text-[#282A27]"
+              >
+                {viewDimension === "2d" ? "3D View" : "Switch to 2D"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setBomDrawerOpen(true)}
+                className="cursor-pointer px-2.5 py-1 rounded-[7px] bg-[#34483A] text-[#F6F3EC] text-[11px] font-medium"
+              >
+                BOM ({bom.totalPieces})
+              </button>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={toggleViewDimension}
-              className="cursor-pointer px-3 py-1 rounded-[7px] border border-[#D8D2C7] bg-[#F6F3EC] text-[11.5px] font-medium text-[#282A27]"
-            >
-              {viewDimension === "2d" ? "3D View" : "Switch to 2D"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setBomDrawerOpen(true)}
-              className="cursor-pointer px-3 py-1 rounded-[7px] bg-[#34483A] text-[#F6F3EC] text-[11.5px] font-medium"
-            >
-              BOM ({bom.totalPieces})
-            </button>
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {ROOM_SETUPS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => applyRoomSetup(s.id)}
+                className={`cursor-pointer shrink-0 px-2.5 py-1 rounded-[7px] text-[11px] border transition-colors ${
+                  roomSetupId === s.id
+                    ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A] font-medium"
+                    : "bg-[#F6F3EC] text-[#282A27] border-[#D8D2C7]"
+                }`}
+              >
+                {s.name}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -253,19 +317,48 @@ export function StudioWorkspace() {
             />
           )}
 
-          {/* Exploded View illustrative notice */}
-          {viewDimension === "3d" &&
-            explodedView &&
-            !bomDrawerOpen &&
-            !posterModalOpen && (
-              <div className="pointer-events-none absolute top-3 left-3 z-20 px-2.5 py-1 rounded-[7px] border border-[#D8D2C7] bg-[#F6F3EC]/92 text-[10.5px] text-[#282A27] shadow-2xs">
-                Exploded View · Assembly separation (illustrative)
-              </div>
-            )}
+          {/* Contextual Floating Module / Obstacle / Prop Inspector */}
+          <FloatingModuleInspector />
 
-          {/* Minimal Stage Toast (top-right corner, clear of centered width label) */}
+          {/* Quick + Add Bay & Collision Alert Badges (Top-Left of Stage) */}
+          {!bomDrawerOpen && !posterModalOpen && (
+            <div className="absolute top-3 left-3 z-20 flex flex-col items-start gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => addWallBay(60)}
+                  className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-[7px] border border-[#D8D2C7] bg-[#F6F3EC]/94 text-[11px] font-medium text-[#282A27] hover:border-[#34483A] shadow-2xs transition-colors"
+                  title="Append a new 60cm modular wall bay"
+                >
+                  <Plus className="w-3 h-3 text-[#34483A]" />
+                  <span>Add Bay</span>
+                </button>
+                {viewDimension === "3d" && explodedView && (
+                  <span className="pointer-events-none px-2.5 py-1 rounded-[7px] border border-[#D8D2C7] bg-[#F6F3EC]/92 text-[10.5px] text-[#282A27] shadow-2xs">
+                    Exploded View
+                  </span>
+                )}
+              </div>
+
+              {collision.messages.length > 0 && (
+                <div
+                  data-collision-alert="true"
+                  className="pointer-events-none max-w-[270px] flex items-center gap-1.5 px-2.5 py-1 rounded-[7px] border border-[#B93829]/45 bg-[#FBF4F2]/96 text-[10.5px] font-medium text-[#9B2C20] shadow-xs"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#B93829]" />
+                  <span className="truncate">{collision.messages[0]}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Minimal Stage Toast (bottom-right corner, clear of Floating Inspector & camera pill) */}
           {statusToast && (
-            <div className="pointer-events-none absolute top-3 right-3 z-20 px-3 py-1.5 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[11px] shadow-sm whitespace-nowrap">
+            <div
+              className={`pointer-events-none absolute right-3 z-20 px-3 py-1.5 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[11px] shadow-sm whitespace-nowrap ${
+                viewDimension === "3d" ? "bottom-14" : "bottom-4"
+              }`}
+            >
               {statusToast}
             </div>
           )}
@@ -423,6 +516,7 @@ export function StudioWorkspace() {
           <RightConfigPanel
             totalPieces={bom.totalPieces}
             totalPriceUsd={bom.totalPriceUsd}
+            phase1TotalUsd={bom.phase1TotalUsd}
             onTriggerRoomUpload={() => fileInputRef.current?.click()}
           />
         </div>

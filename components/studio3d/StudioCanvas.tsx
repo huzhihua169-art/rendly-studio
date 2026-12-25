@@ -19,6 +19,7 @@ import {
   computeCadAnchors,
   DeskAssembly3D,
   DesktopItems3D,
+  RoomObstacles3D,
   SmartSnapGuides3D,
   WallTrackSystem3D,
 } from "@/components/studio3d/DeskAndWallModules3D";
@@ -28,8 +29,8 @@ const CAMERA_PRESETS: Record<
   CameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  hero: { pos: [0.36, 1.32, 4.18], target: [0, 1.06, -0.15] },
-  front: { pos: [0, 1.24, 4.22], target: [0, 1.06, -0.15] },
+  hero: { pos: [0.38, 1.36, 4.38], target: [0, 1.12, -0.15] },
+  front: { pos: [0, 1.28, 4.4], target: [0, 1.12, -0.15] },
   top: { pos: [0, 4.15, 0.25], target: [0, 0.78, -0.05] },
   detail: { pos: [0.85, 1.48, 1.55], target: [-0.24, 1.4, -0.25] },
   wide: { pos: [1.95, 1.72, 4.65], target: [0, 1.06, -0.12] },
@@ -193,10 +194,15 @@ function SnapshotCapturer() {
 
 function RoomBackdrop3D() {
   const roomPresetId = useDeskStore((s) => s.roomPresetId);
+  const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
+  const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
   const customRoomImageUrl = useDeskStore((s) => s.customRoomImageUrl);
   const customWallHex = useDeskStore((s) => s.customWallHex);
   const showEditGrid = useDeskStore((s) => s.showEditGrid);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
+
+  const wallW = wallWidthCm / 100;
+  const ceilH = ceilingHeightCm / 100;
 
   const preset = getRoomPreset(roomPresetId);
   const wallHex = customWallHex ?? preset.wallHex;
@@ -291,6 +297,23 @@ function RoomBackdrop3D() {
         </>
       )}
 
+      {/* Room Wall Span & Ceiling Elevation Boundary Guides */}
+      <Line
+        points={[
+          [-wallW / 2, 0.01, -0.445],
+          [-wallW / 2, ceilH, -0.445],
+          [wallW / 2, ceilH, -0.445],
+          [wallW / 2, 0.01, -0.445],
+        ]}
+        color="#BDB5A5"
+        lineWidth={1.1}
+        dashed
+        dashSize={0.08}
+        gapSize={0.05}
+        transparent
+        opacity={0.78}
+      />
+
       {/* Side corner wall & baseboard only in enclosed room presets */}
       {!isStudioBackdrop && (
         <>
@@ -381,6 +404,9 @@ function CadRulerProjector({
   const wallBays = useDeskStore((s) => s.wallBays);
   const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const mountMode = useDeskStore((s) => s.mountMode);
+  const hasDesk = useDeskStore((s) => s.hasDesk);
+  const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
+  const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
 
   const anchors = useMemo(
     () =>
@@ -389,9 +415,12 @@ function CadRulerProjector({
         deskDepthCm,
         wallBays,
         pillarHeightCm,
-        mountMode
+        mountMode,
+        hasDesk,
+        wallWidthCm,
+        ceilingHeightCm
       ),
-    [deskLength, deskDepthCm, wallBays, pillarHeightCm, mountMode]
+    [deskLength, deskDepthCm, wallBays, pillarHeightCm, mountMode, hasDesk, wallWidthCm, ceilingHeightCm]
   );
 
   useFrame(() => {
@@ -404,7 +433,7 @@ function CadRulerProjector({
       camera,
       size
     );
-    projectBadge(depthLabelRef.current, anchors.depthAnchor, active, camera, size);
+    projectBadge(depthLabelRef.current, anchors.depthAnchor, active && hasDesk, camera, size);
   });
 
   return null;
@@ -412,6 +441,11 @@ function CadRulerProjector({
 
 function DemandInvalidator() {
   const { invalidate } = useThree();
+  const roomSetupId = useDeskStore((s) => s.roomSetupId);
+  const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
+  const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
+  const hasDesk = useDeskStore((s) => s.hasDesk);
+  const deskPhase = useDeskStore((s) => s.deskPhase);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
@@ -420,6 +454,7 @@ function DemandInvalidator() {
   const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const wallBays = useDeskStore((s) => s.wallBays);
   const wallModules = useDeskStore((s) => s.wallModules);
+  const obstacles = useDeskStore((s) => s.obstacles);
   const placedItems = useDeskStore((s) => s.placedItems);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const explodedView = useDeskStore((s) => s.explodedView);
@@ -437,6 +472,11 @@ function DemandInvalidator() {
     invalidate();
   }, [
     invalidate,
+    roomSetupId,
+    wallWidthCm,
+    ceilingHeightCm,
+    hasDesk,
+    deskPhase,
     deskLength,
     deskDepthCm,
     deskTopVariantId,
@@ -445,6 +485,7 @@ function DemandInvalidator() {
     pillarHeightCm,
     wallBays,
     wallModules,
+    obstacles,
     placedItems,
     selectedTarget,
     explodedView,
@@ -499,6 +540,9 @@ export function StudioCanvas({
   const wallBays = useDeskStore((s) => s.wallBays);
   const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const mountMode = useDeskStore((s) => s.mountMode);
+  const hasDesk = useDeskStore((s) => s.hasDesk);
+  const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
+  const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
 
   const widthLabelRef = useRef<HTMLDivElement>(null);
   const heightLabelRef = useRef<HTMLDivElement>(null);
@@ -513,9 +557,12 @@ export function StudioCanvas({
         deskDepthCm,
         wallBays,
         pillarHeightCm,
-        mountMode
+        mountMode,
+        hasDesk,
+        wallWidthCm,
+        ceilingHeightCm
       ),
-    [deskLength, deskDepthCm, wallBays, pillarHeightCm, mountMode]
+    [deskLength, deskDepthCm, wallBays, pillarHeightCm, mountMode, hasDesk, wallWidthCm, ceilingHeightCm]
   );
   const rulersVisible = showRulers && !posterModalOpen && !bomDrawerOpen;
 
@@ -600,6 +647,7 @@ export function StudioCanvas({
 
           <MaterialsProvider>
             <RoomBackdrop3D />
+            <RoomObstacles3D />
             <DeskAssembly3D />
             <WallTrackSystem3D />
             <DesktopItems3D />

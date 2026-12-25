@@ -7,6 +7,7 @@ import { SupplyTracePanel } from "@/components/SupplyTracePanel";
 import { computeBomSummary, useDeskStore } from "@/store/useDeskStore";
 
 export default function AdminSupplyPage() {
+  const hasDesk = useDeskStore((s) => s.hasDesk);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
@@ -26,6 +27,7 @@ export default function AdminSupplyPage() {
   const bom = useMemo(
     () =>
       computeBomSummary({
+        hasDesk,
         deskLength,
         deskDepthCm,
         deskTopVariantId,
@@ -35,6 +37,7 @@ export default function AdminSupplyPage() {
         placedItems,
       }),
     [
+      hasDesk,
       deskLength,
       deskDepthCm,
       deskTopVariantId,
@@ -103,7 +106,7 @@ export default function AdminSupplyPage() {
 
         <div className="flex items-center gap-2 text-[12px] tabular-nums">
           <span className="px-2.5 py-1 rounded-[7px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#282A27]">
-            {deskLength}×{deskDepthCm}cm · {wallBays.map((b) => b.widthCm).join("+")}cm 轨道
+            {hasDesk ? `${deskLength}×${deskDepthCm}cm` : "无桌墙面"} · {wallBays.map((b) => b.widthCm).join("+") || "0"}cm 轨道
           </span>
           <span className="px-2.5 py-1 rounded-[7px] bg-[#34483A] text-[#F6F3EC] font-medium">
             {bom.totalPieces} 件 · 前台参考价 ${bom.totalPriceUsd.toLocaleString()}

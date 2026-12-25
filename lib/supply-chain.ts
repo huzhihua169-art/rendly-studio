@@ -1,4 +1,4 @@
-import type { MetalFinishId, WoodFinishId } from "@/types/catalog";
+import type { BuyPhase, MetalFinishId, WoodFinishId } from "@/types/catalog";
 
 export type WallModuleType =
   | "shelf"
@@ -8,11 +8,12 @@ export type WallModuleType =
 
 export interface WallModule {
   id: string;
-  bayIndex: number; // 0, 1, 2
+  bayIndex: number; // 0, 1, 2...
   type: WallModuleType;
-  yCm: number; // Height from floor in cm (desk surface is 75cm; wall bays sit 102..205cm)
+  yCm: number; // Height from floor in cm
   finishId?: WoodFinishId | MetalFinishId | "warm_white";
   isOpen?: boolean; // Interactive drawer slide / glass cabinet door state in 3D
+  buyPhase?: BuyPhase;
 }
 
 export interface WallBaySpec {
@@ -21,7 +22,7 @@ export interface WallBaySpec {
 
 export type MountMode = "wall_track" | "floor_tension";
 export type PillarHeightCm = 90 | 120 | 150 | 180 | 200;
-export type DeskSpanCm = 160 | 180 | 210 | 220;
+export type DeskSpanCm = 120 | 160 | 180 | 210 | 220;
 
 export interface AiRecommendationOption {
   id: string;
@@ -227,6 +228,7 @@ export function solveAiRoomRecommendations(
  */
 export function computeSupplyChainTrace(params: {
   deskLength: DeskSpanCm;
+  hasDesk?: boolean;
   woodFinish: WoodFinishId;
   metalFinish: MetalFinishId;
   mountMode: MountMode;
@@ -374,26 +376,28 @@ export function computeSupplyChainTrace(params: {
     );
   }
 
-  // 4. 桌面主体与配套 -> 铝创/Rendly 基础桌搭线
-  customLines.push({
-    skuName: `${params.deskLength}cm 实木/海洋板长桌面（${woodLabel}）`,
-    factoryRef: "铝创书桌板系 / Rendly 定制长桌板",
-    quantity: 1,
-    unitNote: "张",
-    priceDisplay:
-      params.deskLength <= 180
-        ? "铝创书桌板组件列表 ¥66 红包价（定制整板待核价）"
-        : "超长定制规格（需向工厂确认发货包装与报价）",
-    offerUrl: "https://shop01i188810v095.1688.com/",
-  });
-  customLines.push({
-    skuName: `双人承重金属桌架（${params.metalFinish === "matte_black" ? "哑光黑" : "拉丝银"}）`,
-    factoryRef: "铝创铝型材工作台架系",
-    quantity: 1,
-    unitNote: "套",
-    priceDisplay: "待补采详细报价",
-    offerUrl: "https://shop01i188810v095.1688.com/",
-  });
+  // 4. 桌面主体与配套 -> 铝创/Rendly 基础桌搭线（仅含桌配置输出）
+  if (params.hasDesk !== false) {
+    customLines.push({
+      skuName: `${params.deskLength}cm 实木/海洋板长桌面（${woodLabel}）`,
+      factoryRef: "铝创书桌板系 / Rendly 定制长桌板",
+      quantity: 1,
+      unitNote: "张",
+      priceDisplay:
+        params.deskLength <= 180
+          ? "铝创书桌板组件列表 ¥66 红包价（定制整板待核价）"
+          : "超长定制规格（需向工厂确认发货包装与报价）",
+      offerUrl: "https://shop01i188810v095.1688.com/",
+    });
+    customLines.push({
+      skuName: `双人承重金属桌架（${params.metalFinish === "matte_black" ? "哑光黑" : "拉丝银"}）`,
+      factoryRef: "铝创铝型材工作台架系",
+      quantity: 1,
+      unitNote: "套",
+      priceDisplay: "待补采详细报价",
+      offerUrl: "https://shop01i188810v095.1688.com/",
+    });
+  }
   if (params.hasRiser) {
     luchuangLines.push({
       skuName: "120cm 桌面增高架（通用【平板】改造）",
@@ -416,14 +420,17 @@ export function computeSupplyChainTrace(params: {
   }
 
   // 5. 生成千单千面双语安装步骤
-  const installSteps: SupplyChainTraceReport["installSteps"] = [
-    {
-      step: 1,
-      title: "Assemble Desk Frame & Timber Top · 组装承重桌架与桌面",
-      detail: `先将 ${params.deskLength}cm 桌面平铺地面保护垫上，用内六角扳手锁紧金属桌架并调平底脚防晃垫。`,
-      hardwareNote: `桌架主机 ×1 · ${params.metalFinish === "matte_black" ? "哑黑" : "拉丝银"}`,
-    },
-  ];
+  const installSteps: SupplyChainTraceReport["installSteps"] =
+    params.hasDesk !== false
+      ? [
+          {
+            step: 1,
+            title: "Assemble Desk Frame & Timber Top · 组装承重桌架与桌面",
+            detail: `先将 ${params.deskLength}cm 桌面平铺地面保护垫上，用内六角扳手锁紧金属桌架并调平底脚防晃垫。`,
+            hardwareNote: `桌架主机 ×1 · ${params.metalFinish === "matte_black" ? "哑黑" : "拉丝银"}`,
+          },
+        ]
+      : [];
 
   if (pillarCount > 0) {
     installSteps.push({

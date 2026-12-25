@@ -1,4 +1,10 @@
 import { catalogItemsBySku } from "@/lib/catalog";
+import {
+  clampModuleYCm,
+  computeBayBoundsCm,
+  OBSTACLE_TEMPLATES,
+  snap5Cm,
+} from "@/lib/sandbox";
 import type { MountMode, WallBaySpec, WallModule } from "@/lib/supply-chain";
 import type { PlacedItem } from "@/store/useDeskStore";
 
@@ -73,9 +79,17 @@ export function assessWallModuleCompatibility(params: {
   mountMode: MountMode;
   placedItems: PlacedItem[];
   deskLength: number;
+  hasDesk?: boolean;
 }): CompatibilityAssessment {
-  const { mod, wallBays, wallModules, mountMode, placedItems, deskLength } =
-    params;
+  const {
+    mod,
+    wallBays,
+    wallModules,
+    mountMode,
+    placedItems,
+    deskLength,
+    hasDesk = true,
+  } = params;
   const bay = wallBays[mod.bayIndex];
 
   const connectionType =
@@ -122,7 +136,7 @@ export function assessWallModuleCompatibility(params: {
   const minClearanceY =
     mod.type === "drawer_cabinet" || mod.type === "glass_cabinet" ? 138 : 126;
 
-  if (hasMonitorOverlap && mod.yCm < minClearanceY) {
+  if (hasDesk && hasMonitorOverlap && mod.yCm < minClearanceY) {
     return {
       status: "incompatible",
       label: "Incompatible",
@@ -232,6 +246,16 @@ export function assessPlacedItemCompatibility(params: {
     };
   }
 
+  if (item.mountZone === "shelf") {
+    return {
+      status: "confirmed",
+      label: "Confirmed",
+      reason: "Resting flush on wall track shelf / credenza surface.",
+      connectionType: "Wall shelf surface placement",
+      installationMethod: "Balanced within shelf load rating (25kg/bay)",
+    };
+  }
+
   if (Math.abs(item.xCm) + w / 2 > deskLength / 2 + 2) {
     return {
       status: "incompatible",
@@ -277,8 +301,15 @@ export function assessPlacedItemCompatibility(params: {
 
 export interface DragSnapEvaluation {
   valid: boolean;
-  kind: "wall_module" | "pegboard_accessory" | "desktop" | "base";
+  kind:
+    | "wall_module"
+    | "pegboard_accessory"
+    | "desktop"
+    | "shelf_prop"
+    | "obstacle"
+    | "base";
   bayIndex: number;
+  wallModuleId?: string;
   xCm: number;
   zCm: number;
   yCm: number;
@@ -297,6 +328,9 @@ export function evaluateStageDropTarget(params: {
   deskDepthCm: number;
   wallBays: WallBaySpec[];
   wallModules: WallModule[];
+  hasDesk?: boolean;
+  wallWidthCm?: number;
+  ceilingHeightCm?: number;
 }): DragSnapEvaluation {
   const {
     skuId,
@@ -306,7 +340,43 @@ export function evaluateStageDropTarget(params: {
     deskDepthCm,
     wallBays,
     wallModules,
+    hasDesk = true,
+    wallWidthCm = 240,
+    ceilingHeightCm = 260,
   } = params;
+
+  if (skuId.startsWith("obstacle:")) {
+    const obsType = skuId.replace("obstacle:", "");
+    const tpl =
+      OBSTACLE_TEMPLATES.find((o) => o.type === obsType) ?? OBSTACLE_TEMPLATES[0];
+    const xCm = snap5Cm((normX - 0.5) * wallWidthCm);
+    const maxOffset = Math.max(20, wallWidthCm / 2 - tpl.defaultWidthCm / 2);
+    const clampedX = Math.max(-maxOffset, Math.min(maxOffset, xCm));
+    const yCm =
+      tpl.type === "door"
+        ? 0
+        : Math.max(
+            0,
+            Math.min(
+              ceilingHeightCm - tpl.defaultHeightCm,
+              snap5Cm((1 - normY) * ceilingHeightCm - tpl.defaultHeightCm / 2)
+            )
+          );
+    return {
+      valid: true,
+      kind: "obstacle",
+      bayIndex: 0,
+      xCm: clampedX,
+      zCm: -44,
+      yCm,
+      widthCm: tpl.defaultWidthCm,
+      depthCm: 10,
+      heightCm: tpl.defaultHeightCm,
+      targetLabel: `Place ${tpl.shortLabel} (${clampedX >= 0 ? `+${clampedX}` : clampedX}cm)`,
+      reason: `Architectural opening checks live collision against pillars, shelves, and desk.`,
+    };
+  }
+
   const cat = catalogItemsBySku[skuId];
   const dims = cat?.dimensionsCm ?? { w: 20, d: 20, h: 16 };
 
@@ -348,8 +418,8 @@ export function evaluateStageDropTarget(params: {
         widthCm: dims.w,
         depthCm: dims.d,
         heightCm: dims.h,
-        targetLabel: "Blocked · No wall bays",
-        reason: "Enable Wall Track bays in configuration panel first.",
+        targetLabel: "No Bays · Click + Add Bay",
+        reason: "Add at least one 60cm/80cm track bay first.",
       };
     }
 
@@ -358,21 +428,24 @@ export function evaluateStageDropTarget(params: {
       Math.max(0, Math.floor(normX * wallBays.length))
     );
     const bay = wallBays[bayIndex];
-    const totalTrackCm = wallBays.reduce((a, b) => a + b.widthCm, 0);
-    let bayCenterXCm = -totalTrackCm / 2;
-    for (let i = 0; i <= bayIndex; i += 1) {
-      bayCenterXCm += i < bayIndex ? wallBays[i].widthCm : wallBays[i].widthCm / 2;
-    }
+    const { bays } = computeBayBoundsCm(wallBays);
+    const bayCenterXCm = bays[bayIndex]?.centerCm ?? 0;
 
-    // Choose non-overlapping vertical slot height within target bay
-    const desiredY = Math.round(186 - normY * 52);
+    // 5cm vertical magnetic snap
+    const rawYCm = clampModuleYCm(Math.round((1 - normY) * ceilingHeightCm), {
+      hasDesk,
+      ceilingHeightCm,
+    });
     const occupiedYs = wallModules
       .filter((m) => m.bayIndex === bayIndex)
       .map((m) => m.yCm);
-    const candidates = [desiredY, 174, 146, 186, 136, 160];
+    const candidates = [rawYCm, 175, 145, 185, 120, 55, 160];
     const yCm =
-      candidates.find((cy) => occupiedYs.every((oy) => Math.abs(oy - cy) >= 24)) ??
-      Math.max(134, Math.min(188, desiredY));
+      candidates.find(
+        (cy) =>
+          (hasDesk ? cy >= 105 : cy >= 35) &&
+          occupiedYs.every((oy) => Math.abs(oy - cy) >= 20)
+      ) ?? rawYCm;
 
     if (cat.category === "pegboard" && bay.widthCm < 80) {
       return {
@@ -400,8 +473,8 @@ export function evaluateStageDropTarget(params: {
       widthCm: bay.widthCm,
       depthCm: dims.d,
       heightCm: dims.h,
-      targetLabel: `Snap to Bay ${bayIndex + 1} (${bay.widthCm}cm)`,
-      reason: `Attaches cleanly inside Bay ${bayIndex + 1} slotted rails.`,
+      targetLabel: `Snap to Bay ${bayIndex + 1} · ${yCm}cm`,
+      reason: `Attaches on 5cm rail increment inside Bay ${bayIndex + 1} (${bay.widthCm}cm).`,
     };
   }
 
@@ -417,7 +490,7 @@ export function evaluateStageDropTarget(params: {
         bayIndex: 0,
         xCm: 0,
         zCm: -36,
-        yCm: 146,
+        yCm: 145,
         widthCm: dims.w,
         depthCm: dims.d,
         heightCm: dims.h,
@@ -425,12 +498,8 @@ export function evaluateStageDropTarget(params: {
         reason: "Requires an 80×40cm Pegboard installed in wall tracks.",
       };
     }
-    const totalTrackCm = wallBays.reduce((a, b) => a + b.widthCm, 0);
-    let pegX = -totalTrackCm / 2;
-    for (let i = 0; i <= pegMod.bayIndex; i += 1) {
-      pegX +=
-        i < pegMod.bayIndex ? wallBays[i].widthCm : wallBays[i].widthCm / 2;
-    }
+    const { bays } = computeBayBoundsCm(wallBays);
+    const pegX = bays[pegMod.bayIndex]?.centerCm ?? 0;
     return {
       valid: true,
       kind: "pegboard_accessory",
@@ -446,18 +515,87 @@ export function evaluateStageDropTarget(params: {
     };
   }
 
-  // Desktop freestanding placement
-  const rawXCm = Math.round((normX - 0.5) * (deskLength + 34));
+  // Shelf surface placement (when dragged high or when desk is disabled)
+  const shelfHosts = wallModules.filter(
+    (m) => m.type === "shelf" || m.type === "drawer_cabinet"
+  );
+  if ((!hasDesk || normY < 0.56) && shelfHosts.length > 0 && wallBays.length > 0) {
+    const { bays } = computeBayBoundsCm(wallBays);
+    const pointerXCm = (normX - 0.5) * wallWidthCm;
+    const pointerYCm = (1 - normY) * ceilingHeightCm;
+    let bestMod = shelfHosts[0];
+    let bestDist = Infinity;
+    for (const m of shelfHosts) {
+      const b = bays[m.bayIndex];
+      if (!b) continue;
+      const dist = Math.hypot(pointerXCm - b.centerCm, pointerYCm - m.yCm);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestMod = m;
+      }
+    }
+    const hostBay = bays[bestMod.bayIndex];
+    if (hostBay) {
+      const snappedX = snap5Cm(
+        Math.max(
+          hostBay.leftCm + 14,
+          Math.min(hostBay.rightCm - 14, pointerXCm)
+        )
+      );
+      const surfaceY =
+        bestMod.type === "drawer_cabinet" ? bestMod.yCm + 15 : bestMod.yCm;
+      return {
+        valid: true,
+        kind: "shelf_prop",
+        bayIndex: bestMod.bayIndex,
+        wallModuleId: bestMod.id,
+        xCm: snappedX,
+        zCm: -30,
+        yCm: surfaceY,
+        widthCm: dims.w,
+        depthCm: dims.d,
+        heightCm: dims.h,
+        targetLabel: `Snap to Bay ${bestMod.bayIndex + 1} Shelf (${surfaceY}cm)`,
+        reason: `Places ${cat?.shortName ?? "prop"} cleanly onto Bay ${bestMod.bayIndex + 1} shelf.`,
+      };
+    }
+  }
+
+  if (!hasDesk) {
+    return {
+      valid: false,
+      kind: "shelf_prop",
+      bayIndex: 0,
+      xCm: 0,
+      zCm: -30,
+      yCm: 110,
+      widthCm: dims.w,
+      depthCm: dims.d,
+      heightCm: dims.h,
+      targetLabel: "Needs a Shelf or Desk",
+      reason: "Enable a desk or add a shelf bay first to place props.",
+    };
+  }
+
+  // Desktop freestanding placement with 5cm snap
+  const rawXCm = snap5Cm((normX - 0.5) * (deskLength + 34));
   const rawZCm =
     cat?.category === "monitor_riser" || cat?.category === "monitor_display"
       ? -15
-      : Math.round(Math.max(-deskDepthCm * 0.34, Math.min(deskDepthCm * 0.34, (normY - 0.6) * 40)));
+      : snap5Cm(
+          Math.max(
+            -deskDepthCm * 0.34,
+            Math.min(deskDepthCm * 0.34, (normY - 0.6) * 40)
+          )
+        );
   const halfSpan = deskLength / 2;
   const itemHalfW = dims.w / 2;
   const valid = Math.abs(rawXCm) + Math.min(itemHalfW, 18) <= halfSpan + 2;
-  const snappedX = Math.max(
-    -Math.round(halfSpan - Math.min(itemHalfW, 16)),
-    Math.min(Math.round(halfSpan - Math.min(itemHalfW, 16)), rawXCm)
+  const snappedX = snap5Cm(
+    Math.max(
+      -Math.round(halfSpan - Math.min(itemHalfW, 14)),
+      Math.min(Math.round(halfSpan - Math.min(itemHalfW, 14)), rawXCm)
+    )
   );
 
   return {
@@ -474,7 +612,7 @@ export function evaluateStageDropTarget(params: {
       ? `Snap to Desktop (${snappedX >= 0 ? `+${snappedX}` : snappedX}cm)`
       : `Incompatible · Overhangs ${deskLength}cm Top`,
     reason: valid
-      ? `Snaps flush onto ${deskLength}×${deskDepthCm}cm desktop surface.`
+      ? `Snaps in 5cm increments onto ${deskLength}×${deskDepthCm}cm desktop.`
       : `Position exceeds ${deskLength}cm desktop width boundary.`,
   };
 }

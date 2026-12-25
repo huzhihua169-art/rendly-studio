@@ -14,9 +14,11 @@ export const catalogItemsBySku: Record<string, CatalogItem> = Object.fromEntries
 
 export const DOCK_TABS: { id: DockTabId; label: string }[] = [
   { id: "pillars_frames", label: "Pillars & Frames" },
-  { id: "shelves_boards", label: "Shelves & Pegboards" },
-  { id: "hooks_smalls", label: "Hooks & Smalls" },
-  { id: "desk_devices", label: "Desk Gear & Lighting" },
+  { id: "shelves_boards", label: "Shelves & Cabinets" },
+  { id: "hooks_smalls", label: "Hooks & Lighting" },
+  { id: "desk_devices", label: "Desk Gear" },
+  { id: "life_props", label: "Life Props (Free)" },
+  { id: "room_elements", label: "Room Elements" },
 ];
 
 export function getVariant(item: CatalogItem, variantId: string) {

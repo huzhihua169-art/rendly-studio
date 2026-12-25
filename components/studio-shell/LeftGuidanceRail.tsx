@@ -2,234 +2,239 @@
 
 import React from "react";
 import { Box, Square } from "lucide-react";
+import { ROOM_SETUPS } from "@/lib/sandbox";
 import { useDeskStore } from "@/store/useDeskStore";
 
 export function LeftGuidanceRail() {
+  const roomSetupId = useDeskStore((s) => s.roomSetupId);
+  const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
+  const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
+  const hasDesk = useDeskStore((s) => s.hasDesk);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const viewDimension = useDeskStore((s) => s.viewDimension);
   const toggleViewDimension = useDeskStore((s) => s.toggleViewDimension);
   const placedItems = useDeskStore((s) => s.placedItems);
   const wallBays = useDeskStore((s) => s.wallBays);
-  const setStudioMode = useDeskStore((s) => s.setStudioMode);
-  const setBomDrawerOpen = useDeskStore((s) => s.setBomDrawerOpen);
+  const obstacles = useDeskStore((s) => s.obstacles);
+  const applyRoomSetup = useDeskStore((s) => s.applyRoomSetup);
 
   const hasMonitor = placedItems.some((p) => p.skuId === "RND-OWN-MONITOR");
   const hasRiser = placedItems.some((p) => p.skuId === "RND-RSR-120");
   const hasLamp = placedItems.some((p) => p.skuId === "RND-LMP-WARM");
   const hasSpeaker = placedItems.some((p) => p.skuId === "RND-OWN-MARSHALL");
 
-  const svgDeskW = Math.round((deskLength / 220) * 140);
-  const svgDeskX = (180 - svgDeskW) / 2;
-  const svgDeskH = Math.round((deskDepthCm / 76) * 48);
+  const spanCm = hasDesk
+    ? deskLength
+    : Math.max(120, wallBays.reduce((a, b) => a + b.widthCm, 0));
+  const svgSpanW = Math.round((Math.min(wallWidthCm, Math.max(120, spanCm)) / Math.max(220, wallWidthCm)) * 144);
+  const svgSpanX = (180 - svgSpanW) / 2;
+  const svgDeskH = Math.round((deskDepthCm / 76) * 44);
+  const totalBayCm = wallBays.reduce((a, b) => a + b.widthCm, 0);
 
   return (
     <aside
       aria-label="Workspace Guidance"
-      className="hidden lg:flex lg:flex-col justify-between w-[238px] xl:w-[272px] shrink-0 px-6 xl:px-7 py-6 bg-[#EAE6DD] select-none"
+      className="hidden lg:flex lg:flex-col justify-between w-[244px] xl:w-[276px] shrink-0 px-5 xl:px-6 py-5 bg-[#EAE6DD] select-none overflow-y-auto editorial-scroll"
     >
-      {/* Top Editorial Guidance */}
+      {/* Top Editorial Identity & Room-First Starting Setups */}
       <div>
-        <h1 className="text-[34px] xl:text-[42px] leading-[1.03] font-semibold tracking-[-0.025em] text-[#282A27]">
+        <h1 className="text-[32px] xl:text-[38px] leading-[1.03] font-semibold tracking-[-0.025em] text-[#282A27]">
           Rendly
           <br />
           Studio
         </h1>
-        <p className="mt-3 text-[13px] xl:text-[13.5px] leading-[1.45] text-[#282A27]/85 max-w-[210px]">
-          Design your ideal workspace, piece by piece.
+        <p className="mt-2.5 text-[12.5px] leading-[1.45] text-[#282A27]/85 max-w-[220px]">
+          Modular room sandbox. Snap walls, bays, and owned gear together.
         </p>
 
-        <div className="w-7 h-px bg-[#282A27]/35 my-4" />
+        <div className="w-7 h-px bg-[#282A27]/30 my-3.5" />
 
-        <ol className="space-y-2.5 text-[12px] text-[#282A27]">
-          <li>
-            <button
-              type="button"
-              onClick={() => setStudioMode("ai_design")}
-              className="cursor-pointer flex items-baseline gap-3 text-left hover:text-[#34483A] transition-colors"
-            >
-              <span className="font-medium text-[#77766F] tabular-nums w-5 shrink-0">
-                01
-              </span>
-              <span>Plan your space</span>
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              onClick={() => setStudioMode("build")}
-              className="cursor-pointer flex items-baseline gap-3 text-left hover:text-[#34483A] transition-colors"
-            >
-              <span className="font-medium text-[#77766F] tabular-nums w-5 shrink-0">
-                02
-              </span>
-              <span>Customize your setup</span>
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              onClick={() => setBomDrawerOpen(true)}
-              className="cursor-pointer flex items-baseline gap-3 text-left hover:text-[#34483A] transition-colors leading-snug"
-            >
-              <span className="font-medium text-[#77766F] tabular-nums w-5 shrink-0">
-                03
-              </span>
-              <span>Get a complete bill of materials</span>
-            </button>
-          </li>
-        </ol>
+        <div className="text-[10px] tracking-[0.14em] uppercase text-[#77766F] font-medium mb-2">
+          Starting Setups
+        </div>
+
+        <div className="space-y-1.5" role="group" aria-label="Starting Room Setups">
+          {ROOM_SETUPS.map((setup) => {
+            const active = roomSetupId === setup.id;
+            return (
+              <button
+                key={setup.id}
+                type="button"
+                data-setup-id={setup.id}
+                onClick={() => applyRoomSetup(setup.id)}
+                className={`cursor-pointer w-full rounded-[9px] border px-3 py-2 text-left transition-all duration-150 ${
+                  active
+                    ? "border-[#34483A] bg-[#F6F3EC] shadow-2xs"
+                    : "border-[#D8D2C7]/85 bg-[#F6F3EC]/45 hover:bg-[#F6F3EC]/85 hover:border-[#71816E]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-medium text-[#282A27] truncate">
+                    {setup.name}
+                  </span>
+                  <span className="flex items-center gap-1 shrink-0">
+                    {setup.id === "gaming_work" && (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-[#C77D5B]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span
+                      className={`text-[9.5px] px-1.5 py-0.5 rounded-[5px] tabular-nums ${
+                        active
+                          ? "bg-[#34483A] text-[#F6F3EC]"
+                          : "bg-[#E4DED2] text-[#77766F]"
+                      }`}
+                    >
+                      {setup.badge}
+                    </span>
+                  </span>
+                </div>
+                <div className="mt-0.5 text-[10.5px] text-[#77766F] truncate tabular-nums">
+                  {setup.tagline}
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Bottom Live Top-View Architectural Card & 2D Toggle */}
-      <div className="space-y-3 pt-4">
+      {/* Bottom Live Top-View Architectural Blueprint & 2D/3D Switch */}
+      <div className="space-y-2.5 pt-4">
         <div
           aria-label="Synchronized top view footprint"
           className="rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] p-3 shadow-xs"
         >
+          <div className="flex items-center justify-between text-[9.5px] text-[#77766F] mb-1 tabular-nums">
+            <span>Wall {wallWidthCm}×{ceilingHeightCm}cm</span>
+            <span>{obstacles.length > 0 ? `${obstacles.length} openings` : `${wallBays.length} bays`}</span>
+          </div>
           <svg
-            viewBox="0 0 210 116"
+            viewBox="0 0 210 110"
             className="w-full h-auto"
             role="img"
-            aria-label={`Top-view desk footprint ${deskLength}cm by ${deskDepthCm}cm`}
+            aria-label={`Top-view blueprint ${wallWidthCm}cm wall`}
           >
-            {/* Width dimension line */}
+            {/* Wall width dimension line */}
             <line
-              x1={svgDeskX}
-              y1="18"
-              x2={svgDeskX + svgDeskW}
-              y2="18"
-              stroke="#77766F"
-              strokeWidth="0.9"
-            />
-            <line
-              x1={svgDeskX}
-              y1="14"
-              x2={svgDeskX}
-              y2="22"
-              stroke="#77766F"
-              strokeWidth="0.9"
-            />
-            <line
-              x1={svgDeskX + svgDeskW}
-              y1="14"
-              x2={svgDeskX + svgDeskW}
-              y2="22"
+              x1={svgSpanX}
+              y1="16"
+              x2={svgSpanX + svgSpanW}
+              y2="16"
               stroke="#77766F"
               strokeWidth="0.9"
             />
             <text
               x="90"
-              y="12"
+              y="11"
               textAnchor="middle"
               fill="#282A27"
-              fontSize="10"
+              fontSize="9.5"
               fontWeight="500"
               fontFamily="var(--font-poppins), sans-serif"
             >
-              {deskLength}cm
+              {hasDesk ? `${deskLength}cm Desk` : `${totalBayCm}cm Track`}
             </text>
 
-            {/* Wall bays track indicators along top edge */}
+            {/* Wall bays track bar */}
             {wallBays.length > 0 && (
               <line
-                x1={Math.max(svgDeskX + 4, 24)}
-                y1="26"
-                x2={Math.min(svgDeskX + svgDeskW - 4, 156)}
-                y2="26"
+                x1={Math.max(svgSpanX, 20)}
+                y1="24"
+                x2={Math.min(svgSpanX + svgSpanW, 160)}
+                y2="24"
                 stroke="#34483A"
-                strokeWidth="1.5"
+                strokeWidth="2"
                 strokeDasharray="3 2"
               />
             )}
 
-            {/* Main desk rectangle (synced live to width and depth) */}
-            <rect
-              x={svgDeskX}
-              y="30"
-              width={svgDeskW}
-              height={svgDeskH}
-              rx="2"
-              fill="#EAE6DD"
-              stroke="#282A27"
-              strokeWidth="1"
-            />
-
-            {/* Monitor riser footprint */}
-            {hasRiser && (
+            {/* Footprint rectangle (desk or wall credenza depth) */}
+            {hasDesk ? (
+              <>
+                <rect
+                  x={svgSpanX}
+                  y="28"
+                  width={svgSpanW}
+                  height={svgDeskH}
+                  rx="2"
+                  fill="#EAE6DD"
+                  stroke="#282A27"
+                  strokeWidth="1"
+                />
+                {hasRiser && (
+                  <rect
+                    x={90 - Math.min(34, svgSpanW * 0.28)}
+                    y="32"
+                    width={Math.min(68, svgSpanW * 0.56)}
+                    height="12"
+                    rx="1.5"
+                    fill="#F6F3EC"
+                    stroke="#77766F"
+                    strokeWidth="0.8"
+                  />
+                )}
+                {hasMonitor && (
+                  <rect
+                    x="72"
+                    y="35"
+                    width="36"
+                    height="4"
+                    rx="1"
+                    fill="#282A27"
+                  />
+                )}
+                {hasLamp && (
+                  <circle
+                    cx={svgSpanX + 14}
+                    cy="39"
+                    r="4"
+                    fill="none"
+                    stroke="#282A27"
+                    strokeWidth="0.9"
+                  />
+                )}
+                {hasSpeaker && (
+                  <rect
+                    x={svgSpanX + svgSpanW - 20}
+                    y="34"
+                    width="12"
+                    height="8"
+                    rx="1.5"
+                    fill="none"
+                    stroke="#805536"
+                    strokeWidth="0.9"
+                  />
+                )}
+                <path
+                  d={`M74 ${36 + svgDeskH} Q90 ${30 + svgDeskH} 106 ${36 + svgDeskH} L104 ${50 + svgDeskH} Q90 ${54 + svgDeskH} 76 ${50 + svgDeskH} Z`}
+                  fill="#EAE6DD"
+                  stroke="#77766F"
+                  strokeWidth="0.9"
+                />
+              </>
+            ) : (
               <rect
-                x={90 - Math.min(36, svgDeskW * 0.28)}
-                y="34"
-                width={Math.min(72, svgDeskW * 0.56)}
-                height="13"
-                rx="1.5"
-                fill="#F6F3EC"
-                stroke="#77766F"
-                strokeWidth="0.8"
+                x={svgSpanX}
+                y="28"
+                width={svgSpanW}
+                height="24"
+                rx="2"
+                fill="#EAE6DD"
+                stroke="#34483A"
+                strokeWidth="1"
               />
             )}
 
-            {/* Monitor footprint */}
-            {hasMonitor && (
-              <rect
-                x="70"
-                y="37"
-                width="40"
-                height="4"
-                rx="1"
-                fill="#282A27"
-              />
-            )}
-
-            {/* Lamp & Speaker subtle circles */}
-            {hasLamp && (
-              <circle
-                cx={svgDeskX + 16}
-                cy="41"
-                r="4.5"
-                fill="none"
-                stroke="#282A27"
-                strokeWidth="0.9"
-              />
-            )}
-            {hasSpeaker && (
-              <rect
-                x={svgDeskX + svgDeskW - 22}
-                y="36"
-                width="14"
-                height="9"
-                rx="1.5"
-                fill="none"
-                stroke="#805536"
-                strokeWidth="0.9"
-              />
-            )}
-
-            {/* Minimalist chair outline */}
-            <path
-              d={`M74 ${38 + svgDeskH} Q90 ${32 + svgDeskH} 106 ${38 + svgDeskH} L104 ${54 + svgDeskH} Q90 ${58 + svgDeskH} 76 ${54 + svgDeskH} Z`}
-              fill="#EAE6DD"
-              stroke="#77766F"
-              strokeWidth="0.9"
-            />
-
-            {/* Depth dimension line on right */}
-            <line
-              x1={svgDeskX + svgDeskW + 8}
-              y1="30"
-              x2={svgDeskX + svgDeskW + 8}
-              y2={30 + svgDeskH}
-              stroke="#77766F"
-              strokeWidth="0.9"
-            />
             <text
-              x={svgDeskX + svgDeskW + 14}
-              y={32 + svgDeskH / 2}
+              x={svgSpanX + svgSpanW + 8}
+              y="44"
               fill="#77766F"
-              fontSize="9"
+              fontSize="8.5"
               fontFamily="var(--font-poppins), sans-serif"
             >
-              {deskDepthCm}cm
+              {hasDesk ? `${deskDepthCm}cm` : "32cm"}
             </text>
           </svg>
         </div>
@@ -237,7 +242,7 @@ export function LeftGuidanceRail() {
         <button
           type="button"
           onClick={toggleViewDimension}
-          className={`cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-[8px] border text-[12px] font-medium transition-colors duration-200 ${
+          className={`cursor-pointer w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-[8px] border text-[12px] font-medium transition-colors duration-200 ${
             viewDimension === "2d"
               ? "border-[#34483A] bg-[#34483A] text-[#F6F3EC]"
               : "border-[#D8D2C7] bg-[#F6F3EC] text-[#282A27] hover:border-[#34483A]"

@@ -7,18 +7,22 @@ import {
   evaluateStageDropTarget,
   type DragSnapEvaluation,
 } from "@/lib/compatibility";
-import { ProductIllustration } from "@/components/ProductIllustration";
+import { OBSTACLE_TEMPLATES, type ObstacleTemplate } from "@/lib/sandbox";
+import {
+  ObstacleIllustration,
+  ProductIllustration,
+} from "@/components/ProductIllustration";
 import { useDeskStore } from "@/store/useDeskStore";
 import type { CatalogItem as CatItem, ProductVariant } from "@/types/catalog";
 
 type BottomCategoryId =
   | "all"
   | "shelves"
-  | "desk_accessories"
   | "storage"
-  | "lighting"
   | "pegboard"
-  | "others";
+  | "desk_frames"
+  | "life_props"
+  | "room_elements";
 
 const CATEGORY_TABS: {
   id: BottomCategoryId;
@@ -27,11 +31,11 @@ const CATEGORY_TABS: {
 }[] = [
   { id: "all", label: "All" },
   { id: "shelves", label: "Shelves" },
-  { id: "desk_accessories", label: "Desk Accessories" },
-  { id: "storage", label: "Storage", dividerBefore: true },
-  { id: "lighting", label: "Lighting" },
+  { id: "storage", label: "Storage" },
   { id: "pegboard", label: "Pegboard" },
-  { id: "others", label: "Others" },
+  { id: "desk_frames", label: "Desks & Lighting" },
+  { id: "life_props", label: "Life Props (Free)", dividerBefore: true },
+  { id: "room_elements", label: "Room Elements", dividerBefore: true },
 ];
 
 function matchesBottomCategory(item: CatItem, cat: BottomCategoryId): boolean {
@@ -39,46 +43,53 @@ function matchesBottomCategory(item: CatItem, cat: BottomCategoryId): boolean {
   if (cat === "shelves") {
     return item.category === "overhead_shelf" || item.category === "monitor_riser";
   }
-  if (cat === "desk_accessories") {
-    return (
-      item.category === "headphone_hook" ||
-      item.category === "small_hook" ||
-      item.category === "desk_tray" ||
-      item.category === "mini_plant" ||
-      item.category === "monitor_display" ||
-      item.sku_id === "RND-OWN-MARSHALL"
-    );
-  }
   if (cat === "storage") {
     return (
       item.category === "cabinet_drawer" ||
       item.category === "cabinet_glass" ||
-      item.category === "storage_box"
+      item.category === "storage_box" ||
+      item.category === "desk_tray"
     );
   }
-  if (cat === "lighting") {
-    return item.sku_id === "RND-LMP-WARM";
-  }
   if (cat === "pegboard") {
-    return item.category === "pegboard";
+    return (
+      item.category === "pegboard" ||
+      item.category === "headphone_hook" ||
+      item.category === "small_hook"
+    );
   }
-  return (
-    item.category === "desk_top" ||
-    item.category === "desk_frame" ||
-    item.category === "pillar"
-  );
+  if (cat === "desk_frames") {
+    return (
+      item.category === "desk_top" ||
+      item.category === "desk_frame" ||
+      item.category === "pillar" ||
+      item.sku_id === "RND-LMP-WARM"
+    );
+  }
+  if (cat === "life_props") {
+    return Boolean(item.isLifeProp);
+  }
+  return false;
 }
 
 interface HoverPreviewState {
-  item: CatItem;
-  variant: ProductVariant;
+  skuOrObstacle: string;
+  title: string;
+  subtitle: string;
+  dimsText: string;
+  item?: CatItem;
+  variant?: ProductVariant;
+  obstacle?: ObstacleTemplate;
   leftPx: number;
   bottomPx: number;
 }
 
 interface DragState {
-  item: CatItem;
-  variant: ProductVariant;
+  dragKey: string;
+  title: string;
+  item?: CatItem;
+  variant?: ProductVariant;
+  obstacle?: ObstacleTemplate;
   clientX: number;
   clientY: number;
   overStage: boolean;
@@ -92,12 +103,16 @@ export function BottomComponentLibrary() {
   const railRef = useRef<HTMLDivElement>(null);
 
   const searchQuery = useDeskStore((s) => s.searchQuery);
+  const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
+  const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
+  const hasDesk = useDeskStore((s) => s.hasDesk);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
   const deskFrameVariantId = useDeskStore((s) => s.deskFrameVariantId);
   const wallBays = useDeskStore((s) => s.wallBays);
   const wallModules = useDeskStore((s) => s.wallModules);
+  const obstacles = useDeskStore((s) => s.obstacles);
   const placedItems = useDeskStore((s) => s.placedItems);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
 
@@ -105,11 +120,13 @@ export function BottomComponentLibrary() {
   const addWallModule = useDeskStore((s) => s.addWallModule);
   const addPlacedItemAt = useDeskStore((s) => s.addPlacedItemAt);
   const quickAddPlacedItem = useDeskStore((s) => s.quickAddPlacedItem);
+  const addObstacle = useDeskStore((s) => s.addObstacle);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
   const setDragPreview = useDeskStore((s) => s.setDragPreview);
   const setStatusToast = useDeskStore((s) => s.setStatusToast);
 
   const filteredItems = useMemo(() => {
+    if (activeCat === "room_elements") return [];
     const q = searchQuery.trim().toLowerCase();
     return catalogData.items.filter((item) => {
       if (!matchesBottomCategory(item, activeCat)) return false;
@@ -123,11 +140,24 @@ export function BottomComponentLibrary() {
     });
   }, [activeCat, searchQuery]);
 
+  const filteredObstacles = useMemo(() => {
+    if (activeCat !== "room_elements" && activeCat !== "all") return [];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return OBSTACLE_TEMPLATES;
+    return OBSTACLE_TEMPLATES.filter(
+      (o) =>
+        o.label.toLowerCase().includes(q) ||
+        o.shortLabel.toLowerCase().includes(q) ||
+        o.description.toLowerCase().includes(q)
+    );
+  }, [activeCat, searchQuery]);
+
   const isItemActive = (item: CatItem): boolean => {
     if (item.category === "desk_top") {
-      return item.sku_id === `RND-TOP-${deskLength}`;
+      return hasDesk && item.sku_id === `RND-TOP-${deskLength}`;
     }
-    if (item.category === "desk_frame" || item.category === "pillar") return true;
+    if (item.category === "desk_frame") return hasDesk;
+    if (item.category === "pillar") return wallBays.length > 0;
     if (item.category === "overhead_shelf") {
       return wallModules.some((m) => m.type === "shelf");
     }
@@ -183,14 +213,18 @@ export function BottomComponentLibrary() {
   const handleSelectOrAdd = (item: CatItem) => {
     if (item.category === "desk_top") {
       const w = item.dimensionsCm.w;
-      if (w === 160 || w === 180 || w === 210 || w === 220) {
+      if (w === 120 || w === 160 || w === 180 || w === 210 || w === 220) {
         setDeskLength(w);
         setSelectedTarget({ type: "desk_top" });
       }
       return;
     }
-    if (item.category === "desk_frame" || item.category === "pillar") {
+    if (item.category === "desk_frame") {
       setSelectedTarget({ type: "desk_frame" });
+      return;
+    }
+    if (item.category === "pillar") {
+      quickAddPlacedItem(item.sku_id);
       return;
     }
     if (item.category === "overhead_shelf") {
@@ -213,21 +247,26 @@ export function BottomComponentLibrary() {
   };
 
   const handleStageDrop = (
-    item: CatItem,
+    skuOrObsKey: string,
     clientX: number,
     clientY: number,
-    rect: DOMRect
+    rect: DOMRect,
+    item?: CatItem,
+    obs?: ObstacleTemplate
   ) => {
     const normX = Math.max(0.02, Math.min(0.98, (clientX - rect.left) / rect.width));
     const normY = Math.max(0.08, Math.min(0.92, (clientY - rect.top) / rect.height));
     const snap = evaluateStageDropTarget({
-      skuId: item.sku_id,
+      skuId: skuOrObsKey,
       normX,
       normY,
       deskLength,
       deskDepthCm,
       wallBays,
       wallModules,
+      hasDesk,
+      wallWidthCm,
+      ceilingHeightCm,
     });
 
     if (!snap.valid) {
@@ -235,24 +274,30 @@ export function BottomComponentLibrary() {
       return;
     }
 
+    if (obs && snap.kind === "obstacle") {
+      addObstacle(obs.type, snap.xCm, snap.yCm);
+      return;
+    }
+    if (!item) return;
+
     if (snap.kind === "base") {
       handleSelectOrAdd(item);
       return;
     }
     if (item.category === "overhead_shelf") {
-      addWallModule(snap.bayIndex, "shelf");
+      addWallModule(snap.bayIndex, "shelf", snap.yCm);
       return;
     }
     if (item.category === "cabinet_drawer") {
-      addWallModule(snap.bayIndex, "drawer_cabinet");
+      addWallModule(snap.bayIndex, "drawer_cabinet", snap.yCm);
       return;
     }
     if (item.category === "cabinet_glass") {
-      addWallModule(snap.bayIndex, "glass_cabinet");
+      addWallModule(snap.bayIndex, "glass_cabinet", snap.yCm);
       return;
     }
     if (item.category === "pegboard") {
-      addWallModule(snap.bayIndex, "pegboard");
+      addWallModule(snap.bayIndex, "pegboard", snap.yCm);
       return;
     }
     addPlacedItemAt(
@@ -260,13 +305,21 @@ export function BottomComponentLibrary() {
       normX * 100,
       normY * 100,
       snap.xCm,
-      snap.zCm
+      snap.zCm,
+      snap.kind === "shelf_prop"
+        ? {
+            yCm: snap.yCm,
+            mountZone: "shelf",
+            wallModuleId: snap.wallModuleId,
+          }
+        : undefined
     );
   };
 
   const dragCallbacksRef = useRef({
     handleSelectOrAdd,
     handleStageDrop,
+    addObstacle,
     evaluateDrop: (skuId: string, normX: number, normY: number) =>
       evaluateStageDropTarget({
         skuId,
@@ -276,12 +329,16 @@ export function BottomComponentLibrary() {
         deskDepthCm,
         wallBays,
         wallModules,
+        hasDesk,
+        wallWidthCm,
+        ceilingHeightCm,
       }),
   });
   useEffect(() => {
     dragCallbacksRef.current = {
       handleSelectOrAdd,
       handleStageDrop,
+      addObstacle,
       evaluateDrop: (skuId: string, normX: number, normY: number) =>
         evaluateStageDropTarget({
           skuId,
@@ -291,14 +348,22 @@ export function BottomComponentLibrary() {
           deskDepthCm,
           wallBays,
           wallModules,
+          hasDesk,
+          wallWidthCm,
+          ceilingHeightCm,
         }),
     };
   });
 
-  const handleCardPointerDown = (
+  const startPointerTracking = (
     e: React.PointerEvent<HTMLButtonElement>,
-    item: CatItem,
-    variant: ProductVariant
+    payload: {
+      dragKey: string;
+      title: string;
+      item?: CatItem;
+      variant?: ProductVariant;
+      obstacle?: ObstacleTemplate;
+    }
   ) => {
     if (e.button !== 0) return;
     const startX = e.clientX;
@@ -327,20 +392,22 @@ export function BottomComponentLibrary() {
         if (overStage && rect) {
           const normX = Math.max(0.02, Math.min(0.98, (ev.clientX - rect.left) / rect.width));
           const normY = Math.max(0.08, Math.min(0.92, (ev.clientY - rect.top) / rect.height));
-          snap = dragCallbacksRef.current.evaluateDrop(item.sku_id, normX, normY);
-          // Quantize 3D dragPreview store updates (~25 steps) to prevent React thrashing
+          snap = dragCallbacksRef.current.evaluateDrop(payload.dragKey, normX, normY);
           const qKey = `${Math.round(normX * 25)}:${Math.round(normY * 18)}`;
           if (qKey !== lastPreviewKey) {
             lastPreviewKey = qKey;
-            setDragPreview({ skuId: item.sku_id, normX, normY });
+            setDragPreview({ skuId: payload.dragKey, normX, normY });
           }
         } else if (lastPreviewKey !== "") {
           lastPreviewKey = "";
           setDragPreview(null);
         }
         setDragState({
-          item,
-          variant,
+          dragKey: payload.dragKey,
+          title: payload.title,
+          item: payload.item,
+          variant: payload.variant,
+          obstacle: payload.obstacle,
           clientX: ev.clientX,
           clientY: ev.clientY,
           overStage,
@@ -356,11 +423,20 @@ export function BottomComponentLibrary() {
       if (isDragging) {
         const rect = getStageRect();
         if (rect && isInside(ev.clientX, ev.clientY, rect)) {
-          dragCallbacksRef.current.handleStageDrop(item, ev.clientX, ev.clientY, rect);
+          dragCallbacksRef.current.handleStageDrop(
+            payload.dragKey,
+            ev.clientX,
+            ev.clientY,
+            rect,
+            payload.item,
+            payload.obstacle
+          );
         }
         setDragState(null);
-      } else {
-        dragCallbacksRef.current.handleSelectOrAdd(item);
+      } else if (payload.item) {
+        dragCallbacksRef.current.handleSelectOrAdd(payload.item);
+      } else if (payload.obstacle) {
+        dragCallbacksRef.current.addObstacle(payload.obstacle.type);
       }
     };
 
@@ -372,6 +448,8 @@ export function BottomComponentLibrary() {
     railRef.current?.scrollBy({ left: dx, behavior: "smooth" });
   };
 
+  const totalCount = filteredItems.length + filteredObstacles.length;
+
   return (
     <section
       aria-label="Component Library"
@@ -380,33 +458,31 @@ export function BottomComponentLibrary() {
       {/* Floating Hover Preview Popover (non-blocking) */}
       {hovered && !dragState && (
         <div
-          className="pointer-events-none fixed z-40 w-[230px] rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC] p-2.5 shadow-lg transition-opacity duration-150"
+          className="pointer-events-none fixed z-40 w-[235px] rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC] p-2.5 shadow-lg transition-opacity duration-150"
           style={{
             left: Math.min(
               Math.max(12, hovered.leftPx - 45),
-              typeof window !== "undefined" ? window.innerWidth - 246 : 900
+              typeof window !== "undefined" ? window.innerWidth - 252 : 900
             ),
             bottom: hovered.bottomPx + 8,
           }}
         >
           <div className="flex items-center justify-between gap-2 text-[9.5px] font-mono text-[#77766F]">
-            <span>{hovered.item.sku_id}</span>
-            <span className="tabular-nums">
-              {hovered.item.dimensionsCm.w}×{hovered.item.dimensionsCm.d}×
-              {hovered.item.dimensionsCm.h}cm
-            </span>
+            <span>{hovered.skuOrObstacle}</span>
+            <span className="tabular-nums">{hovered.dimsText}</span>
           </div>
-          <div className="h-[58px] my-1 rounded-[7px] bg-[#EAE6DD]/65 border border-[#D8D2C7]/70 flex items-center justify-center p-1.5">
-            <ProductIllustration item={hovered.item} variant={hovered.variant} />
+          <div className="h-[56px] my-1 rounded-[7px] bg-[#EAE6DD]/65 border border-[#D8D2C7]/70 flex items-center justify-center p-1.5">
+            {hovered.item && hovered.variant ? (
+              <ProductIllustration item={hovered.item} variant={hovered.variant} />
+            ) : hovered.obstacle ? (
+              <ObstacleIllustration type={hovered.obstacle.type} />
+            ) : null}
           </div>
           <div className="text-[11.5px] font-semibold text-[#282A27] truncate">
-            {hovered.item.editorialLabel}
+            {hovered.title}
           </div>
           <div className="text-[10px] text-[#77766F] truncate">
-            {hovered.item.shortName} ·{" "}
-            {hovered.item.isOwnedPlaceholder
-              ? "Owned gear · $0"
-              : `$${hovered.item.priceUsd} USD`}
+            {hovered.subtitle}
           </div>
         </div>
       )}
@@ -427,14 +503,15 @@ export function BottomComponentLibrary() {
           }}
         >
           <div className="w-9 h-7 flex items-center justify-center shrink-0">
-            <ProductIllustration
-              item={dragState.item}
-              variant={dragState.variant}
-            />
+            {dragState.item && dragState.variant ? (
+              <ProductIllustration item={dragState.item} variant={dragState.variant} />
+            ) : dragState.obstacle ? (
+              <ObstacleIllustration type={dragState.obstacle.type} />
+            ) : null}
           </div>
           <div>
             <div className="text-[11px] font-semibold text-[#282A27] whitespace-nowrap">
-              {dragState.item.editorialLabel}
+              {dragState.title}
             </div>
             <div
               className={`text-[9.5px] font-medium whitespace-nowrap ${
@@ -458,7 +535,7 @@ export function BottomComponentLibrary() {
         <div
           role="tablist"
           aria-label="Component categories"
-          className="flex items-center gap-4 sm:gap-5 overflow-x-auto no-scrollbar"
+          className="flex items-center gap-3.5 sm:gap-4.5 overflow-x-auto no-scrollbar"
         >
           {CATEGORY_TABS.map((tab) => {
             const active = activeCat === tab.id;
@@ -475,6 +552,7 @@ export function BottomComponentLibrary() {
                   role="tab"
                   aria-selected={active}
                   type="button"
+                  data-library-tab={tab.id}
                   onClick={() => setActiveCat(tab.id)}
                   className={`cursor-pointer relative py-1 text-[11.5px] whitespace-nowrap transition-colors duration-200 ${
                     active
@@ -494,7 +572,7 @@ export function BottomComponentLibrary() {
 
         <span className="hidden md:inline-flex items-center gap-1.5 text-[10.5px] text-[#77766F] tabular-nums shrink-0">
           <GripVertical className="w-3 h-3 opacity-60" />
-          <span>Click or drag to stage · {filteredItems.length} SKUs</span>
+          <span>Click or drag to stage · {totalCount} items</span>
         </span>
       </div>
 
@@ -513,68 +591,145 @@ export function BottomComponentLibrary() {
           ref={railRef}
           className="flex-1 flex items-center gap-2.5 overflow-x-auto editorial-scroll py-0.5"
         >
-          {filteredItems.length === 0 ? (
+          {totalCount === 0 ? (
             <div className="w-full py-3 text-center text-[12px] text-[#77766F]">
-              No catalog SKUs match &ldquo;{searchQuery}&rdquo;.
+              No catalog entries match &ldquo;{searchQuery}&rdquo;.
             </div>
           ) : (
-            filteredItems.map((item) => {
-              const variant = resolveVariant(item);
-              const active = isItemActive(item);
-              const inspected = isItemInspected(item);
-              const catInfo = catalogItemsBySku[item.sku_id];
-
-              return (
-                <button
-                  key={item.sku_id}
-                  type="button"
-                  draggable={false}
-                  data-sku-card={item.sku_id}
-                  onPointerDown={(e) => handleCardPointerDown(e, item, variant)}
-                  onMouseEnter={(e) => {
-                    if (dragState) return;
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    setHovered({
-                      item,
-                      variant,
-                      leftPx: rect.left,
-                      bottomPx: window.innerHeight - rect.top,
-                    });
-                  }}
-                  onMouseLeave={() => setHovered(null)}
-                  title={`${item.editorialLabel} · ${item.sku_id}`}
-                  className={`group cursor-grab active:cursor-grabbing relative shrink-0 w-[132px] h-[78px] rounded-[9px] border px-2 py-1.5 flex flex-col items-center justify-between transition-all duration-200 select-none ${
-                    inspected
-                      ? "border-[#34483A] ring-[1.5px] ring-[#34483A] bg-[#EAE6DD]"
-                      : active
-                        ? "border-[#34483A]/55 bg-[#EAE6DD]/85"
+            <>
+              {/* Room Obstacles (Door / Window / Bay Window / Power Outlet) */}
+              {filteredObstacles.map((obs) => {
+                const active = obstacles.some((o) => o.type === obs.type);
+                return (
+                  <button
+                    key={`obs-${obs.type}`}
+                    type="button"
+                    draggable={false}
+                    data-obstacle-card={obs.type}
+                    onPointerDown={(e) =>
+                      startPointerTracking(e, {
+                        dragKey: `obstacle:${obs.type}`,
+                        title: obs.label,
+                        obstacle: obs,
+                      })
+                    }
+                    onMouseEnter={(e) => {
+                      if (dragState) return;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setHovered({
+                        skuOrObstacle: "ROOM ELEMENT",
+                        title: obs.label,
+                        subtitle: `${obs.description} · Architectural opening`,
+                        dimsText: `${obs.defaultWidthCm}×${obs.defaultHeightCm}cm`,
+                        obstacle: obs,
+                        leftPx: rect.left,
+                        bottomPx: window.innerHeight - rect.top,
+                      });
+                    }}
+                    onMouseLeave={() => setHovered(null)}
+                    className={`group cursor-grab active:cursor-grabbing relative shrink-0 w-[134px] h-[78px] rounded-[9px] border px-2 py-1.5 flex flex-col items-center justify-between transition-all duration-200 select-none ${
+                      active
+                        ? "border-[#34483A]/60 bg-[#EAE6DD]/85"
                         : "border-[#D8D2C7] bg-[#EAE6DD]/35 hover:bg-[#EAE6DD]/80 hover:border-[#71816E]"
-                  }`}
-                >
-                  {active && (
-                    <span
-                      className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
-                        inspected ? "bg-[#34483A]" : "bg-[#C77D5B]"
-                      }`}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <div className="w-full h-[46px] flex items-center justify-center overflow-hidden group-hover:scale-108 transition-transform duration-200 pointer-events-none">
-                    <ProductIllustration item={catInfo ?? item} variant={variant} />
-                  </div>
-                  <div className="w-full flex items-center justify-between gap-1 text-[10px] leading-none pointer-events-none">
-                    <span className="truncate font-medium text-[#282A27]">
-                      {item.editorialLabel}
-                    </span>
-                    <span className="shrink-0 font-mono text-[9px] text-[#77766F] tabular-nums">
-                      {item.isOwnedPlaceholder
-                        ? "Owned"
-                        : `$${item.priceUsd}`}
-                    </span>
-                  </div>
-                </button>
-              );
-            })
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#C77D5B]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <div className="w-full h-[46px] flex items-center justify-center overflow-hidden group-hover:scale-105 transition-transform duration-200 pointer-events-none">
+                      <ObstacleIllustration type={obs.type} />
+                    </div>
+                    <div className="w-full flex items-center justify-between gap-1 text-[10px] leading-none pointer-events-none">
+                      <span className="truncate font-medium text-[#282A27]">
+                        {obs.shortLabel}
+                      </span>
+                      <span className="shrink-0 font-mono text-[9px] text-[#77766F] tabular-nums">
+                        {obs.defaultWidthCm}cm
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+
+              {/* Modular SKUs & Free Life Props */}
+              {filteredItems.map((item) => {
+                const variant = resolveVariant(item);
+                const active = isItemActive(item);
+                const inspected = isItemInspected(item);
+                const catInfo = catalogItemsBySku[item.sku_id];
+
+                return (
+                  <button
+                    key={item.sku_id}
+                    type="button"
+                    draggable={false}
+                    data-sku-card={item.sku_id}
+                    onPointerDown={(e) =>
+                      startPointerTracking(e, {
+                        dragKey: item.sku_id,
+                        title: item.editorialLabel,
+                        item,
+                        variant,
+                      })
+                    }
+                    onMouseEnter={(e) => {
+                      if (dragState) return;
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setHovered({
+                        skuOrObstacle: item.sku_id,
+                        title: item.editorialLabel,
+                        subtitle: item.isOwnedPlaceholder
+                          ? "$0 / Owned Decor · Fits Desk & Shelves"
+                          : `${item.shortName} · $${item.priceUsd} USD`,
+                        dimsText: `${item.dimensionsCm.w}×${item.dimensionsCm.d}×${item.dimensionsCm.h}cm`,
+                        item,
+                        variant,
+                        leftPx: rect.left,
+                        bottomPx: window.innerHeight - rect.top,
+                      });
+                    }}
+                    onMouseLeave={() => setHovered(null)}
+                    title={`${item.editorialLabel} · ${item.sku_id}`}
+                    className={`group cursor-grab active:cursor-grabbing relative shrink-0 w-[134px] h-[78px] rounded-[9px] border px-2 py-1.5 flex flex-col items-center justify-between transition-all duration-200 select-none ${
+                      inspected
+                        ? "border-[#34483A] ring-[1.5px] ring-[#34483A] bg-[#EAE6DD]"
+                        : active
+                          ? "border-[#34483A]/55 bg-[#EAE6DD]/85"
+                          : "border-[#D8D2C7] bg-[#EAE6DD]/35 hover:bg-[#EAE6DD]/80 hover:border-[#71816E]"
+                    }`}
+                  >
+                    {active && (
+                      <span
+                        className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
+                          inspected ? "bg-[#34483A]" : "bg-[#C77D5B]"
+                        }`}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <div className="w-full h-[46px] flex items-center justify-center overflow-hidden group-hover:scale-105 transition-transform duration-200 pointer-events-none">
+                      <ProductIllustration item={catInfo ?? item} variant={variant} />
+                    </div>
+                    <div className="w-full flex items-center justify-between gap-1 text-[10px] leading-none pointer-events-none">
+                      <span className="truncate font-medium text-[#282A27]">
+                        {item.shortName}
+                      </span>
+                      <span
+                        className={`shrink-0 font-mono text-[9px] tabular-nums ${
+                          item.isOwnedPlaceholder
+                            ? "text-[#71816E] font-medium"
+                            : "text-[#77766F]"
+                        }`}
+                      >
+                        {item.isOwnedPlaceholder ? "$0 Owned" : `$${item.priceUsd}`}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </>
           )}
         </div>
 
