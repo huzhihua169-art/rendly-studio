@@ -20,36 +20,36 @@
       "name": "Warm Architectural Plaster",
       "subtitle": "Warm Architectural Studio",
       "wallHex": "#EAE6DD",
-      "wallSecondaryHex": "#E4DED2",
-      "floorHex": "#E6E1D7",
-      "floorPlankHex": "#DDD6C9",
+      "wallSecondaryHex": "#E3DDD1",
+      "floorHex": "#E7E2D8",
+      "floorPlankHex": "#DFD9CE",
       "isDarkWall": false
     },
     {
       "id": "warm_wood",
-      "name": "Nordic Timber Sanctuary",
-      "subtitle": "Nordic Timber Sanctuary",
-      "wallHex": "#E7DAC6",
-      "wallSecondaryHex": "#D9C8AF",
-      "floorHex": "#AD8C69",
-      "floorPlankHex": "#947452",
+      "name": "Warm Light Oak Studio",
+      "subtitle": "Warm Light Oak Studio",
+      "wallHex": "#EBE4D8",
+      "wallSecondaryHex": "#DFD6C5",
+      "floorHex": "#D9CBB8",
+      "floorPlankHex": "#CEBEAA",
       "isDarkWall": false
     },
     {
       "id": "industrial_gray",
-      "name": "Warm Concrete Loft",
-      "subtitle": "Warm Concrete Loft",
-      "wallHex": "#47433E",
-      "wallSecondaryHex": "#3A3632",
-      "floorHex": "#8C6F52",
-      "floorPlankHex": "#73583E",
+      "name": "Soft Microcement Loft",
+      "subtitle": "Soft Microcement Loft",
+      "wallHex": "#524F4A",
+      "wallSecondaryHex": "#44413C",
+      "floorHex": "#C5BEB4",
+      "floorPlankHex": "#BCB4A9",
       "isDarkWall": true
     }
   ],
   "items": [
     {
       "sku_id": "RND-TOP-120",
-      "name": "120cm Compact Studio Desktop",
+      "name": "Compact Timber Desktop",
       "shortName": "120cm Top",
       "editorialLabel": "120cm Compact Studio Top",
       "category": "desk_top",
@@ -181,7 +181,7 @@
     },
     {
       "sku_id": "RND-TOP-180",
-      "name": "180cm Studio Timber Desktop",
+      "name": "Studio Timber Desktop",
       "shortName": "180cm Top",
       "editorialLabel": "180cm Studio Timber Top",
       "category": "desk_top",
@@ -257,7 +257,7 @@
       "dimensionsCm": {
         "w": 210,
         "d": 80,
-        "h": 3.2
+        "h": 3
       },
       "variants": [
         {
@@ -323,7 +323,7 @@
       "dimensionsCm": {
         "w": 220,
         "d": 80,
-        "h": 3.2
+        "h": 3
       },
       "variants": [
         {
@@ -493,9 +493,9 @@
     },
     {
       "sku_id": "RND-SHF-80",
-      "name": "80×30cm Birch Marine Shelf",
+      "name": "80×30cm Wall Shelf",
       "shortName": "80cm Shelf",
-      "editorialLabel": "80×30cm Birch Marine Shelf",
+      "editorialLabel": "80×30cm Wall Shelf",
       "category": "overhead_shelf",
       "dockTab": "shelves_boards",
       "snapBehavior": "pillar_or_wall",
@@ -569,9 +569,9 @@
     },
     {
       "sku_id": "RND-SHF-100",
-      "name": "100cm Overhead Shelf",
+      "name": "100×28cm Wall Shelf",
       "shortName": "100cm Shelf",
-      "editorialLabel": "100cm Overhead Shelf",
+      "editorialLabel": "100×28cm Wall Shelf",
       "category": "overhead_shelf",
       "dockTab": "shelves_boards",
       "snapBehavior": "pillar_or_wall",
@@ -647,7 +647,7 @@
       "sku_id": "RND-SHF-60",
       "name": "60×30cm Compact Shelf",
       "shortName": "60cm Shelf",
-      "editorialLabel": "60×30cm Birch Compact Shelf",
+      "editorialLabel": "60×30cm Compact Shelf",
       "category": "overhead_shelf",
       "dockTab": "shelves_boards",
       "snapBehavior": "pillar_or_wall",
@@ -1080,9 +1080,9 @@
     },
     {
       "sku_id": "RND-PLT-MINI",
-      "name": "Botanical Planter (Owned)",
-      "shortName": "Indoor Plant",
-      "editorialLabel": "Botanical Planter ( Decor)",
+      "name": "Olive Tree Planter",
+      "shortName": "Olive Plant",
+      "editorialLabel": "Olive Tree Planter",
       "category": "mini_plant",
       "dockTab": "life_props",
       "snapBehavior": "desk_surface",

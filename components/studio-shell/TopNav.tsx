@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { Search, Share2, Volume2, VolumeX, X } from "lucide-react";
+import { Search, Share2, ShoppingBag, Volume2, VolumeX, X } from "lucide-react";
 import { useDeskStore, type StudioMode } from "@/store/useDeskStore";
 
 const NAV_ITEMS: { id: StudioMode; label: string }[] = [
   { id: "build", label: "Build" },
-  { id: "ai_design", label: "Design" },
+  { id: "ai_design", label: "Ideas" },
   { id: "materials", label: "Materials" },
 ];
 
@@ -25,7 +25,7 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
 
   return (
     <header className="h-[64px] shrink-0 border-b border-[#D8D2C7] bg-[#EAE6DD] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 z-30">
-      {/* Left: Clean Rendly architectural roof wordmark (no subtitle) */}
+      {/* Left: Clean Rendly architectural roof wordmark */}
       <button
         type="button"
         onClick={() => {
@@ -40,7 +40,6 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
             className="h-[28px] w-auto overflow-visible"
             aria-label="Rendly"
           >
-            {/* Architectural house roof spanning above "re" */}
             <path
               d="M4 11 L15 3 L26 11"
               fill="none"
@@ -94,7 +93,7 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
         })}
       </nav>
 
-      {/* Right: Search + Audio Mute + BOM count + Save & Share */}
+      {/* Right: Search + Audio Mute + Cart (N) + Save & Share */}
       <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
         {searchOpen ? (
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] border border-[#D8D2C7] bg-[#F6F3EC]">
@@ -103,7 +102,7 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter SKUs..."
+              placeholder="Search furniture..."
               autoFocus
               className="w-24 sm:w-32 bg-transparent text-[12px] text-[#282A27] placeholder:text-[#77766F] focus:outline-none"
             />
@@ -122,10 +121,10 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
         ) : (
           <button
             type="button"
-            aria-label="Search components"
+            aria-label="Search items"
             onClick={() => setSearchOpen(true)}
             className="cursor-pointer p-1.5 rounded-[7px] text-[#282A27] hover:bg-[#E4DED2] transition-colors duration-200"
-            title="Search catalog components"
+            title="Search furniture and decor"
           >
             <Search className="w-4 h-4" />
           </button>
@@ -134,7 +133,7 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
         <button
           type="button"
           onClick={toggleSoundMuted}
-          aria-label={soundMuted ? "Unmute tactile snap audio" : "Mute tactile snap audio"}
+          aria-label={soundMuted ? "Unmute snap audio" : "Mute snap audio"}
           aria-pressed={!soundMuted}
           title={soundMuted ? "Unmute Snap Audio" : "Mute Snap Audio"}
           className={`cursor-pointer p-1.5 rounded-[7px] transition-colors duration-200 ${
@@ -156,11 +155,10 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
           type="button"
           onClick={() => setBomDrawerOpen(true)}
           className="cursor-pointer hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[7px] border border-[#D8D2C7] bg-[#F6F3EC] text-[11.5px] font-medium text-[#282A27] hover:border-[#34483A] transition-colors duration-200 tabular-nums"
-          title="Open Bill of Materials"
+          title="Review items in Cart"
         >
-          <span>BOM</span>
-          <span className="text-[#77766F]">·</span>
-          <span>{totalPieces}</span>
+          <ShoppingBag className="w-3.5 h-3.5 text-[#34483A]" />
+          <span>Cart ({totalPieces})</span>
         </button>
 
         <button

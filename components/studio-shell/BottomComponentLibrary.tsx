@@ -15,59 +15,28 @@ import {
 import { useDeskStore } from "@/store/useDeskStore";
 import type { CatalogItem as CatItem, ProductVariant } from "@/types/catalog";
 
-type BottomCategoryId =
-  | "all"
-  | "shelves"
-  | "storage"
-  | "pegboard"
-  | "desk_frames"
-  | "life_props"
-  | "room_elements";
+type BottomCategoryId = "furniture" | "decor" | "room_elements";
 
 const CATEGORY_TABS: {
   id: BottomCategoryId;
   label: string;
   dividerBefore?: boolean;
 }[] = [
-  { id: "all", label: "All" },
-  { id: "shelves", label: "Shelves" },
-  { id: "storage", label: "Storage" },
-  { id: "pegboard", label: "Pegboard" },
-  { id: "desk_frames", label: "Desks & Lighting" },
-  { id: "life_props", label: "Life Props (Free)", dividerBefore: true },
-  { id: "room_elements", label: "Room Elements", dividerBefore: true },
+  { id: "furniture", label: "Furniture" },
+  { id: "decor", label: "Decor (Free)", dividerBefore: true },
+  { id: "room_elements", label: "Room (Doors & Windows)", dividerBefore: true },
 ];
 
 function matchesBottomCategory(item: CatItem, cat: BottomCategoryId): boolean {
-  if (cat === "all") return true;
-  if (cat === "shelves") {
-    return item.category === "overhead_shelf" || item.category === "monitor_riser";
-  }
-  if (cat === "storage") {
-    return (
-      item.category === "cabinet_drawer" ||
-      item.category === "cabinet_glass" ||
-      item.category === "storage_box" ||
-      item.category === "desk_tray"
-    );
-  }
-  if (cat === "pegboard") {
-    return (
-      item.category === "pegboard" ||
-      item.category === "headphone_hook" ||
-      item.category === "small_hook"
-    );
-  }
-  if (cat === "desk_frames") {
-    return (
-      item.category === "desk_top" ||
-      item.category === "desk_frame" ||
-      item.category === "pillar" ||
-      item.sku_id === "RND-LMP-WARM"
-    );
-  }
-  if (cat === "life_props") {
+  if (cat === "decor") {
     return Boolean(item.isLifeProp);
+  }
+  if (cat === "furniture") {
+    if (item.isLifeProp) return false;
+    if (item.category === "desk_top") {
+      return item.sku_id === "RND-TOP-180";
+    }
+    return true;
   }
   return false;
 }
@@ -97,10 +66,11 @@ interface DragState {
 }
 
 export function BottomComponentLibrary() {
-  const [activeCat, setActiveCat] = useState<BottomCategoryId>("all");
+  const [activeCat, setActiveCat] = useState<BottomCategoryId>("furniture");
   const [hovered, setHovered] = useState<HoverPreviewState | null>(null);
   const [dragState, setDragState] = useState<DragState | null>(null);
   const railRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
 
   const searchQuery = useDeskStore((s) => s.searchQuery);
   const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
@@ -114,9 +84,10 @@ export function BottomComponentLibrary() {
   const wallModules = useDeskStore((s) => s.wallModules);
   const obstacles = useDeskStore((s) => s.obstacles);
   const placedItems = useDeskStore((s) => s.placedItems);
+  const activeBayIndex = useDeskStore((s) => s.activeBayIndex);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
 
-  const setDeskLength = useDeskStore((s) => s.setDeskLength);
+  const setHasDesk = useDeskStore((s) => s.setHasDesk);
   const addWallModule = useDeskStore((s) => s.addWallModule);
   const addPlacedItemAt = useDeskStore((s) => s.addPlacedItemAt);
   const quickAddPlacedItem = useDeskStore((s) => s.quickAddPlacedItem);
@@ -134,14 +105,13 @@ export function BottomComponentLibrary() {
       return (
         item.name.toLowerCase().includes(q) ||
         item.shortName.toLowerCase().includes(q) ||
-        item.editorialLabel.toLowerCase().includes(q) ||
-        item.sku_id.toLowerCase().includes(q)
+        item.editorialLabel.toLowerCase().includes(q)
       );
     });
   }, [activeCat, searchQuery]);
 
   const filteredObstacles = useMemo(() => {
-    if (activeCat !== "room_elements" && activeCat !== "all") return [];
+    if (activeCat !== "room_elements") return [];
     const q = searchQuery.trim().toLowerCase();
     if (!q) return OBSTACLE_TEMPLATES;
     return OBSTACLE_TEMPLATES.filter(
@@ -154,7 +124,7 @@ export function BottomComponentLibrary() {
 
   const isItemActive = (item: CatItem): boolean => {
     if (item.category === "desk_top") {
-      return hasDesk && item.sku_id === `RND-TOP-${deskLength}`;
+      return hasDesk;
     }
     if (item.category === "desk_frame") return hasDesk;
     if (item.category === "pillar") return wallBays.length > 0;
@@ -176,7 +146,7 @@ export function BottomComponentLibrary() {
   const isItemInspected = (item: CatItem): boolean => {
     if (!selectedTarget) return false;
     if (selectedTarget.type === "desk_top") {
-      return item.sku_id === `RND-TOP-${deskLength}`;
+      return item.category === "desk_top";
     }
     if (selectedTarget.type === "desk_frame") {
       return item.category === "desk_frame";
@@ -212,14 +182,12 @@ export function BottomComponentLibrary() {
 
   const handleSelectOrAdd = (item: CatItem) => {
     if (item.category === "desk_top") {
-      const w = item.dimensionsCm.w;
-      if (w === 120 || w === 160 || w === 180 || w === 210 || w === 220) {
-        setDeskLength(w);
-        setSelectedTarget({ type: "desk_top" });
-      }
+      if (!hasDesk) setHasDesk(true);
+      setSelectedTarget({ type: "desk_top" });
       return;
     }
     if (item.category === "desk_frame") {
+      if (!hasDesk) setHasDesk(true);
       setSelectedTarget({ type: "desk_frame" });
       return;
     }
@@ -227,20 +195,21 @@ export function BottomComponentLibrary() {
       quickAddPlacedItem(item.sku_id);
       return;
     }
+    const targetBay = wallBays[activeBayIndex] ? activeBayIndex : 0;
     if (item.category === "overhead_shelf") {
-      addWallModule(0, "shelf");
+      addWallModule(targetBay, "shelf");
       return;
     }
     if (item.category === "cabinet_drawer") {
-      addWallModule(0, "drawer_cabinet");
+      addWallModule(targetBay, "drawer_cabinet");
       return;
     }
     if (item.category === "cabinet_glass") {
-      addWallModule(0, "glass_cabinet");
+      addWallModule(targetBay, "glass_cabinet");
       return;
     }
     if (item.category === "pegboard") {
-      addWallModule(wallBays.length > 1 ? 1 : 0, "pegboard");
+      addWallModule(targetBay, "pegboard");
       return;
     }
     quickAddPlacedItem(item.sku_id);
@@ -448,26 +417,38 @@ export function BottomComponentLibrary() {
     railRef.current?.scrollBy({ left: dx, behavior: "smooth" });
   };
 
+  const computeHoverAnchors = (cardRect: DOMRect) => {
+    const secRect = sectionRef.current?.getBoundingClientRect();
+    const bottomPx = secRect
+      ? Math.max(window.innerHeight - secRect.top + 10, 150)
+      : window.innerHeight - cardRect.top + 48;
+    const minLeft = window.innerWidth >= 1024 ? 292 : 12;
+    const leftPx = Math.min(
+      Math.max(minLeft, cardRect.left - 24),
+      window.innerWidth - 252
+    );
+    return { leftPx, bottomPx };
+  };
+
   const totalCount = filteredItems.length + filteredObstacles.length;
 
   return (
     <section
+      ref={sectionRef}
       aria-label="Component Library"
       className="relative h-[132px] xl:h-[140px] shrink-0 border-t border-[#D8D2C7] bg-[#F6F3EC] px-4 sm:px-6 lg:px-8 pt-2 pb-2.5 flex flex-col justify-between z-20"
     >
-      {/* Floating Hover Preview Popover (non-blocking) */}
+      {/* Floating Hover Preview Popover (always above library tabs & clear of Switch to 2D) */}
       {hovered && !dragState && (
         <div
+          data-component-hover-popover="true"
           className="pointer-events-none fixed z-40 w-[235px] rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC] p-2.5 shadow-lg transition-opacity duration-150"
           style={{
-            left: Math.min(
-              Math.max(12, hovered.leftPx - 45),
-              typeof window !== "undefined" ? window.innerWidth - 252 : 900
-            ),
-            bottom: hovered.bottomPx + 8,
+            left: hovered.leftPx,
+            bottom: hovered.bottomPx,
           }}
         >
-          <div className="flex items-center justify-between gap-2 text-[9.5px] font-mono text-[#77766F]">
+          <div className="flex items-center justify-between gap-2 text-[9.5px] font-medium text-[#77766F]">
             <span>{hovered.skuOrObstacle}</span>
             <span className="tabular-nums">{hovered.dimsText}</span>
           </div>
@@ -616,14 +597,15 @@ export function BottomComponentLibrary() {
                     onMouseEnter={(e) => {
                       if (dragState) return;
                       const rect = e.currentTarget.getBoundingClientRect();
+                      const anchors = computeHoverAnchors(rect);
                       setHovered({
-                        skuOrObstacle: "ROOM ELEMENT",
+                        skuOrObstacle: "Room Opening",
                         title: obs.label,
-                        subtitle: `${obs.description} · Architectural opening`,
+                        subtitle: `${obs.description} · Drag to wall`,
                         dimsText: `${obs.defaultWidthCm}×${obs.defaultHeightCm}cm`,
                         obstacle: obs,
-                        leftPx: rect.left,
-                        bottomPx: window.innerHeight - rect.top,
+                        leftPx: anchors.leftPx,
+                        bottomPx: anchors.bottomPx,
                       });
                     }}
                     onMouseLeave={() => setHovered(null)}
@@ -654,12 +636,21 @@ export function BottomComponentLibrary() {
                 );
               })}
 
-              {/* Modular SKUs & Free Life Props */}
+              {/* Modular Furniture & Free Decor */}
               {filteredItems.map((item) => {
-                const variant = resolveVariant(item);
+                const isMergedDeskTop = item.category === "desk_top";
+                const resolvedDeskItem = isMergedDeskTop
+                  ? catalogItemsBySku[`RND-TOP-${deskLength}`] ?? item
+                  : item;
+                const displayItem = isMergedDeskTop ? resolvedDeskItem : item;
+                const variant = resolveVariant(displayItem);
                 const active = isItemActive(item);
                 const inspected = isItemInspected(item);
-                const catInfo = catalogItemsBySku[item.sku_id];
+                const catInfo = catalogItemsBySku[displayItem.sku_id];
+                const cardLabel = isMergedDeskTop ? "Desk Top" : item.shortName;
+                const cardTitle = isMergedDeskTop
+                  ? "Solid Wood Desk Top (120–220cm)"
+                  : item.editorialLabel;
 
                 return (
                   <button
@@ -669,30 +660,39 @@ export function BottomComponentLibrary() {
                     data-sku-card={item.sku_id}
                     onPointerDown={(e) =>
                       startPointerTracking(e, {
-                        dragKey: item.sku_id,
-                        title: item.editorialLabel,
-                        item,
+                        dragKey: displayItem.sku_id,
+                        title: cardTitle,
+                        item: displayItem,
                         variant,
                       })
                     }
                     onMouseEnter={(e) => {
                       if (dragState) return;
                       const rect = e.currentTarget.getBoundingClientRect();
+                      const anchors = computeHoverAnchors(rect);
                       setHovered({
-                        skuOrObstacle: item.sku_id,
-                        title: item.editorialLabel,
-                        subtitle: item.isOwnedPlaceholder
-                          ? "$0 / Owned Decor · Fits Desk & Shelves"
-                          : `${item.shortName} · $${item.priceUsd} USD`,
-                        dimsText: `${item.dimensionsCm.w}×${item.dimensionsCm.d}×${item.dimensionsCm.h}cm`,
-                        item,
+                        skuOrObstacle: displayItem.isOwnedPlaceholder
+                          ? "Free Room Decor"
+                          : isMergedDeskTop
+                            ? "Custom Width 120–220cm"
+                            : "Modular System",
+                        title: cardTitle,
+                        subtitle: displayItem.isOwnedPlaceholder
+                          ? "$0 Free · Fits Desk & Shelves"
+                          : isMergedDeskTop
+                            ? `From $295 · Currently ${deskLength}cm ($${displayItem.priceUsd})`
+                            : `$${displayItem.priceUsd} USD · Click or drag to place`,
+                        dimsText: isMergedDeskTop
+                          ? `${deskLength}×${deskDepthCm}×3cm`
+                          : `${displayItem.dimensionsCm.w}×${displayItem.dimensionsCm.d}×${displayItem.dimensionsCm.h}cm`,
+                        item: displayItem,
                         variant,
-                        leftPx: rect.left,
-                        bottomPx: window.innerHeight - rect.top,
+                        leftPx: anchors.leftPx,
+                        bottomPx: anchors.bottomPx,
                       });
                     }}
                     onMouseLeave={() => setHovered(null)}
-                    title={`${item.editorialLabel} · ${item.sku_id}`}
+                    title={cardTitle}
                     className={`group cursor-grab active:cursor-grabbing relative shrink-0 w-[134px] h-[78px] rounded-[9px] border px-2 py-1.5 flex flex-col items-center justify-between transition-all duration-200 select-none ${
                       inspected
                         ? "border-[#34483A] ring-[1.5px] ring-[#34483A] bg-[#EAE6DD]"
@@ -710,20 +710,24 @@ export function BottomComponentLibrary() {
                       />
                     )}
                     <div className="w-full h-[46px] flex items-center justify-center overflow-hidden group-hover:scale-105 transition-transform duration-200 pointer-events-none">
-                      <ProductIllustration item={catInfo ?? item} variant={variant} />
+                      <ProductIllustration item={catInfo ?? displayItem} variant={variant} />
                     </div>
                     <div className="w-full flex items-center justify-between gap-1 text-[10px] leading-none pointer-events-none">
                       <span className="truncate font-medium text-[#282A27]">
-                        {item.shortName}
+                        {cardLabel}
                       </span>
                       <span
                         className={`shrink-0 font-mono text-[9px] tabular-nums ${
-                          item.isOwnedPlaceholder
+                          displayItem.isOwnedPlaceholder
                             ? "text-[#71816E] font-medium"
                             : "text-[#77766F]"
                         }`}
                       >
-                        {item.isOwnedPlaceholder ? "$0 Owned" : `$${item.priceUsd}`}
+                        {displayItem.isOwnedPlaceholder
+                          ? "Free"
+                          : isMergedDeskTop
+                            ? "$295+"
+                            : `$${displayItem.priceUsd}`}
                       </span>
                     </div>
                   </button>

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useMemo, useRef, useState } from "react";
-import { AlertTriangle, Layers } from "lucide-react";
+import { Layers } from "lucide-react";
+import { catalogItemsBySku, getVariant } from "@/lib/catalog";
 import {
   clampModuleYCm,
   computeBayBoundsCm,
@@ -56,7 +57,9 @@ export function Elevation2DView() {
   const mountMode = useDeskStore((s) => s.mountMode);
   const obstacles = useDeskStore((s) => s.obstacles);
   const placedItems = useDeskStore((s) => s.placedItems);
+  const activeBayIndex = useDeskStore((s) => s.activeBayIndex);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
+  const setActiveBayIndex = useDeskStore((s) => s.setActiveBayIndex);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
   const setWallModulePos = useDeskStore((s) => s.setWallModulePos);
   const updateObstacle = useDeskStore((s) => s.updateObstacle);
@@ -87,7 +90,7 @@ export function Elevation2DView() {
   const pxPerCm = Math.min(
     2.1,
     600 / Math.max(wallWidthCm, hasDesk ? deskLength : 120),
-    330 / Math.max(220, ceilingHeightCm)
+    318 / Math.max(220, ceilingHeightCm)
   );
   const centerX = 360;
   const floorY = 416;
@@ -192,14 +195,14 @@ export function Elevation2DView() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8D2C7] pb-2.5 mb-2.5">
           <div>
             <div className="text-[10px] tracking-[0.14em] uppercase text-[#77766F]">
-              Synchronized 2D Architectural Elevation · Drag to 5cm Snap
+              2D Room Blueprint · Drag items or click a column
             </div>
             <div className="text-[13.5px] font-medium text-[#282A27] tabular-nums">
               {wallWidthCm}×{ceilingHeightCm}cm Wall
               {hasDesk ? ` · ${deskLength}×${deskDepthCm}cm Desk` : " · Wall-Only Layout"}
               {wallBays.length > 0
-                ? ` · ${wallBays.map((b) => `${b.widthCm}cm`).join("+")} Bays`
-                : " · No Bays"}
+                ? ` · ${wallBays.map((b) => `${b.widthCm}cm`).join("+")} Columns`
+                : " · Open Wall"}
             </div>
           </div>
 
@@ -211,21 +214,14 @@ export function Elevation2DView() {
             )}
             <span className="text-[11px] text-[#77766F] tabular-nums inline-flex items-center gap-1">
               <Layers className="w-3.5 h-3.5 text-[#34483A]" />
-              {mountMode === "floor_tension"
-                ? `Tension Poles (${ceilingHeightCm}cm)`
-                : `Wall Track (${pillarHeightCm}cm)`}
+              {wallBays.length === 0
+                ? "No Wall Track"
+                : mountMode === "floor_tension"
+                  ? `${totalWidthCm}cm W · ${ceilingHeightCm}cm Tension Uprights`
+                  : `${totalWidthCm}cm W · ${pillarHeightCm}cm Wall Uprights`}
             </span>
           </div>
         </div>
-
-        {collision.messages.length > 0 && (
-          <div className="mb-2.5 flex items-center gap-2 rounded-[8px] border border-[#B93829]/35 bg-[#B93829]/10 px-3 py-1.5 text-[11px] text-[#8E2418]">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#B93829]" />
-            <span className="truncate font-medium">
-              Collision Alert: {collision.messages[0]}
-            </span>
-          </div>
-        )}
 
         <svg
           ref={svgRef}
@@ -253,15 +249,15 @@ export function Elevation2DView() {
           {/* Top room width ruler */}
           <line
             x1={wallLeft}
-            y1={Math.max(18, wallTopY - 12)}
+            y1={Math.max(24, wallTopY - 30)}
             x2={wallLeft + wallPxW}
-            y2={Math.max(18, wallTopY - 12)}
+            y2={Math.max(24, wallTopY - 30)}
             stroke="#9B968B"
             strokeWidth="0.9"
           />
           <text
             x={centerX}
-            y={Math.max(13, wallTopY - 17)}
+            y={Math.max(18, wallTopY - 35)}
             textAnchor="middle"
             fill="#77766F"
             fontSize="10"
@@ -371,29 +367,76 @@ export function Elevation2DView() {
           })}
 
           {/* Track width dimension */}
-          {wallBays.length > 0 && (
-            <g>
-              <line
-                x1={trackStartX}
-                y1={trackTopY - 8}
-                x2={trackStartX + totalWidthCm * pxPerCm}
-                y2={trackTopY - 8}
-                stroke="#77766F"
-                strokeWidth="0.9"
-              />
-              <text
-                x={centerX}
-                y={trackTopY - 13}
-                textAnchor="middle"
-                fill="#282A27"
-                fontSize="10"
-                fontWeight="500"
-                fontFamily="var(--font-poppins), sans-serif"
-              >
-                {totalWidthCm}cm Track ({wallBays.map((b) => b.widthCm).join("+")})
-              </text>
-            </g>
-          )}
+          {wallBays.length > 0 && (() => {
+            const trackRulerY =
+              trackTopY <= wallTopY + 18 ? wallTopY - 8 : trackTopY - 10;
+            return (
+              <g>
+                <line
+                  x1={trackStartX}
+                  y1={trackRulerY}
+                  x2={trackStartX + totalWidthCm * pxPerCm}
+                  y2={trackRulerY}
+                  stroke="#77766F"
+                  strokeWidth="0.9"
+                />
+                <text
+                  x={centerX}
+                  y={trackRulerY - 5}
+                  textAnchor="middle"
+                  fill="#282A27"
+                  fontSize="10"
+                  fontWeight="500"
+                  fontFamily="var(--font-poppins), sans-serif"
+                >
+                  {totalWidthCm}cm Wide Track ({wallBays.map((b) => b.widthCm).join("+")})
+                </text>
+              </g>
+            );
+          })()}
+
+          {/* Interactive Clickable Bay Columns */}
+          {wallBays.length > 0 &&
+            wallBays.map((bay, bi) => {
+              const bx = bayOffsets[bi];
+              const bw = bay.widthCm * pxPerCm;
+              const isActiveBay = bi === activeBayIndex;
+              return (
+                <g
+                  key={`bay-col-${bi}`}
+                  data-elevation-bay={bi}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setActiveBayIndex(bi);
+                  }}
+                  className="cursor-pointer"
+                >
+                  <rect
+                    x={bx + 2}
+                    y={trackTopY + 2}
+                    width={Math.max(10, bw - 4)}
+                    height={Math.max(12, trackBottomY - trackTopY - 4)}
+                    rx="2"
+                    fill={isActiveBay ? "rgba(52, 72, 58, 0.08)" : "transparent"}
+                    stroke={isActiveBay ? "#34483A" : "#C7BFB0"}
+                    strokeWidth={isActiveBay ? "1.3" : "0.6"}
+                    strokeDasharray={isActiveBay ? "4 2" : "2 4"}
+                    strokeOpacity={isActiveBay ? 0.65 : 0.45}
+                  />
+                  <text
+                    x={bx + bw / 2}
+                    y={trackTopY + 13}
+                    textAnchor="middle"
+                    fill={isActiveBay ? "#34483A" : "#77766F"}
+                    fontSize="8.5"
+                    fontWeight={isActiveBay ? "600" : "400"}
+                    fontFamily="var(--font-poppins), sans-serif"
+                  >
+                    Col {bi + 1} · {bay.widthCm}cm
+                  </text>
+                </g>
+              );
+            })}
 
           {/* Slotted Pillars */}
           {wallBays.length > 0 &&
@@ -491,19 +534,6 @@ export function Elevation2DView() {
                     strokeWidth="0.9"
                     strokeDasharray={isGhost ? "3 2" : undefined}
                   />
-                )}
-                {isGhost && (
-                  <text
-                    x={x1 + w - 5}
-                    y={y - h / 2 + 10}
-                    textAnchor="end"
-                    fill="#34483A"
-                    fontSize="8.5"
-                    fontWeight="600"
-                    fontFamily="var(--font-poppins), sans-serif"
-                  >
-                    PHASE 2
-                  </text>
                 )}
               </g>
             );
@@ -667,6 +697,63 @@ export function Elevation2DView() {
               );
             }
 
+            const catEntry = catalogItemsBySku[item.skuId];
+            const resolvedVariant = catEntry
+              ? getVariant(catEntry, item.variantId)
+              : null;
+
+            if (item.skuId === "RND-PLT-MINI") {
+              const potColor = resolvedVariant?.colorHex ?? "#B67B5B";
+              const potW = 10 * pxPerCm;
+              const potH = 9 * pxPerCm;
+              return (
+                <g
+                  key={item.instanceId}
+                  data-elevation-item={item.skuId}
+                  data-variant-color={potColor}
+                  onPointerDown={dragStart}
+                  onClick={(e) => e.stopPropagation()}
+                  className="cursor-grab active:cursor-grabbing"
+                >
+                  <ellipse
+                    cx={cx}
+                    cy={surfaceY - potH - 5 * pxPerCm}
+                    rx={6.5 * pxPerCm}
+                    ry={4.5 * pxPerCm}
+                    fill="#6E8264"
+                    fillOpacity={isGhost ? 0.35 : 0.95}
+                  />
+                  <ellipse
+                    cx={cx - 4 * pxPerCm}
+                    cy={surfaceY - potH - 3.5 * pxPerCm}
+                    rx={4.5 * pxPerCm}
+                    ry={3 * pxPerCm}
+                    fill="#819576"
+                    fillOpacity={isGhost ? 0.35 : 0.92}
+                  />
+                  <ellipse
+                    cx={cx + 4 * pxPerCm}
+                    cy={surfaceY - potH - 3 * pxPerCm}
+                    rx={4.2 * pxPerCm}
+                    ry={3 * pxPerCm}
+                    fill="#5C7053"
+                    fillOpacity={isGhost ? 0.35 : 0.92}
+                  />
+                  <rect
+                    x={cx - potW / 2}
+                    y={surfaceY - potH}
+                    width={potW}
+                    height={potH}
+                    rx="2"
+                    fill={isGhost ? "#8FA191" : potColor}
+                    fillOpacity={isGhost ? 0.35 : 0.98}
+                    stroke={isSel ? "#34483A" : "#282A27"}
+                    strokeWidth={isSel ? "2.2" : "1"}
+                  />
+                </g>
+              );
+            }
+
             const wPx =
               item.skuId === "RND-PROP-TURNTABLE"
                 ? 38 * pxPerCm
@@ -682,19 +769,20 @@ export function Elevation2DView() {
                   ? 38 * pxPerCm
                   : 18 * pxPerCm;
             const propFill =
-              item.skuId === "RND-PROP-PS5"
+              resolvedVariant?.colorHex ??
+              (item.skuId === "RND-PROP-PS5"
                 ? "#F3EFE6"
                 : item.skuId === "RND-PROP-TURNTABLE"
                   ? "#805536"
-                  : item.skuId === "RND-PLT-MINI"
-                    ? "#71816E"
-                    : item.skuId === "RND-PROP-BOOKS"
-                      ? "#C77D5B"
-                      : "#E4DED2";
+                  : item.skuId === "RND-PROP-BOOKS"
+                    ? "#C77D5B"
+                    : "#E4DED2");
 
             return (
               <rect
                 key={item.instanceId}
+                data-elevation-item={item.skuId}
+                data-variant-color={propFill}
                 x={cx - wPx / 2}
                 y={surfaceY - hPx}
                 width={wPx}

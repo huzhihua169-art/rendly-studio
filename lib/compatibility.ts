@@ -12,7 +12,7 @@ export type CompatibilityStatus = "confirmed" | "unconfirmed" | "incompatible";
 
 export interface CompatibilityAssessment {
   status: CompatibilityStatus;
-  label: "Confirmed" | "Unconfirmed" | "Incompatible";
+  label: string;
   reason: string;
   connectionType: string;
   installationMethod: string;
@@ -22,31 +22,31 @@ export function assessDeskTopCompatibility(params: {
   deskLength: number;
   deskDepthCm: number;
 }): CompatibilityAssessment {
-  if (params.deskDepthCm !== 76) {
+  if (params.deskDepthCm < 65) {
     return {
       status: "unconfirmed",
-      label: "Unconfirmed",
-      reason: `Custom depth (${params.deskDepthCm}cm) is outside the 76cm reference spec; verify board cut & frame bar length.`,
-      connectionType: "Under-frame M6 threaded inserts",
+      label: "Compact Depth",
+      reason: `${params.deskDepthCm}cm compact depth gives slimmer walkway clearance.`,
+      connectionType: "Under-frame mount",
       installationMethod: "Bolt top onto dual-leg steel frame",
     };
   }
   if (params.deskLength > 180) {
     return {
-      status: "unconfirmed",
-      label: "Unconfirmed",
-      reason: `Long-span ${params.deskLength}cm top is a custom specification; confirm packaging & mid-span support with factory.`,
-      connectionType: "Under-frame M6 threaded inserts",
-      installationMethod: "Two-person lift + center cable beam bolt-down",
+      status: "confirmed",
+      label: "Wide Span",
+      reason: `${params.deskLength}cm wide top includes a center beam for rigidity.`,
+      connectionType: "Under-frame steel mount",
+      installationMethod: "Center support beam + dual legs",
     };
   }
   return {
     status: "confirmed",
-    label: "Confirmed",
+    label: "Standard Fit",
     reason:
-      "Matches standard Rendly mounting template and under-frame threaded insert layout.",
+      "Pre-drilled steel inserts align with Rendly dual-leg frames.",
     connectionType: "Under-frame steel beam mount",
-    installationMethod: "M6 bolts into steel leg top plates",
+    installationMethod: "Pre-aligned frame bolts",
   };
 }
 

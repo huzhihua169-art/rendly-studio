@@ -20,11 +20,11 @@ function useGhostMaterial() {
   const mat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#7D9180",
-        roughness: 0.62,
-        metalness: 0.06,
+        color: "#B6BEB2",
+        roughness: 0.72,
+        metalness: 0.04,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.42,
         depthWrite: false,
       }),
     []
@@ -43,18 +43,28 @@ function SelectedWireframe({
   position = [0, 0, 0],
   size,
   color = "#34483A",
+  opacity = 0.78,
 }: {
   visible: boolean;
   position?: [number, number, number];
   size: [number, number, number];
   color?: string;
+  opacity?: number;
 }) {
+  const edgesGeo = useMemo(() => {
+    const box = new THREE.BoxGeometry(size[0], size[1], size[2]);
+    const edges = new THREE.EdgesGeometry(box);
+    box.dispose();
+    return edges;
+  }, [size]);
+
+  useEffect(() => () => edgesGeo.dispose(), [edgesGeo]);
+
   if (!visible) return null;
   return (
-    <mesh position={position}>
-      <boxGeometry args={size} />
-      <meshBasicMaterial color={color} wireframe transparent opacity={0.7} />
-    </mesh>
+    <lineSegments position={position} geometry={edgesGeo}>
+      <lineBasicMaterial color={color} transparent opacity={opacity} />
+    </lineSegments>
   );
 }
 
@@ -139,10 +149,10 @@ export function DeskAssembly3D() {
   const woodFinish = useDeskStore((s) => s.deskTopVariantId);
   const metalFinish = useDeskStore((s) => s.deskFrameVariantId);
   const explodedView = useDeskStore((s) => s.explodedView);
+  const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
+  const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
-  const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
-  const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
   const obstacles = useDeskStore((s) => s.obstacles);
   const wallBays = useDeskStore((s) => s.wallBays);
   const wallModules = useDeskStore((s) => s.wallModules);
@@ -277,18 +287,88 @@ export function DeskAssembly3D() {
         <mesh castShadow={!isGhost} receiveShadow={!isGhost} material={woodBoxMats}>
           <boxGeometry args={[1, DESK_TOP_THICK, 1]} />
         </mesh>
-        {(isTopSelected || isGhost || collision.deskColliding) && (
-          <mesh>
-            <boxGeometry args={[1.004, DESK_TOP_THICK + 0.006, 1.004]} />
-            <meshBasicMaterial
-              color={collision.deskColliding ? "#B93829" : "#34483A"}
-              wireframe
-              transparent
-              opacity={collision.deskColliding ? 0.9 : 0.62}
-            />
-          </mesh>
-        )}
+        <SelectedWireframe
+          visible={isTopSelected || collision.deskColliding}
+          size={[1.004, DESK_TOP_THICK + 0.006, 1.004]}
+          color={collision.deskColliding ? "#B93829" : "#34483A"}
+          opacity={collision.deskColliding ? 0.92 : 0.72}
+        />
       </group>
+
+      {/* Large Charcoal Wool Felt Desk Mat + 75% Mechanical Keyboard + Mouse (flush on desktop) */}
+      {!explodedView && (
+        <group position={[-0.08, DESK_HEIGHT, 0.14]}>
+          <RoundedBox args={[0.84, 0.004, 0.34]} position={[0, 0.002, 0]} radius={0.0018} smoothness={2} receiveShadow>
+            <meshStandardMaterial color="#3E3F3C" roughness={0.94} metalness={0.02} />
+          </RoundedBox>
+          {/* Low-profile 75% mechanical keyboard */}
+          <group position={[-0.06, 0.011, -0.01]}>
+            <RoundedBox args={[0.32, 0.014, 0.13]} radius={0.003} smoothness={2} castShadow material={mats.matteBlack} />
+            <mesh position={[0, 0.009, 0]}>
+              <boxGeometry args={[0.295, 0.007, 0.108]} />
+              <meshStandardMaterial color="#EAE4D8" roughness={0.72} metalness={0.04} />
+            </mesh>
+            <mesh position={[-0.135, 0.01, -0.042]} material={mats.terracotta}>
+              <boxGeometry args={[0.018, 0.008, 0.018]} />
+            </mesh>
+          </group>
+          {/* Minimalist sculpted ergonomic mouse */}
+          <mesh position={[0.19, 0.016, 0.01]} scale={[0.032, 0.016, 0.052]} castShadow>
+            <sphereGeometry args={[1, 18, 14]} />
+            <meshStandardMaterial color="#2D2F31" roughness={0.44} metalness={0.08} />
+          </mesh>
+        </group>
+      )}
+
+      {/* Minimalist Architectural Ergonomic Task Chair positioned naturally in front of desk */}
+      {!explodedView && (
+        <group position={[-0.28, 0, depthM / 2 + 0.36]} rotation={[0, Math.PI - 0.36, 0]}>
+          {/* 5-star aluminum base spokes */}
+          {[0, 1, 2, 3, 4].map((si) => {
+            const ang = (si * Math.PI * 2) / 5;
+            return (
+              <group key={si} rotation={[0, ang, 0]}>
+                <mesh position={[0, 0.048, 0.14]} rotation={[0.1, 0, 0]} castShadow material={mats.matteBlack}>
+                  <boxGeometry args={[0.024, 0.02, 0.28]} />
+                </mesh>
+                <mesh position={[0, 0.022, 0.26]} castShadow material={mats.holeDark}>
+                  <cylinderGeometry args={[0.022, 0.022, 0.018, 14]} />
+                </mesh>
+              </group>
+            );
+          })}
+          {/* Gas lift column */}
+          <mesh position={[0, 0.24, 0]} castShadow material={mats.matteBlack}>
+            <cylinderGeometry args={[0.022, 0.024, 0.34, 16]} />
+          </mesh>
+          {/* Seat cushion (wool slate fabric) */}
+          <RoundedBox position={[0, 0.435, 0.02]} args={[0.46, 0.058, 0.44]} radius={0.018} smoothness={3} castShadow receiveShadow>
+            <meshStandardMaterial color="#4B4A45" roughness={0.88} metalness={0.02} />
+          </RoundedBox>
+          {/* Architectural lumbar spine bar */}
+          <mesh position={[0, 0.56, -0.19]} rotation={[-0.22, 0, 0]} castShadow material={mats.matteBlack}>
+            <boxGeometry args={[0.068, 0.28, 0.022]} />
+          </mesh>
+          {/* Ergonomic backrest shell & breathable weave */}
+          <group position={[0, 0.72, -0.2]} rotation={[-0.1, 0, 0]}>
+            <RoundedBox args={[0.42, 0.36, 0.028]} radius={0.014} smoothness={3} castShadow receiveShadow>
+              <meshStandardMaterial color="#3A3B3A" roughness={0.78} metalness={0.14} />
+            </RoundedBox>
+            <RoundedBox position={[0, 0, 0.016]} args={[0.37, 0.31, 0.016]} radius={0.01} smoothness={2}>
+              <meshStandardMaterial color="#585650" roughness={0.86} metalness={0.02} />
+            </RoundedBox>
+          </group>
+          {/* Minimalist L-armrests (0.62m height cleanly clears 0.72m desk underside) */}
+          {[-0.245, 0.245].map((ax, ai) => (
+            <group key={ai} position={[ax, 0.53, 0]}>
+              <mesh position={[0, 0, -0.02]} castShadow material={mats.matteBlack}>
+                <boxGeometry args={[0.022, 0.17, 0.026]} />
+              </mesh>
+              <RoundedBox position={[0, 0.085, 0.02]} args={[0.048, 0.02, 0.22]} radius={0.008} smoothness={2} castShadow material={mats.matteBlack} />
+            </group>
+          ))}
+        </group>
+      )}
 
       {/* 左/右重型工业钢架桌腿 */}
       {[-1, 1].map((side) => {
@@ -544,6 +624,7 @@ function WallModuleMesh3D({
   const explodedView = useDeskStore((s) => s.explodedView);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
+  const setActiveBayIndex = useDeskStore((s) => s.setActiveBayIndex);
   const toggleWallModuleOpen = useDeskStore((s) => s.toggleWallModuleOpen);
 
   const modGroupRef = useRef<THREE.Group>(null);
@@ -646,6 +727,7 @@ function WallModuleMesh3D({
 
   const handleClick = (e: { stopPropagation: () => void }) => {
     e.stopPropagation();
+    setActiveBayIndex(mod.bayIndex);
     if (isSelected && (mod.type === "drawer_cabinet" || mod.type === "glass_cabinet")) {
       toggleWallModuleOpen(mod.id);
     } else {
@@ -662,6 +744,31 @@ function WallModuleMesh3D({
           <boxGeometry args={[innerW, 0.024, shelfD]} />
         </mesh>
 
+        {/* Warm 2700K under-shelf concealed architectural LED strip */}
+        {!isGhost && (
+          <group position={[0, -0.013, BACK_WALL_Z + 0.075]}>
+            <mesh material={mats.matteBlack}>
+              <boxGeometry args={[innerW - 0.06, 0.004, 0.014]} />
+            </mesh>
+            <mesh position={[0, -0.0025, 0]}>
+              <boxGeometry args={[innerW - 0.07, 0.002, 0.009]} />
+              <meshStandardMaterial
+                color="#FFE5BA"
+                emissive="#FFB96B"
+                emissiveIntensity={0.95}
+                roughness={0.35}
+              />
+            </mesh>
+            <pointLight
+              position={[0, -0.05, 0.08]}
+              color="#FFD79E"
+              intensity={0.42}
+              distance={0.95}
+              decay={2}
+            />
+          </group>
+        )}
+
         <group ref={bracketsRef}>
           {[-innerW / 2 + 0.012, innerW / 2 - 0.012].map((bx, i) => (
             <group key={i} position={[bx, -0.022, BACK_WALL_Z + 0.095]}>
@@ -675,17 +782,13 @@ function WallModuleMesh3D({
           ))}
         </group>
 
-        {(isSelected || isGhost || isColliding) && (
-          <mesh position={[0, 0, shelfZ]}>
-            <boxGeometry args={[innerW + 0.01, 0.036, shelfD + 0.01]} />
-            <meshBasicMaterial
-              color={isColliding ? "#B93829" : isGhost ? "#34483A" : "#C7A47C"}
-              wireframe
-              transparent
-              opacity={isColliding ? 0.92 : 0.72}
-            />
-          </mesh>
-        )}
+        <SelectedWireframe
+          visible={isSelected || isColliding}
+          position={[0, 0, shelfZ]}
+          size={[innerW + 0.01, 0.036, shelfD + 0.01]}
+          color={isColliding ? "#B93829" : "#34483A"}
+          opacity={isColliding ? 0.92 : 0.78}
+        />
       </group>
     );
   }
@@ -743,17 +846,13 @@ function WallModuleMesh3D({
           </group>
         </group>
 
-        {(isSelected || isGhost || isColliding) && (
-          <mesh position={[0, 0, cabZ]}>
-            <boxGeometry args={[innerW + 0.012, cabH + 0.012, cabD + 0.012]} />
-            <meshBasicMaterial
-              color={isColliding ? "#B93829" : isGhost ? "#34483A" : "#C7A47C"}
-              wireframe
-              transparent
-              opacity={isColliding ? 0.92 : 0.72}
-            />
-          </mesh>
-        )}
+        <SelectedWireframe
+          visible={isSelected || isColliding}
+          position={[0, 0, cabZ]}
+          size={[innerW + 0.012, cabH + 0.012, cabD + 0.012]}
+          color={isColliding ? "#B93829" : "#34483A"}
+          opacity={isColliding ? 0.92 : 0.78}
+        />
       </group>
     );
   }
@@ -813,17 +912,13 @@ function WallModuleMesh3D({
           </mesh>
         </group>
 
-        {(isSelected || isGhost || isColliding) && (
-          <mesh position={[0, 0, cabZ]}>
-            <boxGeometry args={[innerW + 0.012, cabH + 0.012, cabD + 0.012]} />
-            <meshBasicMaterial
-              color={isColliding ? "#B93829" : isGhost ? "#34483A" : "#C7A47C"}
-              wireframe
-              transparent
-              opacity={isColliding ? 0.92 : 0.72}
-            />
-          </mesh>
-        )}
+        <SelectedWireframe
+          visible={isSelected || isColliding}
+          position={[0, 0, cabZ]}
+          size={[innerW + 0.012, cabH + 0.012, cabD + 0.012]}
+          color={isColliding ? "#B93829" : "#34483A"}
+          opacity={isColliding ? 0.92 : 0.78}
+        />
       </group>
     );
   }
@@ -861,17 +956,13 @@ function WallModuleMesh3D({
           </>
         )}
       </group>
-      {(isSelected || isGhost || isColliding) && (
-        <mesh position={[0, 0, pegZ]}>
-          <boxGeometry args={[innerW + 0.01, pegH + 0.01, pegD + 0.01]} />
-          <meshBasicMaterial
-            color={isColliding ? "#B93829" : isGhost ? "#34483A" : "#C7A47C"}
-            wireframe
-            transparent
-            opacity={isColliding ? 0.92 : 0.72}
-          />
-        </mesh>
-      )}
+      <SelectedWireframe
+        visible={isSelected || isColliding}
+        position={[0, 0, pegZ]}
+        size={[innerW + 0.01, pegH + 0.01, pegD + 0.01]}
+        color={isColliding ? "#B93829" : "#34483A"}
+        opacity={isColliding ? 0.92 : 0.78}
+      />
     </group>
   );
 }
@@ -888,6 +979,8 @@ export function WallTrackSystem3D() {
   const wallBays = useDeskStore((s) => s.wallBays);
   const wallModules = useDeskStore((s) => s.wallModules);
   const obstacles = useDeskStore((s) => s.obstacles);
+  const activeBayIndex = useDeskStore((s) => s.activeBayIndex);
+  const setActiveBayIndex = useDeskStore((s) => s.setActiveBayIndex);
 
   const metalMat =
     metalFinish === "brushed_silver" ? mats.brushedSilver : mats.matteBlack;
@@ -914,8 +1007,46 @@ export function WallTrackSystem3D() {
 
   if (wallBays.length === 0) return null;
 
+  const bayZoneBottom = mountMode === "floor_tension" ? 0.05 : hasDesk ? 0.86 : 0.22;
+  const bayZoneH =
+    mountMode === "floor_tension"
+      ? ceilingHeightCm / 100 - 0.1
+      : hasDesk
+        ? pillarHeightCm / 100
+        : Math.max(pillarHeightCm / 100, 1.92);
+  const bayZoneY = bayZoneBottom + bayZoneH / 2;
+
   return (
     <group>
+      {/* Clickable Bay Column Zones (click a column directly to select active target bay) */}
+      {bayCenters.map((bay, bi) => {
+        const isActive = activeBayIndex === bi;
+        return (
+          <group key={`bay-zone-${bi}`} position={[bay.centerX, bayZoneY, BACK_WALL_Z + 0.008]}>
+            <mesh
+              onClick={(e) => {
+                e.stopPropagation();
+                setActiveBayIndex(bi);
+              }}
+            >
+              <planeGeometry args={[bay.widthM - 0.05, bayZoneH]} />
+              <meshBasicMaterial
+                color="#34483A"
+                transparent
+                opacity={isActive ? 0.035 : 0.0}
+                depthWrite={false}
+              />
+            </mesh>
+            <SelectedWireframe
+              visible={isActive}
+              size={[bay.widthM - 0.04, bayZoneH - 0.02, 0.008]}
+              color="#34483A"
+              opacity={0.35}
+            />
+          </group>
+        );
+      })}
+
       {pillarXs.map((px, i) => (
         <SlottedPillar3D
           key={i}
@@ -958,8 +1089,6 @@ export function RoomObstacles3D() {
   const deskLength = useDeskStore((s) => s.deskLength);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
-  const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
-  const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
 
   const collision = useMemo(
     () =>
@@ -1008,17 +1137,12 @@ export function RoomObstacles3D() {
               <mesh position={[0, -0.022, 0.007]} material={mats.holeDark}>
                 <boxGeometry args={[0.045, 0.026, 0.003]} />
               </mesh>
-              {(isCol || isSel) && (
-                <mesh>
-                  <boxGeometry args={[wM + 0.02, hM + 0.02, 0.022]} />
-                  <meshBasicMaterial
-                    color={isCol ? "#B93829" : "#34483A"}
-                    wireframe
-                    transparent
-                    opacity={0.9}
-                  />
-                </mesh>
-              )}
+              <SelectedWireframe
+                visible={isCol || isSel}
+                size={[wM + 0.02, hM + 0.02, 0.022]}
+                color={isCol ? "#B93829" : "#34483A"}
+                opacity={0.9}
+              />
             </group>
           );
         }
@@ -1044,31 +1168,17 @@ export function RoomObstacles3D() {
                 <boxGeometry args={[0.085, 0.016, 0.028]} />
               </mesh>
               {isCol && (
-                <>
-                  <mesh position={[0, 0, 0.028]}>
-                    <boxGeometry args={[wM + 0.02, hM + 0.02, 0.01]} />
-                    <meshBasicMaterial color="#B93829" transparent opacity={0.22} depthWrite={false} />
-                  </mesh>
-                  {!posterModalOpen && !bomDrawerOpen && (
-                    <Html position={[0, hM / 2 - 0.25, 0.05]} center zIndexRange={[10, 0]}>
-                      <div className="pointer-events-none px-2 py-0.5 rounded-[5px] bg-[#B93829] text-[#F6F3EC] text-[10px] font-medium whitespace-nowrap shadow">
-                        Door Clearance Blocked
-                      </div>
-                    </Html>
-                  )}
-                </>
-              )}
-              {(isCol || isSel) && (
-                <mesh>
-                  <boxGeometry args={[wM + 0.02, hM + 0.02, 0.06]} />
-                  <meshBasicMaterial
-                    color={isCol ? "#B93829" : "#34483A"}
-                    wireframe
-                    transparent
-                    opacity={0.92}
-                  />
+                <mesh position={[0, 0, 0.028]}>
+                  <boxGeometry args={[wM + 0.02, hM + 0.02, 0.01]} />
+                  <meshBasicMaterial color="#B93829" transparent opacity={0.18} depthWrite={false} />
                 </mesh>
               )}
+              <SelectedWireframe
+                visible={isCol || isSel}
+                size={[wM + 0.02, hM + 0.02, 0.06]}
+                color={isCol ? "#B93829" : "#34483A"}
+                opacity={0.92}
+              />
             </group>
           );
         }
@@ -1108,31 +1218,17 @@ export function RoomObstacles3D() {
               <boxGeometry args={[wM + 0.06, 0.03, sillDepth]} />
             </mesh>
             {isCol && (
-              <>
-                <mesh position={[0, 0, 0.024]}>
-                  <boxGeometry args={[wM + 0.02, hM + 0.02, 0.01]} />
-                  <meshBasicMaterial color="#B93829" transparent opacity={0.22} depthWrite={false} />
-                </mesh>
-                {!posterModalOpen && !bomDrawerOpen && (
-                  <Html position={[0, hM / 2 - 0.18, 0.05]} center zIndexRange={[10, 0]}>
-                    <div className="pointer-events-none px-2 py-0.5 rounded-[5px] bg-[#B93829] text-[#F6F3EC] text-[10px] font-medium whitespace-nowrap shadow">
-                      {obs.label} Collision
-                    </div>
-                  </Html>
-                )}
-              </>
-            )}
-            {(isCol || isSel) && (
-              <mesh>
-                <boxGeometry args={[wM + 0.02, hM + 0.02, sillDepth + 0.02]} />
-                <meshBasicMaterial
-                  color={isCol ? "#B93829" : "#34483A"}
-                  wireframe
-                  transparent
-                  opacity={0.92}
-                />
+              <mesh position={[0, 0, 0.024]}>
+                <boxGeometry args={[wM + 0.02, hM + 0.02, 0.01]} />
+                <meshBasicMaterial color="#B93829" transparent opacity={0.18} depthWrite={false} />
               </mesh>
             )}
+            <SelectedWireframe
+              visible={isCol || isSel}
+              size={[wM + 0.02, hM + 0.02, sillDepth + 0.02]}
+              color={isCol ? "#B93829" : "#34483A"}
+              opacity={0.92}
+            />
           </group>
         );
       })}
@@ -1225,12 +1321,12 @@ function DesktopSingleItem3D({
               <boxGeometry args={[0.024, riserH - 0.022, 0.21]} />
             </mesh>
           ))}
-          {(isSelected || isGhost) && (
-            <mesh position={[0, riserH / 2, 0]}>
-              <boxGeometry args={[1.2, riserH + 0.01, 0.25]} />
-              <meshBasicMaterial color={isGhost ? "#34483A" : "#C7A47C"} wireframe transparent opacity={0.75} />
-            </mesh>
-          )}
+          <SelectedWireframe
+            visible={isSelected}
+            position={[0, riserH / 2, 0]}
+            size={[1.2, riserH + 0.01, 0.25]}
+            color="#34483A"
+          />
         </group>
       );
     }
@@ -1260,12 +1356,7 @@ function DesktopSingleItem3D({
               />
             </mesh>
           </group>
-          {isSelected && (
-            <mesh position={[0, 0.23, 0]}>
-              <boxGeometry args={[0.63, 0.45, 0.2]} />
-              <meshBasicMaterial color="#C7A47C" wireframe transparent opacity={0.65} />
-            </mesh>
-          )}
+          <SelectedWireframe visible={isSelected} position={[0, 0.23, 0]} size={[0.63, 0.45, 0.2]} color="#34483A" />
         </group>
       );
     }
@@ -1294,12 +1385,7 @@ function DesktopSingleItem3D({
             <boxGeometry args={[0.004, 0.14, 0.006]} />
             <meshStandardMaterial color="#5885B5" emissive="#5885B5" emissiveIntensity={0.45} roughness={0.2} />
           </mesh>
-          {isSelected && (
-            <mesh position={[0, 0.19, 0]}>
-              <boxGeometry args={[0.14, 0.4, 0.25]} />
-              <meshBasicMaterial color="#C7A47C" wireframe transparent opacity={0.75} />
-            </mesh>
-          )}
+          <SelectedWireframe visible={isSelected} position={[0, 0.19, 0]} size={[0.14, 0.4, 0.25]} color="#34483A" />
         </group>
       );
     }
@@ -1324,12 +1410,7 @@ function DesktopSingleItem3D({
             <sphereGeometry args={[0.005, 10, 10]} />
             <meshStandardMaterial color="#C77D5B" emissive="#C77D5B" emissiveIntensity={0.5} />
           </mesh>
-          {isSelected && (
-            <mesh position={[0, 0.2, 0]}>
-              <boxGeometry args={[0.22, 0.42, 0.27]} />
-              <meshBasicMaterial color="#C7A47C" wireframe transparent opacity={0.75} />
-            </mesh>
-          )}
+          <SelectedWireframe visible={isSelected} position={[0, 0.2, 0]} size={[0.22, 0.42, 0.27]} color="#34483A" />
         </group>
       );
     }
@@ -1358,12 +1439,7 @@ function DesktopSingleItem3D({
           <mesh position={[0.08, 0.086, 0]} rotation={[0.04, -0.35, Math.PI / 2]} material={mats.brushedSilver}>
             <cylinderGeometry args={[0.0035, 0.0035, 0.14, 10]} />
           </mesh>
-          {isSelected && (
-            <mesh position={[0, 0.05, 0]}>
-              <boxGeometry args={[0.4, 0.11, 0.25]} />
-              <meshBasicMaterial color="#C7A47C" wireframe transparent opacity={0.75} />
-            </mesh>
-          )}
+          <SelectedWireframe visible={isSelected} position={[0, 0.05, 0]} size={[0.4, 0.11, 0.25]} color="#34483A" />
         </group>
       );
     }
@@ -1382,12 +1458,7 @@ function DesktopSingleItem3D({
           <mesh position={[-0.006, 0.072, 0]} rotation={[0, -0.04, 0]} castShadow material={mats.warmWhite}>
             <boxGeometry args={[0.2, 0.024, 0.15]} />
           </mesh>
-          {isSelected && (
-            <mesh position={[0, 0.05, 0]}>
-              <boxGeometry args={[0.27, 0.11, 0.2]} />
-              <meshBasicMaterial color="#C7A47C" wireframe transparent opacity={0.75} />
-            </mesh>
-          )}
+          <SelectedWireframe visible={isSelected} position={[0, 0.05, 0]} size={[0.27, 0.11, 0.2]} color="#34483A" />
         </group>
       );
     }
@@ -1486,35 +1557,57 @@ function DesktopSingleItem3D({
     case "RND-PLT-MINI": {
       const potMat =
         item.variantId === "charcoal_pot" ? mats.charcoalPot : mats.terracotta;
+      // Natural tapered potted olive/ficus tree with woody stems + sculpted leaf blades
+      const leafClusters: Array<[number, number, number, number, number, number, number]> = [
+        [0.022, 0.145, 0.012, 0.35, 0.4, 0.65, 1.0],
+        [-0.024, 0.155, 0.018, -0.45, 1.9, 0.55, 0.95],
+        [0.012, 0.175, -0.02, -0.35, 3.2, -0.5, 1.05],
+        [-0.018, 0.19, -0.012, 0.45, 4.5, -0.4, 0.9],
+        [0.034, 0.165, -0.008, 0.6, 5.4, 0.35, 0.92],
+        [-0.036, 0.135, -0.012, -0.6, 2.5, -0.3, 0.85],
+        [0.004, 0.21, 0.01, 0.25, 1.1, 0.25, 0.9],
+        [0.028, 0.195, 0.018, 0.42, 0.75, 0.48, 0.88],
+        [-0.012, 0.165, 0.03, 0.55, 2.8, 0.3, 0.84],
+        [0.014, 0.13, -0.028, -0.5, 4.0, -0.35, 0.82],
+        [-0.028, 0.2, 0.008, -0.38, 1.5, -0.42, 0.86],
+        [0.0, 0.225, -0.004, 0.18, 2.2, 0.15, 0.88],
+      ];
       return (
         <group position={[xM, surfaceY, zM]} onClick={onClick}>
-          <mesh position={[0, 0.048, 0]} castShadow receiveShadow material={potMat}>
-            <cylinderGeometry args={[0.052, 0.04, 0.096, 20]} />
+          {/* Sculpted ceramic pot + rim */}
+          <mesh position={[0, 0.046, 0]} castShadow receiveShadow material={potMat}>
+            <cylinderGeometry args={[0.056, 0.042, 0.092, 24]} />
           </mesh>
-          <mesh position={[0, 0.092, 0]} material={mats.charcoalPot}>
-            <cylinderGeometry args={[0.046, 0.046, 0.01, 18]} />
+          <mesh position={[0, 0.088, 0]} castShadow material={potMat}>
+            <torusGeometry args={[0.054, 0.005, 10, 24]} />
           </mesh>
-          <mesh position={[0, 0.135, 0]} rotation={[0.08, 0, -0.06]} castShadow material={mats.woodFace.walnut}>
-            <cylinderGeometry args={[0.004, 0.007, 0.09, 8]} />
+          <mesh position={[0, 0.089, 0]} material={mats.charcoalPot}>
+            <cylinderGeometry args={[0.05, 0.05, 0.008, 20]} />
           </mesh>
-          {[
-            [0.025, 0.17, 0.015, 0.4, 0.3],
-            [-0.028, 0.16, 0.02, -0.5, -0.2],
-            [0.01, 0.19, -0.022, -0.3, 0.5],
-            [-0.018, 0.185, -0.015, 0.5, -0.4],
-            [0.032, 0.145, -0.01, 0.7, 0.2],
-          ].map(([lx, ly, lz, rx, rz], li) => (
+          {/* Asymmetrical main + secondary woody branches */}
+          <mesh position={[0, 0.145, 0]} rotation={[0.08, 0, -0.07]} castShadow material={mats.woodFace.walnut}>
+            <cylinderGeometry args={[0.0032, 0.0065, 0.125, 10]} />
+          </mesh>
+          <mesh position={[0.016, 0.15, 0.006]} rotation={[0.25, 0.2, -0.42]} castShadow material={mats.woodFace.walnut}>
+            <cylinderGeometry args={[0.0022, 0.004, 0.065, 8]} />
+          </mesh>
+          <mesh position={[-0.014, 0.148, -0.005]} rotation={[-0.22, -0.2, 0.45]} castShadow material={mats.woodFace.walnut}>
+            <cylinderGeometry args={[0.0022, 0.004, 0.06, 8]} />
+          </mesh>
+          {/* Slender lanceolate leaf blades */}
+          {leafClusters.map(([lx, ly, lz, rx, ry, rz, sc], li) => (
             <mesh
               key={li}
               position={[lx, ly, lz]}
-              rotation={[rx, li * 0.9, rz]}
+              rotation={[rx, ry, rz]}
+              scale={[0.024 * sc, 0.004, 0.0095 * sc]}
               castShadow
               material={mats.oliveLeaf}
             >
-              <sphereGeometry args={[0.026, 10, 8]} />
+              <sphereGeometry args={[1, 10, 8]} />
             </mesh>
           ))}
-          <SelectedWireframe visible={isSelected} position={[0, 0.1, 0]} size={[0.13, 0.21, 0.13]} />
+          <SelectedWireframe visible={isSelected} position={[0, 0.11, 0]} size={[0.14, 0.24, 0.14]} />
         </group>
       );
     }
@@ -1919,18 +2012,10 @@ export function SmartSnapGuides3D() {
             <meshBasicMaterial
               color={guideColor}
               transparent
-              opacity={snap.valid ? 0.24 : 0.28}
+              opacity={snap.valid ? 0.22 : 0.26}
             />
           </mesh>
-          <mesh>
-            <boxGeometry args={[wM + 0.01, hM + 0.01, dM + 0.01]} />
-            <meshBasicMaterial
-              color={guideColor}
-              wireframe
-              transparent
-              opacity={0.85}
-            />
-          </mesh>
+          <SelectedWireframe visible size={[wM + 0.01, hM + 0.01, dM + 0.01]} color={guideColor} opacity={0.85} />
         </group>
       )}
     </group>

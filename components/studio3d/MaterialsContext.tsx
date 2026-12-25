@@ -61,21 +61,21 @@ export function MaterialsProvider({ children }: { children: React.ReactNode }) {
     const matteTex = getMetalTextures("matte");
 
     const matteBlack = new THREE.MeshStandardMaterial({
-      color: "#1F1F1F",
+      color: "#33363B",
       roughnessMap: matteTex.roughnessMap,
       bumpMap: matteTex.bumpMap,
-      bumpScale: 0.0012,
-      roughness: 0.56,
-      metalness: 0.38,
+      bumpScale: 0.001,
+      roughness: 0.38,
+      metalness: 0.52,
     });
 
     const brushedSilver = new THREE.MeshStandardMaterial({
       color: "#D0D4D8",
       roughnessMap: brushedTex.roughnessMap,
       bumpMap: brushedTex.bumpMap,
-      bumpScale: 0.0015,
-      roughness: 0.28,
-      metalness: 0.86,
+      bumpScale: 0.0014,
+      roughness: 0.26,
+      metalness: 0.88,
     });
 
     const warmWhite = new THREE.MeshStandardMaterial({

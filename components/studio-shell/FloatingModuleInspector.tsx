@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, DoorOpen, Layers, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, DoorOpen, Trash2, X } from "lucide-react";
 import { catalogItemsBySku } from "@/lib/catalog";
 import { useDeskStore } from "@/store/useDeskStore";
 import type { DeskSpanCm } from "@/lib/supply-chain";
@@ -15,7 +15,7 @@ const MODULE_FINISH_SWATCHES: Array<{
   { id: "walnut", label: "American Walnut", hex: "#805536" },
   { id: "birch", label: "Birch Marine Ply", hex: "#D4C1A5" },
   { id: "oak", label: "Nordic Light Oak", hex: "#C7A47C" },
-  { id: "matte_black", label: "Matte Black", hex: "#282A27" },
+  { id: "matte_black", label: "Charcoal Black", hex: "#26282B" },
   { id: "brushed_silver", label: "Brushed Silver", hex: "#C9CDD1" },
   { id: "warm_white", label: "Warm Chalk", hex: "#F3EFE6" },
 ];
@@ -33,19 +33,16 @@ export function FloatingModuleInspector() {
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
   const deskFrameVariantId = useDeskStore((s) => s.deskFrameVariantId);
-  const deskPhase = useDeskStore((s) => s.deskPhase);
 
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
   const moveWallModuleY = useDeskStore((s) => s.moveWallModuleY);
   const setWallModulePos = useDeskStore((s) => s.setWallModulePos);
   const updateWallModuleFinish = useDeskStore((s) => s.updateWallModuleFinish);
-  const setWallModulePhase = useDeskStore((s) => s.setWallModulePhase);
   const toggleWallModuleOpen = useDeskStore((s) => s.toggleWallModuleOpen);
   const duplicateWallModule = useDeskStore((s) => s.duplicateWallModule);
   const removeWallModule = useDeskStore((s) => s.removeWallModule);
 
   const updatePlacedItemVariant = useDeskStore((s) => s.updatePlacedItemVariant);
-  const setPlacedItemPhase = useDeskStore((s) => s.setPlacedItemPhase);
   const setPlacedItemMount = useDeskStore((s) => s.setPlacedItemMount);
   const duplicatePlacedItem = useDeskStore((s) => s.duplicatePlacedItem);
   const removePlacedItem = useDeskStore((s) => s.removePlacedItem);
@@ -56,16 +53,17 @@ export function FloatingModuleInspector() {
   const setDeskLength = useDeskStore((s) => s.setDeskLength);
   const setDeskTopVariant = useDeskStore((s) => s.setDeskTopVariant);
   const setDeskFrameVariant = useDeskStore((s) => s.setDeskFrameVariant);
-  const setDeskPhase = useDeskStore((s) => s.setDeskPhase);
   const setHasDesk = useDeskStore((s) => s.setHasDesk);
 
   if (!selectedTarget || bomDrawerOpen || posterModalOpen) return null;
+
+  const containerCls =
+    "pointer-events-auto max-w-full rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC]/96 px-3 py-1.5 shadow-md flex flex-wrap items-center justify-center gap-2 text-[11px]";
 
   // 1. Selected Wall Module (Shelf / Drawer Cabinet / Glass Cabinet / Pegboard)
   if (selectedTarget.type === "wall_module") {
     const mod = wallModules.find((m) => m.id === selectedTarget.moduleId);
     if (!mod) return null;
-    const isGhost = mod.buyPhase === "phase_2";
     const activeFinish =
       mod.finishId ??
       (mod.type === "pegboard" ? deskFrameVariantId : deskTopVariantId);
@@ -82,12 +80,12 @@ export function FloatingModuleInspector() {
       <div
         data-floating-inspector="wall_module"
         onClick={(e) => e.stopPropagation()}
-        className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-1.5rem)] rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC]/96 px-3 py-2 shadow-md flex flex-wrap items-center gap-2 text-[11px]"
+        className={containerCls}
       >
-        <div className="flex items-center gap-1.5 pr-1 border-r border-[#D8D2C7]">
+        <div className="flex items-center gap-1.5 pr-1.5 border-r border-[#D8D2C7]">
           <span className="font-semibold text-[#282A27]">{title}</span>
           <span className="text-[#77766F] tabular-nums">
-            B{mod.bayIndex + 1} · {mod.yCm}cm
+            Bay {mod.bayIndex + 1} · {mod.yCm}cm
           </span>
         </div>
 
@@ -97,22 +95,24 @@ export function FloatingModuleInspector() {
             type="button"
             title="Move up 5cm"
             onClick={() => moveWallModuleY(mod.id, 5)}
-            className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 hover:border-[#34483A]"
+            className="cursor-pointer inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[10px] hover:border-[#34483A]"
           >
             <ArrowUp className="w-3 h-3" />
+            <span>5cm</span>
           </button>
           <button
             type="button"
             title="Move down 5cm"
             onClick={() => moveWallModuleY(mod.id, -5)}
-            className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 hover:border-[#34483A]"
+            className="cursor-pointer inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[10px] hover:border-[#34483A]"
           >
             <ArrowDown className="w-3 h-3" />
+            <span>5cm</span>
           </button>
           {wallBays.length > 1 && (
             <button
               type="button"
-              title="Move to next bay"
+              title="Move to next column"
               onClick={() =>
                 setWallModulePos(
                   mod.id,
@@ -122,13 +122,13 @@ export function FloatingModuleInspector() {
               }
               className="cursor-pointer px-1.5 py-0.5 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[10px] hover:border-[#34483A]"
             >
-              Swap Bay
+              Move Column
             </button>
           )}
         </div>
 
-        {/* Per-Module Finish Override Swatches */}
-        <div className="flex items-center gap-1 pl-1 border-l border-[#D8D2C7]">
+        {/* Per-Module Color Swatches */}
+        <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7]">
           <span className="text-[10px] text-[#77766F] mr-0.5 hidden sm:inline">
             Finish:
           </span>
@@ -141,7 +141,7 @@ export function FloatingModuleInspector() {
               key={sw.id}
               type="button"
               data-finish-override={sw.id}
-              title={`Set module finish: ${sw.label}`}
+              title={`Set finish: ${sw.label}`}
               onClick={() => updateWallModuleFinish(mod.id, sw.id)}
               className={`cursor-pointer w-4 h-4 rounded-full border border-black/20 transition-transform ${
                 activeFinish === sw.id
@@ -153,24 +153,7 @@ export function FloatingModuleInspector() {
           ))}
         </div>
 
-        {/* Phase 1 (Buy Now) vs Phase 2 (Blueprint Ghost) */}
-        <div className="flex items-center gap-1 pl-1 border-l border-[#D8D2C7]">
-          <button
-            type="button"
-            data-phase-toggle="true"
-            onClick={() =>
-              setWallModulePhase(mod.id, isGhost ? "phase_1" : "phase_2")
-            }
-            className={`cursor-pointer inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[10px] font-medium border transition-colors ${
-              isGhost
-                ? "border-[#71816E] bg-[#71816E]/18 text-[#34483A]"
-                : "border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#282A27] hover:border-[#34483A]"
-            }`}
-          >
-            <Layers className="w-3 h-3" />
-            <span>{isGhost ? "Phase 2 (Ghost)" : "Phase 1 (Buy)"}</span>
-          </button>
-
+        <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7]">
           {(mod.type === "drawer_cabinet" || mod.type === "glass_cabinet") && (
             <button
               type="button"
@@ -184,7 +167,7 @@ export function FloatingModuleInspector() {
           <button
             type="button"
             onClick={() => duplicateWallModule(mod.id)}
-            title="Duplicate module"
+            title="Duplicate"
             className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 hover:border-[#34483A]"
           >
             <Copy className="w-3 h-3" />
@@ -192,7 +175,7 @@ export function FloatingModuleInspector() {
           <button
             type="button"
             onClick={() => removeWallModule(mod.id)}
-            title="Remove module"
+            title="Remove"
             className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#9B2C20] hover:border-[#B93829]"
           >
             <Trash2 className="w-3 h-3" />
@@ -200,7 +183,7 @@ export function FloatingModuleInspector() {
           <button
             type="button"
             onClick={() => setSelectedTarget(null)}
-            aria-label="Close inspector"
+            aria-label="Done editing"
             className="cursor-pointer p-1 text-[#77766F] hover:text-[#282A27]"
           >
             <X className="w-3.5 h-3.5" />
@@ -210,7 +193,7 @@ export function FloatingModuleInspector() {
     );
   }
 
-  // 2. Selected Architectural Room Element (Door / Window / Bay Window / Outlet)
+  // 2. Selected Door / Window / Outlet
   if (selectedTarget.type === "obstacle") {
     const obs = obstacles.find((o) => o.id === selectedTarget.obstacleId);
     if (!obs) return null;
@@ -218,7 +201,7 @@ export function FloatingModuleInspector() {
       <div
         data-floating-inspector="obstacle"
         onClick={(e) => e.stopPropagation()}
-        className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-1.5rem)] rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC]/96 px-3 py-2 shadow-md flex flex-wrap items-center gap-2 text-[11px]"
+        className={containerCls}
       >
         <span className="font-semibold text-[#282A27] pr-1.5 border-r border-[#D8D2C7]">
           {obs.label}
@@ -275,7 +258,7 @@ export function FloatingModuleInspector() {
         </label>
         {obs.type !== "door" && (
           <label className="flex items-center gap-1 text-[10px] text-[#77766F] tabular-nums">
-            Y
+            Height Y
             <input
               type="number"
               step={5}
@@ -293,7 +276,7 @@ export function FloatingModuleInspector() {
         <button
           type="button"
           onClick={() => removeObstacle(obs.id)}
-          title="Remove room element"
+          title="Remove"
           className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#9B2C20] hover:border-[#B93829]"
         >
           <Trash2 className="w-3 h-3" />
@@ -301,7 +284,7 @@ export function FloatingModuleInspector() {
         <button
           type="button"
           onClick={() => setSelectedTarget(null)}
-          aria-label="Close inspector"
+          aria-label="Done editing"
           className="cursor-pointer p-1 text-[#77766F] hover:text-[#282A27]"
         >
           <X className="w-3.5 h-3.5" />
@@ -310,23 +293,22 @@ export function FloatingModuleInspector() {
     );
   }
 
-  // 3. Selected Desktop / Shelf Gear or Life Prop
+  // 3. Selected Placed Gear or Free Decor
   if (selectedTarget.type === "instance") {
     const item = placedItems.find((p) => p.instanceId === selectedTarget.instanceId);
     const cat = item ? catalogItemsBySku[item.skuId] : null;
     if (!item || !cat) return null;
-    const isGhost = item.buyPhase === "phase_2";
 
     return (
       <div
         data-floating-inspector="instance"
         onClick={(e) => e.stopPropagation()}
-        className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-1.5rem)] rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC]/96 px-3 py-2 shadow-md flex flex-wrap items-center gap-2 text-[11px]"
+        className={containerCls}
       >
         <div className="flex items-center gap-1.5 pr-1.5 border-r border-[#D8D2C7]">
-          <span className="font-semibold text-[#282A27]">{cat.shortName}</span>
+          <span className="font-semibold text-[#282A27]">{cat.editorialLabel}</span>
           <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#EAE6DD] text-[#77766F] tabular-nums">
-            {cat.isOwnedPlaceholder ? "$0 Owned" : `$${cat.priceUsd}`}
+            {cat.isOwnedPlaceholder ? "Free Decor" : `$${cat.priceUsd}`}
           </span>
         </div>
 
@@ -334,26 +316,28 @@ export function FloatingModuleInspector() {
           <button
             type="button"
             onClick={() => setPlacedItemMount(item.instanceId, { xCm: item.xCm - 5 })}
-            className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 hover:border-[#34483A]"
+            className="cursor-pointer inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[10px] hover:border-[#34483A]"
             title="Move left 5cm"
           >
             <ArrowLeft className="w-3 h-3" />
+            <span>5cm</span>
           </button>
-          <span className="text-[10px] text-[#77766F]">
+          <span className="text-[10px] text-[#77766F] w-10 text-center">
             {item.xCm >= 0 ? `+${item.xCm}` : item.xCm}cm
           </span>
           <button
             type="button"
             onClick={() => setPlacedItemMount(item.instanceId, { xCm: item.xCm + 5 })}
-            className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 hover:border-[#34483A]"
+            className="cursor-pointer inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[10px] hover:border-[#34483A]"
             title="Move right 5cm"
           >
+            <span>5cm</span>
             <ArrowRight className="w-3 h-3" />
           </button>
         </div>
 
         {cat.variants.length > 1 && (
-          <div className="flex items-center gap-1 pl-1 border-l border-[#D8D2C7]">
+          <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7]">
             {cat.variants.map((v) => (
               <button
                 key={v.id}
@@ -371,27 +355,11 @@ export function FloatingModuleInspector() {
           </div>
         )}
 
-        <div className="flex items-center gap-1 pl-1 border-l border-[#D8D2C7]">
-          {!cat.isOwnedPlaceholder && (
-            <button
-              type="button"
-              onClick={() =>
-                setPlacedItemPhase(item.instanceId, isGhost ? "phase_1" : "phase_2")
-              }
-              className={`cursor-pointer inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[10px] font-medium border ${
-                isGhost
-                  ? "border-[#71816E] bg-[#71816E]/18 text-[#34483A]"
-                  : "border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#282A27]"
-              }`}
-            >
-              <Layers className="w-3 h-3" />
-              <span>{isGhost ? "Phase 2" : "Phase 1"}</span>
-            </button>
-          )}
+        <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7]">
           <button
             type="button"
             onClick={() => duplicatePlacedItem(item.instanceId)}
-            title="Duplicate item"
+            title="Duplicate"
             className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 hover:border-[#34483A]"
           >
             <Copy className="w-3 h-3" />
@@ -399,7 +367,7 @@ export function FloatingModuleInspector() {
           <button
             type="button"
             onClick={() => removePlacedItem(item.instanceId)}
-            title="Remove item"
+            title="Remove"
             className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#9B2C20]"
           >
             <Trash2 className="w-3 h-3" />
@@ -407,7 +375,7 @@ export function FloatingModuleInspector() {
           <button
             type="button"
             onClick={() => setSelectedTarget(null)}
-            aria-label="Close inspector"
+            aria-label="Done editing"
             className="cursor-pointer p-1 text-[#77766F] hover:text-[#282A27]"
           >
             <X className="w-3.5 h-3.5" />
@@ -422,10 +390,10 @@ export function FloatingModuleInspector() {
     <div
       data-floating-inspector="desk"
       onClick={(e) => e.stopPropagation()}
-      className="absolute top-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-1.5rem)] rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC]/96 px-3 py-2 shadow-md flex flex-wrap items-center gap-2 text-[11px]"
+      className={containerCls}
     >
       <span className="font-semibold text-[#282A27] pr-1.5 border-r border-[#D8D2C7]">
-        {hasDesk ? `${deskLength}cm Desk Station` : "Wall-Only Mode"}
+        {hasDesk ? `${deskLength}cm Desk` : "Wall-Only Setup"}
       </span>
       <div className="flex items-center gap-1 tabular-nums">
         {([120, 160, 180, 210, 220] as DeskSpanCm[]).map((w) => (
@@ -443,7 +411,7 @@ export function FloatingModuleInspector() {
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-1 pl-1 border-l border-[#D8D2C7]">
+      <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7]">
         {MODULE_FINISH_SWATCHES.slice(0, 3).map((sw) => (
           <button
             key={sw.id}
@@ -471,19 +439,6 @@ export function FloatingModuleInspector() {
       </div>
       <button
         type="button"
-        onClick={() =>
-          setDeskPhase(deskPhase === "phase_2" ? "phase_1" : "phase_2")
-        }
-        className={`cursor-pointer px-2 py-0.5 rounded-[6px] text-[10px] font-medium border ${
-          deskPhase === "phase_2"
-            ? "border-[#71816E] bg-[#71816E]/18 text-[#34483A]"
-            : "border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#282A27]"
-        }`}
-      >
-        {deskPhase === "phase_2" ? "Phase 2" : "Phase 1"}
-      </button>
-      <button
-        type="button"
         onClick={() => setHasDesk(!hasDesk)}
         className="cursor-pointer px-2 py-0.5 rounded-[6px] text-[10px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#9B2C20]"
       >
@@ -492,7 +447,7 @@ export function FloatingModuleInspector() {
       <button
         type="button"
         onClick={() => setSelectedTarget(null)}
-        aria-label="Close inspector"
+        aria-label="Done editing"
         className="cursor-pointer p-1 text-[#77766F] hover:text-[#282A27]"
       >
         <X className="w-3.5 h-3.5" />

@@ -80,22 +80,21 @@ function BomGroupList({
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-mono text-[9px] px-1.5 py-0.5 rounded bg-[#EFE7D8] text-[#5C4B3B]">
-                          {line.skuId}
-                        </span>
-                        {line.buyPhase === "phase_2" && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#71816E]/18 text-[#34483A] font-medium">
-                            Phase 2 · Ghost
-                          </span>
-                        )}
-                        {line.isOwnedPlaceholder && (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#E4DED2] text-[#71816E] font-medium">
-                            Owned Decor
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[12.5px] font-medium text-[#24211E] mt-1 truncate">
+                      {(line.buyPhase === "phase_2" || line.isOwnedPlaceholder) && (
+                        <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                          {line.buyPhase === "phase_2" && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#71816E]/18 text-[#34483A] font-medium">
+                              Saved for Later
+                            </span>
+                          )}
+                          {line.isOwnedPlaceholder && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#E4DED2] text-[#71816E] font-medium">
+                              Free Prop
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      <div className="text-[12.5px] font-medium text-[#24211E] truncate">
                         {line.name}
                       </div>
                     </div>
@@ -146,9 +145,11 @@ function BomGroupList({
                               line.buyPhase === "phase_2" ? "phase_1" : "phase_2"
                             )
                           }
-                          className="cursor-pointer px-1.5 py-0.5 rounded-[5px] border border-[#D8CEBE] bg-[#F6F1E7] text-[9.5px] text-[#34483A] hover:border-[#34483A]"
+                          className="cursor-pointer px-2 py-0.5 rounded-[5px] border border-[#D8CEBE] bg-[#F6F1E7] text-[9.5px] text-[#34483A] hover:border-[#34483A]"
                         >
-                          {line.buyPhase === "phase_2" ? "Buy P1" : "Defer P2"}
+                          {line.buyPhase === "phase_2"
+                            ? "Move to Cart"
+                            : "Save for Later"}
                         </button>
                       )}
 
@@ -256,7 +257,7 @@ export function BomDrawer() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Bill of Materials Drawer"
+      aria-label="Your Shopping Cart Drawer"
       onClick={() => setBomDrawerOpen(false)}
       className="fixed inset-0 z-50 bg-[#24211E]/25 backdrop-blur-[2px] flex justify-end"
     >
@@ -269,35 +270,40 @@ export function BomDrawer() {
           <div>
             <div className="flex items-center gap-1.5 text-[10px] tracking-[0.16em] uppercase text-[#77766F]">
               <ReceiptText className="w-3 h-3" aria-hidden="true" />
-              Phased Build &amp; Shopify BOM
+              Setup Summary &amp; Cart
             </div>
             <h2 className="font-editorial text-[20px] font-semibold leading-tight text-[#282A27] mt-1">
-              Your Setup Breakdown
+              Your Cart
             </h2>
             <p className="text-[11.5px] text-[#77766F] mt-0.5 tabular-nums">
-              {bom.phase1Lines.length} Phase 1 SKUs ·{" "}
-              {bom.phase2Lines.length} Phase 2 deferred ·{" "}
-              {bom.lifePropLines.length} Free Life Props
+              {bom.cartQuantity} buy-now{" "}
+              {bom.cartQuantity === 1 ? "item" : "items"}
+              {bom.phase2Lines.length > 0
+                ? ` · ${bom.phase2Lines.length} saved for later`
+                : ""}
+              {bom.lifePropLines.length > 0
+                ? ` · ${bom.lifePropLines.length} free decor props`
+                : ""}
             </p>
           </div>
 
           <button
             type="button"
             onClick={() => setBomDrawerOpen(false)}
-            aria-label="Close Bill of Materials"
+            aria-label="Close Cart Drawer"
             className="cursor-pointer p-1.5 rounded-[7px] border border-[#D8D2C7] bg-[#EAE6DD] text-[#77766F] hover:text-[#282A27]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Grouped BOM Lines */}
+        {/* Grouped Cart Lines */}
         <div className="flex-1 overflow-y-auto editorial-scroll px-6 py-3 space-y-4">
           <BomGroupList
-            title="Phase 1 · Buy Now"
+            title="Buy Now"
             badge={`$${bom.phase1TotalUsd.toLocaleString()} USD`}
             lines={bom.phase1Lines}
-            emptyLabel="All hardware modules are currently planned for Phase 2 or wall is empty."
+            emptyLabel="Your Buy Now list is currently empty."
             onSelectLine={handleSelectLine}
             onMovePhase={handleMovePhase}
             onRemoveLast={(line) => {
@@ -308,7 +314,7 @@ export function BomDrawer() {
           />
 
           <BomGroupList
-            title="Phase 2 · Plan for Later"
+            title="Saved for Later"
             badge={`$${bom.phase2TotalUsd.toLocaleString()} USD`}
             lines={bom.phase2Lines}
             onSelectLine={handleSelectLine}
@@ -322,8 +328,8 @@ export function BomDrawer() {
 
           {bom.lifePropLines.length > 0 && (
             <BomGroupList
-              title="Life Props · $0 / Owned Decor"
-              badge="Excluded from Cart"
+              title="Decor · Free (Owned)"
+              badge="Included at $0"
               lines={bom.lifePropLines}
               onSelectLine={handleSelectLine}
               onRemoveLast={(line) => {
@@ -340,13 +346,14 @@ export function BomDrawer() {
           <div className="flex items-baseline justify-between">
             <div>
               <div className="text-[11px] font-medium text-[#282A27]">
-                Phase 1 Cart Total (USD)
+                Cart Subtotal (USD)
               </div>
               {bom.phase2TotalUsd > 0 && (
                 <div className="text-[10px] text-[#71816E] tabular-nums inline-flex items-center gap-1">
                   <Layers className="w-3 h-3" />
                   <span>
-                    +${bom.phase2TotalUsd.toLocaleString()} planned for Phase 2 (Full build ${bom.totalPriceUsd.toLocaleString()})
+                    +${bom.phase2TotalUsd.toLocaleString()} saved for later (Full
+                    build ${bom.totalPriceUsd.toLocaleString()})
                   </span>
                 </div>
               )}
@@ -370,7 +377,7 @@ export function BomDrawer() {
           >
             <ShoppingBag className="w-4 h-4 text-[#D4C1A5]" aria-hidden="true" />
             <span>
-              Add Phase 1 to Cart · ${bom.phase1TotalUsd.toLocaleString()}
+              Add to Cart · ${bom.phase1TotalUsd.toLocaleString()}
             </span>
             <ExternalLink className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
           </a>

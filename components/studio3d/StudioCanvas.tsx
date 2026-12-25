@@ -29,11 +29,11 @@ const CAMERA_PRESETS: Record<
   CameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  hero: { pos: [0.38, 1.36, 4.38], target: [0, 1.12, -0.15] },
-  front: { pos: [0, 1.28, 4.4], target: [0, 1.12, -0.15] },
-  top: { pos: [0, 4.15, 0.25], target: [0, 0.78, -0.05] },
-  detail: { pos: [0.85, 1.48, 1.55], target: [-0.24, 1.4, -0.25] },
-  wide: { pos: [1.95, 1.72, 4.65], target: [0, 1.06, -0.12] },
+  hero: { pos: [0.42, 1.24, 3.88], target: [0, 1.06, -0.05] },
+  front: { pos: [0, 1.2, 3.92], target: [0, 1.06, -0.05] },
+  top: { pos: [0, 4.05, 0.25], target: [0, 0.78, -0.05] },
+  detail: { pos: [0.82, 1.38, 1.48], target: [-0.22, 1.32, -0.22] },
+  wide: { pos: [1.75, 1.56, 4.25], target: [0, 1.02, -0.08] },
 };
 
 function prefersReducedMotion(): boolean {
@@ -196,6 +196,9 @@ function RoomBackdrop3D() {
   const roomPresetId = useDeskStore((s) => s.roomPresetId);
   const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
   const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
+  const hasDesk = useDeskStore((s) => s.hasDesk);
+  const deskLength = useDeskStore((s) => s.deskLength);
+  const wallBays = useDeskStore((s) => s.wallBays);
   const customRoomImageUrl = useDeskStore((s) => s.customRoomImageUrl);
   const customWallHex = useDeskStore((s) => s.customWallHex);
   const showEditGrid = useDeskStore((s) => s.showEditGrid);
@@ -203,6 +206,10 @@ function RoomBackdrop3D() {
 
   const wallW = wallWidthCm / 100;
   const ceilH = ceilingHeightCm / 100;
+  const totalBayW = wallBays.reduce((a, b) => a + b.widthCm / 100, 0);
+  const activeSetupW = Math.max(hasDesk ? deskLength / 100 : 0, totalBayW, 1.6);
+  const rugW = Math.min(3.5, Math.max(2.35, activeSetupW + 0.55));
+  const rugD = hasDesk ? 1.92 : 1.52;
 
   const preset = getRoomPreset(roomPresetId);
   const wallHex = customWallHex ?? preset.wallHex;
@@ -243,10 +250,23 @@ function RoomBackdrop3D() {
         <meshStandardMaterial
           map={roomTex.floorMap}
           bumpMap={roomTex.floorBump}
-          bumpScale={isStudioBackdrop ? 0.0006 : 0.002}
+          bumpScale={isStudioBackdrop ? 0.0005 : 0.0012}
           color={preset.floorHex}
-          roughness={isStudioBackdrop ? 0.92 : 0.76}
+          roughness={isStudioBackdrop ? 0.9 : 0.78}
           metalness={0.01}
+        />
+      </mesh>
+
+      {/* Low-saturation woven architectural area rug grounding furniture */}
+      <mesh position={[0, 0.004, hasDesk ? 0.48 : 0.34]} receiveShadow>
+        <boxGeometry args={[rugW, 0.007, rugD]} />
+        <meshStandardMaterial
+          map={roomTex.rugMap}
+          bumpMap={roomTex.rugBump}
+          bumpScale={0.0015}
+          color="#E5DFD3"
+          roughness={0.96}
+          metalness={0.0}
         />
       </mesh>
 
@@ -453,6 +473,7 @@ function DemandInvalidator() {
   const mountMode = useDeskStore((s) => s.mountMode);
   const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const wallBays = useDeskStore((s) => s.wallBays);
+  const activeBayIndex = useDeskStore((s) => s.activeBayIndex);
   const wallModules = useDeskStore((s) => s.wallModules);
   const obstacles = useDeskStore((s) => s.obstacles);
   const placedItems = useDeskStore((s) => s.placedItems);
@@ -484,6 +505,7 @@ function DemandInvalidator() {
     mountMode,
     pillarHeightCm,
     wallBays,
+    activeBayIndex,
     wallModules,
     obstacles,
     placedItems,
@@ -579,7 +601,7 @@ export function StudioCanvas({
           dpr={[1, 2]}
           camera={{
             position: CAMERA_PRESETS.hero.pos,
-            fov: 33,
+            fov: 35,
             near: 0.1,
             far: 35,
           }}
@@ -587,7 +609,7 @@ export function StudioCanvas({
             antialias: true,
             preserveDrawingBuffer: true,
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.02,
+            toneMappingExposure: 1.08,
           }}
           onCreated={({ invalidate }) => {
             invalidate();
@@ -598,49 +620,57 @@ export function StudioCanvas({
           <color attach="background" args={[bgHex]} />
           <fog attach="fog" args={[bgHex, 7.2, 16]} />
 
-          {/* Architectural daylight softboxes (zero external HDRI CDN requests) */}
+          {/* Architectural daylight softboxes & edge rim reflections (anodized charcoal catchlights) */}
           <Environment frames={1} resolution={256}>
             <Lightformer
               form="rect"
-              intensity={2.2}
-              color="#FFF7EB"
-              position={[-3.2, 2.8, 2.6]}
-              scale={[3.8, 2.8, 1]}
+              intensity={2.45}
+              color="#FFF6E6"
+              position={[-3.0, 2.6, 2.6]}
+              scale={[3.8, 3.0, 1]}
               target={[0, 1, 0]}
             />
             <Lightformer
               form="rect"
-              intensity={1.35}
+              intensity={1.55}
               color="#F6F3EC"
-              position={[0, 4.4, 0.6]}
+              position={[0, 4.4, 0.8]}
               rotation={[Math.PI / 2, 0, 0]}
-              scale={[5.2, 3.6, 1]}
+              scale={[5.6, 3.8, 1]}
             />
             <Lightformer
               form="rect"
-              intensity={1.0}
-              color="#EEF1F4"
-              position={[3.4, 2.0, 2.4]}
-              scale={[3.0, 2.4, 1]}
+              intensity={1.45}
+              color="#EFF2F5"
+              position={[3.4, 2.0, 2.2]}
+              scale={[3.2, 2.6, 1]}
               target={[0, 1, 0]}
+            />
+            <Lightformer
+              form="rect"
+              intensity={1.25}
+              color="#FFEAD0"
+              position={[2.4, 2.2, -1.6]}
+              scale={[2.8, 2.2, 1]}
+              target={[0, 1.1, -0.3]}
             />
           </Environment>
 
-          {/* Soft architectural studio bounce & warm key light */}
-          <ambientLight intensity={0.28} color="#FFFBF4" />
-          <hemisphereLight args={["#FFFDF9", "#D4C9B8", 0.78]} />
+          {/* Diagonal window sunlight key + warm interior bounce */}
+          <ambientLight intensity={0.34} color="#FFFBF4" />
+          <hemisphereLight args={["#FFFDF9", "#D7CCBA", 0.84]} />
           <directionalLight
-            position={[-2.4, 3.8, 3.2]}
-            intensity={1.55}
-            color="#FFF7EA"
+            position={[-3.1, 4.1, 2.9]}
+            intensity={1.68}
+            color="#FFF5E4"
             castShadow
             shadow-mapSize={[2048, 2048]}
             shadow-bias={-0.0003}
-            shadow-radius={4}
+            shadow-radius={5.5}
             shadow-camera-near={0.5}
             shadow-camera-far={12}
-            shadow-camera-left={-2.5}
-            shadow-camera-right={2.5}
+            shadow-camera-left={-2.6}
+            shadow-camera-right={2.6}
             shadow-camera-top={2.8}
             shadow-camera-bottom={-0.5}
           />
@@ -656,12 +686,12 @@ export function StudioCanvas({
           </MaterialsProvider>
 
           <ContactShadows
-            position={[0, 0.002, 0]}
-            opacity={0.28}
-            scale={5.8}
-            blur={2.4}
-            far={1.4}
-            color="#282A27"
+            position={[0, 0.0085, 0.1]}
+            opacity={0.32}
+            scale={6.0}
+            blur={2.5}
+            far={1.6}
+            color="#26282B"
           />
 
           <DemandInvalidator />

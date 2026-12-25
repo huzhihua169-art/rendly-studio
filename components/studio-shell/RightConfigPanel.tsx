@@ -2,18 +2,11 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
-  ArrowDown,
-  ArrowLeft,
   ArrowRight,
-  ArrowUp,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   ChevronUp,
   Copy,
-  DoorOpen,
-  HelpCircle,
   ImagePlus,
   Minus,
   Plus,
@@ -30,10 +23,7 @@ import {
   assessWallModuleCompatibility,
   type CompatibilityAssessment,
 } from "@/lib/compatibility";
-import {
-  detectRoomCollisions,
-  type RoomObstacle,
-} from "@/lib/sandbox";
+import { type RoomObstacle } from "@/lib/sandbox";
 import { AiSolverPanel } from "@/components/AiSolverPanel";
 import { ProductIllustration } from "@/components/ProductIllustration";
 import {
@@ -135,7 +125,7 @@ function buildInspectorSummary(params: {
       skuId,
       name: item?.editorialLabel ?? `${deskLength}cm Desktop`,
       subLabel: "Primary Work Surface",
-      dimensionsText: `${deskLength} × ${deskDepthCm} × 2.8 cm`,
+      dimensionsText: `${deskLength} × ${deskDepthCm} × 3 cm`,
       materialLabel: variant?.enLabel ?? deskTopVariantId,
       materialHex: variant?.colorHex ?? "#D4C1A5",
       positionText: "74cm height · Dual-leg frame",
@@ -304,7 +294,6 @@ export function RightConfigPanel({
   const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
   const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
   const hasDesk = useDeskStore((s) => s.hasDesk);
-  const deskPhase = useDeskStore((s) => s.deskPhase);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
@@ -315,6 +304,7 @@ export function RightConfigPanel({
   const wallModules = useDeskStore((s) => s.wallModules);
   const obstacles = useDeskStore((s) => s.obstacles);
   const placedItems = useDeskStore((s) => s.placedItems);
+  const activeBayIndex = useDeskStore((s) => s.activeBayIndex);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const roomPresetId = useDeskStore((s) => s.roomPresetId);
 
@@ -322,7 +312,6 @@ export function RightConfigPanel({
   const setWallWidthCm = useDeskStore((s) => s.setWallWidthCm);
   const setCeilingHeightCm = useDeskStore((s) => s.setCeilingHeightCm);
   const setHasDesk = useDeskStore((s) => s.setHasDesk);
-  const setDeskPhase = useDeskStore((s) => s.setDeskPhase);
   const setDeskLength = useDeskStore((s) => s.setDeskLength);
   const setDeskDepthCm = useDeskStore((s) => s.setDeskDepthCm);
   const setDeskTopVariant = useDeskStore((s) => s.setDeskTopVariant);
@@ -330,16 +319,11 @@ export function RightConfigPanel({
   const setMountMode = useDeskStore((s) => s.setMountMode);
   const setPillarHeightCm = useDeskStore((s) => s.setPillarHeightCm);
   const setWallBayLayout = useDeskStore((s) => s.setWallBayLayout);
+  const setActiveBayIndex = useDeskStore((s) => s.setActiveBayIndex);
   const addWallBay = useDeskStore((s) => s.addWallBay);
   const removeWallBay = useDeskStore((s) => s.removeWallBay);
   const addWallModule = useDeskStore((s) => s.addWallModule);
-  const moveWallModuleY = useDeskStore((s) => s.moveWallModuleY);
-  const toggleWallModuleOpen = useDeskStore((s) => s.toggleWallModuleOpen);
-  const updateWallModuleFinish = useDeskStore((s) => s.updateWallModuleFinish);
-  const setWallModulePhase = useDeskStore((s) => s.setWallModulePhase);
   const removeWallModule = useDeskStore((s) => s.removeWallModule);
-  const updatePlacedItem3D = useDeskStore((s) => s.updatePlacedItem3D);
-  const updatePlacedItemVariant = useDeskStore((s) => s.updatePlacedItemVariant);
   const duplicatePlacedItem = useDeskStore((s) => s.duplicatePlacedItem);
   const removePlacedItem = useDeskStore((s) => s.removePlacedItem);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
@@ -350,7 +334,6 @@ export function RightConfigPanel({
   const [deskOpen, setDeskOpen] = useState(true);
   const [modulesOpen, setModulesOpen] = useState(true);
   const [advancedTrackOpen, setAdvancedTrackOpen] = useState(false);
-  const [targetBayIdx, setTargetBayIdx] = useState(0);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const selectedKey =
@@ -386,10 +369,6 @@ export function RightConfigPanel({
       ? placedItems.find((p) => p.instanceId === selectedTarget.instanceId) ?? null
       : null;
 
-  const selectedDesktopCatalog = selectedDesktopItem
-    ? catalogItemsBySku[selectedDesktopItem.skuId]
-    : null;
-
   const inspectorSummary = buildInspectorSummary({
     selectedTarget,
     hasDesk,
@@ -402,17 +381,6 @@ export function RightConfigPanel({
     wallModules,
     obstacles,
     placedItems,
-  });
-
-  const collision = detectRoomCollisions({
-    obstacles,
-    wallBays,
-    wallModules,
-    pillarHeightCm,
-    mountMode,
-    ceilingHeightCm,
-    hasDesk,
-    deskLength,
   });
 
   const moduleTiles = [
@@ -601,17 +569,12 @@ export function RightConfigPanel({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[9.5px] px-1.5 py-0.5 rounded-[5px] bg-[#34483A]/12 text-[#34483A] font-medium">
-                          {inspectorSummary.skuId}
-                        </span>
-                        <span className="text-[10px] text-[#77766F] truncate">
-                          {inspectorSummary.subLabel}
-                        </span>
-                      </div>
-                      <h3 className="text-[12.5px] font-semibold text-[#282A27] mt-1 leading-snug">
+                      <h3 className="text-[13px] font-semibold text-[#282A27] leading-snug">
                         {inspectorSummary.name}
                       </h3>
+                      <div className="text-[10.5px] text-[#77766F] mt-0.5">
+                        {inspectorSummary.subLabel}
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
@@ -665,33 +628,13 @@ export function RightConfigPanel({
                     </div>
                   </div>
 
-                  {/* Honest Compatibility Status Banner */}
-                  <div
-                    data-testid="compat-badge"
-                    className={`rounded-[7px] border px-2.5 py-1.5 space-y-0.5 ${
-                      inspectorSummary.compat.status === "confirmed"
-                        ? "border-[#34483A]/35 bg-[#34483A]/10 text-[#26382B]"
-                        : inspectorSummary.compat.status === "unconfirmed"
-                          ? "border-[#805536]/35 bg-[#805536]/10 text-[#5C3C24]"
-                          : "border-[#C77D5B]/55 bg-[#C77D5B]/15 text-[#8A3B1E]"
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 text-[10.5px] font-semibold">
-                      {inspectorSummary.compat.status === "confirmed" ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#34483A] shrink-0" />
-                      ) : inspectorSummary.compat.status === "unconfirmed" ? (
-                        <HelpCircle className="w-3.5 h-3.5 text-[#805536] shrink-0" />
-                      ) : (
-                        <AlertTriangle className="w-3.5 h-3.5 text-[#C77D5B] shrink-0" />
-                      )}
-                      <span>Compatibility: {inspectorSummary.compat.label}</span>
-                    </div>
-                    <p className="text-[10px] leading-snug opacity-90">
+                  {inspectorSummary.compat.status === "incompatible" && (
+                    <div className="rounded-[7px] border border-[#C77D5B]/55 bg-[#C77D5B]/15 px-2.5 py-1.5 text-[10px] text-[#8A3B1E] leading-snug">
                       {inspectorSummary.compat.reason}
-                    </p>
-                  </div>
+                    </div>
+                  )}
 
-                  {/* Professional Properties Grid */}
+                  {/* Clean Consumer Specs */}
                   <dl className="grid grid-cols-2 gap-x-2.5 gap-y-1.5 rounded-[8px] border border-[#D8D2C7] bg-[#F6F3EC] p-2.5 text-[10px]">
                     <div>
                       <dt className="text-[#77766F]">Dimensions</dt>
@@ -700,13 +643,13 @@ export function RightConfigPanel({
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#77766F]">Quantity</dt>
+                      <dt className="text-[#77766F]">In Setup</dt>
                       <dd className="font-medium text-[#282A27] tabular-nums mt-0.5">
-                        {inspectorSummary.quantity} in setup
+                        {inspectorSummary.quantity}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#77766F]">Material</dt>
+                      <dt className="text-[#77766F]">Finish</dt>
                       <dd className="font-medium text-[#282A27] mt-0.5 flex items-center gap-1 truncate">
                         <span
                           className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0"
@@ -718,210 +661,16 @@ export function RightConfigPanel({
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-[#77766F]">Position</dt>
+                      <dt className="text-[#77766F]">Placement</dt>
                       <dd className="font-medium text-[#282A27] tabular-nums mt-0.5 truncate">
                         {inspectorSummary.positionText}
                       </dd>
                     </div>
-                    <div className="col-span-2 pt-1 border-t border-[#D8D2C7]/70">
-                      <dt className="text-[#77766F]">Connection Type</dt>
-                      <dd className="font-medium text-[#282A27] mt-0.5">
-                        {inspectorSummary.compat.connectionType}
-                      </dd>
-                    </div>
-                    <div className="col-span-2">
-                      <dt className="text-[#77766F]">Installation Method</dt>
-                      <dd className="font-medium text-[#282A27] mt-0.5">
-                        {inspectorSummary.compat.installationMethod}
-                      </dd>
-                    </div>
                   </dl>
 
-                  {/* Contextual Quick Controls */}
-                  {selectedWallMod && (
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => moveWallModuleY(selectedWallMod.id, 5)}
-                          className="cursor-pointer inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[#F6F3EC] border border-[#D8D2C7] text-[10.5px] hover:border-[#34483A]"
-                        >
-                          <ArrowUp className="w-3 h-3" /> +5cm
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => moveWallModuleY(selectedWallMod.id, -5)}
-                          className="cursor-pointer inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[#F6F3EC] border border-[#D8D2C7] text-[10.5px] hover:border-[#34483A]"
-                        >
-                          <ArrowDown className="w-3 h-3" /> -5cm
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setWallModulePhase(
-                              selectedWallMod.id,
-                              selectedWallMod.buyPhase === "phase_2"
-                                ? "phase_1"
-                                : "phase_2"
-                            )
-                          }
-                          className={`cursor-pointer inline-flex items-center gap-1 px-2 py-1 rounded-[6px] border text-[10.5px] ${
-                            selectedWallMod.buyPhase === "phase_2"
-                              ? "border-[#71816E] bg-[#71816E]/18 text-[#34483A] font-medium"
-                              : "border-[#D8D2C7] bg-[#F6F3EC] text-[#282A27]"
-                          }`}
-                        >
-                          {selectedWallMod.buyPhase === "phase_2"
-                            ? "Phase 2 (Ghost)"
-                            : "Phase 1 (Buy)"}
-                        </button>
-                        {(selectedWallMod.type === "drawer_cabinet" ||
-                          selectedWallMod.type === "glass_cabinet") && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              toggleWallModuleOpen(selectedWallMod.id)
-                            }
-                            className="cursor-pointer inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[#34483A] text-[#F6F3EC] text-[10.5px]"
-                          >
-                            <DoorOpen className="w-3 h-3" />
-                            {selectedWallMod.isOpen ? "Close" : "Open"}
-                          </button>
-                        )}
-                      </div>
-                      {selectedWallMod.type !== "pegboard" ? (
-                        <div className="flex items-center gap-1.5 pt-0.5">
-                          <span className="text-[10px] text-[#77766F]">
-                            Finish:
-                          </span>
-                          {WOOD_SWATCHES.map((w) => (
-                            <button
-                              key={w.id}
-                              type="button"
-                              title={w.enName}
-                              onClick={() =>
-                                updateWallModuleFinish(selectedWallMod.id, w.id)
-                              }
-                              className="cursor-pointer w-4 h-4 rounded-full border border-black/15"
-                              style={{ backgroundColor: w.hex }}
-                            />
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-1.5 pt-0.5">
-                          <span className="text-[10px] text-[#77766F]">
-                            Pegboard Finish:
-                          </span>
-                          {METAL_SWATCHES.map((m) => (
-                            <button
-                              key={m.id}
-                              type="button"
-                              title={m.label}
-                              onClick={() =>
-                                updateWallModuleFinish(selectedWallMod.id, m.id)
-                              }
-                              className="cursor-pointer w-4 h-4 rounded-full border border-black/20"
-                              style={{ backgroundColor: m.hex }}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {selectedDesktopItem && selectedDesktopCatalog && (
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updatePlacedItem3D(
-                              selectedDesktopItem.instanceId,
-                              Math.max(
-                                -Math.round(deskLength * 0.42),
-                                selectedDesktopItem.xCm - 10
-                              ),
-                              selectedDesktopItem.zCm
-                            )
-                          }
-                          className="cursor-pointer inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[#F6F3EC] border border-[#D8D2C7] text-[10.5px]"
-                        >
-                          <ArrowLeft className="w-3 h-3" /> -10cm
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updatePlacedItem3D(
-                              selectedDesktopItem.instanceId,
-                              Math.min(
-                                Math.round(deskLength * 0.42),
-                                selectedDesktopItem.xCm + 10
-                              ),
-                              selectedDesktopItem.zCm
-                            )
-                          }
-                          className="cursor-pointer inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[#F6F3EC] border border-[#D8D2C7] text-[10.5px]"
-                        >
-                          +10cm <ArrowRight className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updatePlacedItem3D(
-                              selectedDesktopItem.instanceId,
-                              selectedDesktopItem.xCm,
-                              Math.max(
-                                -Math.round(deskDepthCm * 0.4),
-                                selectedDesktopItem.zCm - 6
-                              )
-                            )
-                          }
-                          className="cursor-pointer px-1.5 py-1 rounded-[6px] bg-[#F6F3EC] border border-[#D8D2C7] text-[10px]"
-                          title="Move back"
-                        >
-                          Back
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updatePlacedItem3D(
-                              selectedDesktopItem.instanceId,
-                              selectedDesktopItem.xCm,
-                              Math.min(
-                                Math.round(deskDepthCm * 0.4),
-                                selectedDesktopItem.zCm + 6
-                              )
-                            )
-                          }
-                          className="cursor-pointer px-1.5 py-1 rounded-[6px] bg-[#F6F3EC] border border-[#D8D2C7] text-[10px]"
-                          title="Move forward"
-                        >
-                          Fwd
-                        </button>
-                        <div className="flex items-center gap-1 ml-auto">
-                          {selectedDesktopCatalog.variants.map((v) => (
-                            <button
-                              key={v.id}
-                              type="button"
-                              title={v.enLabel}
-                              onClick={() =>
-                                updatePlacedItemVariant(
-                                  selectedDesktopItem.instanceId,
-                                  v.id
-                                )
-                              }
-                              className={`cursor-pointer w-4 h-4 rounded-full border ${
-                                selectedDesktopItem.variantId === v.id
-                                  ? "border-[#282A27] scale-110"
-                                  : "border-black/20"
-                              }`}
-                              style={{ backgroundColor: v.colorHex }}
-                            />
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                  <p className="text-[10px] text-[#77766F]">
+                    Adjust position, column, or finish directly in the top stage bar.
+                  </p>
                 </div>
               )}
 
@@ -943,16 +692,6 @@ export function RightConfigPanel({
                     {hasDesk ? "Desk Included" : "Wall-Only Mode"}
                   </button>
                 </div>
-
-                {collision.messages.length > 0 && (
-                  <div className="rounded-[8px] border border-[#B93829]/40 bg-[#B93829]/10 px-2.5 py-2 space-y-1 text-[10.5px] text-[#8E2418]">
-                    <div className="flex items-center gap-1.5 font-semibold">
-                      <AlertTriangle className="w-3.5 h-3.5 text-[#B93829] shrink-0" />
-                      <span>Room Element Collision</span>
-                    </div>
-                    <p className="leading-snug opacity-95">{collision.messages[0]}</p>
-                  </div>
-                )}
 
                 <div className="space-y-2 rounded-[9px] border border-[#D8D2C7] bg-[#EAE6DD]/35 p-2.5">
                   <label className="block space-y-1">
@@ -1016,22 +755,6 @@ export function RightConfigPanel({
                           <ChevronDown className="w-4 h-4 text-[#77766F]" />
                         )}
                       </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDeskPhase(
-                            deskPhase === "phase_2" ? "phase_1" : "phase_2"
-                          )
-                        }
-                        className={`cursor-pointer px-2 py-0.5 rounded-[5px] text-[10px] font-medium border ${
-                          deskPhase === "phase_2"
-                            ? "border-[#71816E] bg-[#71816E]/18 text-[#34483A]"
-                            : "border-[#D8D2C7] bg-[#F6F3EC] text-[#77766F]"
-                        }`}
-                      >
-                        {deskPhase === "phase_2" ? "P2 Ghost" : "Phase 1"}
-                      </button>
                     </div>
 
                     {deskOpen && (
@@ -1068,7 +791,7 @@ export function RightConfigPanel({
                               {deskDepthCm === 76
                                 ? "Standard 76cm"
                                 : deskDepthCm < 65
-                                  ? "Frame Clash (<65cm)"
+                                  ? "Compact (<65cm)"
                                   : "Custom Depth"}
                             </span>
                           </div>
@@ -1222,8 +945,8 @@ export function RightConfigPanel({
                           <button
                             key={tile.type}
                             type="button"
-                            onClick={() => addWallModule(targetBayIdx, tile.type)}
-                            title={`Add ${tile.label} to Bay ${targetBayIdx + 1}`}
+                            onClick={() => addWallModule(activeBayIndex, tile.type)}
+                            title={`Add ${tile.label} to Column ${activeBayIndex + 1}`}
                             className={`cursor-pointer relative h-12 rounded-[8px] border p-1 flex flex-col items-center justify-center transition-colors ${
                               tile.active
                                 ? "border-[#34483A]/55 bg-[#EAE6DD]/75"
@@ -1269,26 +992,13 @@ export function RightConfigPanel({
                       )}
                     </div>
 
-                    {/* Active target bay selector */}
                     {wallBays.length > 0 && (
-                      <div className="flex items-center justify-between gap-1 text-[10.5px] text-[#77766F]">
-                        <span>Target Bay:</span>
-                        <div className="flex items-center gap-1">
-                          {wallBays.map((b, bi) => (
-                            <button
-                              key={bi}
-                              type="button"
-                              onClick={() => setTargetBayIdx(bi)}
-                              className={`cursor-pointer px-2 py-0.5 rounded-[6px] text-[10px] font-medium tabular-nums ${
-                                targetBayIdx === bi
-                                  ? "bg-[#34483A] text-[#F6F3EC]"
-                                  : "bg-[#EAE6DD] text-[#77766F] hover:text-[#282A27]"
-                              }`}
-                            >
-                              B{bi + 1} ({b.widthCm})
-                            </button>
-                          ))}
-                        </div>
+                      <div className="text-[10.5px] text-[#77766F]">
+                        Adding to{" "}
+                        <span className="font-medium text-[#282A27]">
+                          Column {activeBayIndex + 1}
+                        </span>{" "}
+                        · click a column on stage to switch
                       </div>
                     )}
 
@@ -1354,7 +1064,7 @@ export function RightConfigPanel({
                                 type="button"
                                 onClick={() => {
                                   setWallBayLayout(bp.bays);
-                                  setTargetBayIdx(0);
+                                  setActiveBayIndex(0);
                                 }}
                                 className={`cursor-pointer py-1 px-1 rounded-[6px] text-[10px] border truncate ${
                                   active
@@ -1379,9 +1089,11 @@ export function RightConfigPanel({
         {/* Primary Action Footer */}
         <div className="p-3.5 border-t border-[#D8D2C7] bg-[#F6F3EC] shrink-0 space-y-1.5">
           <div className="flex items-center justify-between text-[10.5px] text-[#77766F] tabular-nums">
-            <span>{totalPieces} pcs</span>
-            <span title="Phase 1 Buy Now Total in USD">
-              Phase 1: ${(phase1TotalUsd ?? totalPriceUsd).toLocaleString()}
+            <span>
+              {totalPieces} {totalPieces === 1 ? "item" : "items"} in cart
+            </span>
+            <span>
+              Subtotal: ${(phase1TotalUsd ?? totalPriceUsd).toLocaleString()}
             </span>
           </div>
           <button
@@ -1389,7 +1101,9 @@ export function RightConfigPanel({
             onClick={() => setBomDrawerOpen(true)}
             className="cursor-pointer w-full py-2.5 px-4 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[12.5px] font-medium hover:bg-[#2A3B2F] transition-colors flex items-center justify-center gap-2"
           >
-            <span>View BOM</span>
+            <span>
+              Review &amp; Buy · ${(phase1TotalUsd ?? totalPriceUsd).toLocaleString()}
+            </span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

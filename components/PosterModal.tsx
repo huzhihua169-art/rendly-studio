@@ -175,7 +175,7 @@ export function PosterModal() {
               Save &amp; Share Setup
             </h2>
             <p className="text-[11.5px] text-[#77766F]">
-              Copy a permanent layout URL (?cfg=), save your Phase 2 wishlist, or export your studio spec sheet.
+              Copy a permanent layout URL, save your wishlist, or export your studio moodboard.
             </p>
           </div>
 
@@ -246,7 +246,7 @@ export function PosterModal() {
                 type="email"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                placeholder="Email your BOM & Phase 2 list..."
+                placeholder="Email your room setup & shopping list..."
                 className="flex-1 min-w-0 bg-transparent text-[11.5px] text-[#282A27] placeholder:text-[#77766F] focus:outline-none"
               />
             </div>
@@ -287,7 +287,7 @@ export function PosterModal() {
                 </div>
                 <div className="mt-1 text-[10.5px] tracking-[0.12em] uppercase text-[#7A746C] tabular-nums">
                   {hasDesk ? `${deskLength} CM DESK · ` : "WALL SYSTEM · "}
-                  {bom.totalPieces} PIECES · P1 ${bom.phase1TotalUsd.toLocaleString()}
+                  {bom.cartQuantity} ITEMS · ${bom.phase1TotalUsd.toLocaleString()}
                 </div>
               </div>
             </div>
@@ -422,12 +422,12 @@ export function PosterModal() {
                           )}
                           {line.buyPhase === "phase_2" && (
                             <span className="absolute bottom-0 left-1 text-[8.5px] px-1.5 py-0.5 rounded bg-[#71816E]/20 text-[#34483A]">
-                              Phase 2
+                              Saved for Later
                             </span>
                           )}
                           {line.isOwnedPlaceholder && (
                             <span className="absolute bottom-0 right-1 text-[9px] px-1.5 py-0.5 rounded bg-[#EAE2D3] text-[#71816E]">
-                              Owned Decor
+                              Free Prop
                             </span>
                           )}
                         </div>
@@ -436,9 +436,9 @@ export function PosterModal() {
                           {item.name}
                         </div>
                         <div className="text-[10px] text-[#7A746C] mt-0.5 tabular-nums">
-                          {line.skuId} · {line.variantLabel} ·{" "}
+                          {line.variantLabel} ·{" "}
                           {line.isOwnedPlaceholder
-                            ? "$0"
+                            ? "$0 Free"
                             : `$${line.subtotalUsd}`}
                         </div>
                       </div>
@@ -454,9 +454,9 @@ export function PosterModal() {
                 Rendly Studio — Modular Space Sandbox · Design → Build → Buy
               </span>
               <span className="font-editorial text-[16px] text-[#24211E] tabular-nums">
-                Phase 1: ${bom.phase1TotalUsd.toLocaleString()} USD
+                Buy Now: ${bom.phase1TotalUsd.toLocaleString()} USD
                 {bom.phase2TotalUsd > 0
-                  ? ` · Phase 2: $${bom.phase2TotalUsd.toLocaleString()}`
+                  ? ` · Saved for Later: $${bom.phase2TotalUsd.toLocaleString()}`
                   : ""}
               </span>
             </div>

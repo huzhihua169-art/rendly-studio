@@ -19,6 +19,8 @@ export interface RoomTextureSet {
   plasterBump: THREE.CanvasTexture;
   floorMap: THREE.CanvasTexture;
   floorBump: THREE.CanvasTexture;
+  rugMap: THREE.CanvasTexture;
+  rugBump: THREE.CanvasTexture;
 }
 
 const woodCache = new Map<string, WoodTextureSet>();
@@ -261,43 +263,70 @@ export function getRoomTextures(floorHex: string, plankHex: string): RoomTexture
   floorBump.ctx.fillStyle = "rgb(132,132,132)";
   floorBump.ctx.fillRect(0, 0, 512, 512);
 
-  const isStudioFloor = floorHex.toUpperCase() === "#E6E1D7";
-  const planks = isStudioFloor ? 4 : 6;
+  const isStudioFloor = floorHex.toUpperCase() === "#E7E2D8" || floorHex.toUpperCase() === "#E6E1D7";
+  const planks = isStudioFloor ? 4 : 5;
   const pw = 512 / planks;
   for (let p = 0; p < planks; p++) {
     const x0 = p * pw;
     floor.ctx.fillStyle = p % 2 === 0 ? floorHex : plankHex;
-    floor.ctx.globalAlpha = isStudioFloor ? 0.14 : 0.25;
+    floor.ctx.globalAlpha = isStudioFloor ? 0.12 : 0.18;
     floor.ctx.fillRect(x0, 0, pw, 512);
     floor.ctx.globalAlpha = 1;
-    // Seam line
+    // Soft architectural seam line (never dark/harsh grid)
     floor.ctx.fillStyle = isStudioFloor
-      ? "rgba(40, 42, 39, 0.045)"
-      : "rgba(36, 33, 30, 0.18)";
-    floor.ctx.fillRect(x0, 0, isStudioFloor ? 1 : 2, 512);
-    floorBump.ctx.fillStyle = isStudioFloor ? "rgb(118,118,118)" : "rgb(82,82,82)";
-    floorBump.ctx.fillRect(x0, 0, isStudioFloor ? 1 : 2, 512);
+      ? "rgba(40, 42, 39, 0.035)"
+      : "rgba(92, 78, 62, 0.075)";
+    floor.ctx.fillRect(x0, 0, 1, 512);
+    floorBump.ctx.fillStyle = isStudioFloor ? "rgb(122,122,122)" : "rgb(112,112,112)";
+    floorBump.ctx.fillRect(x0, 0, 1, 512);
     if (!isStudioFloor) {
       const jy = ((p * 173 + 60) % 440) + 30;
-      floor.ctx.fillRect(x0, jy, pw, 2);
-      floorBump.ctx.fillRect(x0, jy, pw, 2);
+      floor.ctx.fillRect(x0, jy, pw, 1);
+      floorBump.ctx.fillRect(x0, jy, pw, 1);
     }
   }
   if (!isStudioFloor) {
-    for (let i = 0; i < 300; i++) {
-      floor.ctx.fillStyle = "rgba(60, 40, 24, 0.06)";
-      floor.ctx.fillRect(rand() * 512, rand() * 512, 1.5, 22 + rand() * 48);
+    for (let i = 0; i < 240; i++) {
+      floor.ctx.fillStyle = "rgba(110, 88, 64, 0.04)";
+      floor.ctx.fillRect(rand() * 512, rand() * 512, 1.2, 24 + rand() * 52);
     }
   } else {
-    // Subtle plaster floor horizontal hairline tile joints matching P1 studio
-    floor.ctx.fillStyle = "rgba(40, 42, 39, 0.035)";
+    floor.ctx.fillStyle = "rgba(40, 42, 39, 0.03)";
     floor.ctx.fillRect(0, 256, 512, 1);
   }
+
+  // Woven low-saturation architectural area rug texture
+  const rug = makeCanvas(512, 512);
+  const rugBump = makeCanvas(512, 512);
+  rug.ctx.fillStyle = "#DDD6C8";
+  rug.ctx.fillRect(0, 0, 512, 512);
+  rugBump.ctx.fillStyle = "rgb(128,128,128)";
+  rugBump.ctx.fillRect(0, 0, 512, 512);
+
+  for (let y = 0; y < 512; y += 3) {
+    const shade = y % 6 === 0 ? "rgba(182, 173, 158, 0.28)" : "rgba(246, 242, 234, 0.24)";
+    rug.ctx.fillStyle = shade;
+    rug.ctx.fillRect(0, y, 512, 1.5);
+    rugBump.ctx.fillStyle = y % 6 === 0 ? "rgb(144,144,144)" : "rgb(112,112,112)";
+    rugBump.ctx.fillRect(0, y, 512, 1.5);
+  }
+  for (let x = 0; x < 512; x += 6) {
+    rug.ctx.fillStyle = "rgba(165, 156, 142, 0.14)";
+    rug.ctx.fillRect(x, 0, 1.5, 512);
+    rugBump.ctx.fillStyle = "rgb(138,138,138)";
+    rugBump.ctx.fillRect(x, 0, 1.5, 512);
+  }
+  // Subtle woven outer border
+  rug.ctx.strokeStyle = "rgba(164, 154, 138, 0.45)";
+  rug.ctx.lineWidth = 14;
+  rug.ctx.strokeRect(18, 18, 476, 476);
 
   const res: RoomTextureSet = {
     plasterBump: configureTexture(plaster.canvas, false, 4, 3),
     floorMap: configureTexture(floor.canvas, true, 3, 3),
     floorBump: configureTexture(floorBump.canvas, false, 3, 3),
+    rugMap: configureTexture(rug.canvas, true, 1, 1),
+    rugBump: configureTexture(rugBump.canvas, false, 2, 2),
   };
   roomCache.set(key, res);
   return res;

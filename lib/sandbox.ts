@@ -280,8 +280,8 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
   {
     id: "gaming_work",
     name: "Gaming & Work Wall",
-    tagline: "180cm Desk · $1,170 ($800–$1,200)",
-    badge: "Flagship",
+    tagline: "180cm Desk · $1,170",
+    badge: "Popular",
     wallWidthCm: 240,
     ceilingHeightCm: 260,
     roomPresetId: "limewash",
@@ -292,7 +292,6 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
     deskFrameVariantId: "matte_black",
     mountMode: "wall_track",
     pillarHeightCm: 150,
-    // Total Phase 1 price: 180cm Top ($380) + Frame ($340) + 3 Pillars ($144) + Pegboard ($110) + 80cm Shelf ($108) + 60cm Shelf ($88) = $1,170 + $0 Life Props!
     wallBays: [{ widthCm: 80 }, { widthCm: 60 }],
     wallModules: [
       { id: "gw-peg-1", bayIndex: 0, type: "pegboard", yCm: 145, finishId: "matte_black", buyPhase: "phase_1" },
@@ -301,7 +300,7 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
     ],
     placedItems: [
       { skuId: "RND-OWN-MONITOR", variantId: "matte_black", xCm: -18, zCm: -18, mountZone: "desktop", buyPhase: "phase_1" },
-      { skuId: "RND-PROP-PS5", variantId: "warm_white", xCm: 48, zCm: -14, mountZone: "desktop", buyPhase: "phase_1" },
+      { skuId: "RND-PROP-PS5", variantId: "warm_white", xCm: 54, zCm: -14, mountZone: "desktop", buyPhase: "phase_1" },
       { skuId: "RND-OWN-MARSHALL", variantId: "cream_brass", xCm: -68, zCm: -12, mountZone: "desktop", buyPhase: "phase_1" },
       { skuId: "RND-PLT-MINI", variantId: "terracotta", xCm: 40, zCm: -30, yCm: 145, mountZone: "shelf", wallModuleId: "gw-shf-2", buyPhase: "phase_1" },
       { skuId: "RND-PROP-BOOKS", variantId: "warm_linen", xCm: -30, zCm: -30, yCm: 185, mountZone: "shelf", wallModuleId: "gw-shf-1", buyPhase: "phase_1" },
@@ -311,7 +310,7 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
   {
     id: "living_media",
     name: "Living Media Wall",
-    tagline: "240cm Credenza & Vinyl Shelving · No Desk",
+    tagline: "240cm Media & Vinyl Shelving",
     badge: "Living Room",
     wallWidthCm: 280,
     ceilingHeightCm: 260,
@@ -327,9 +326,9 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
     wallModules: [
       { id: "lm-drw-1", bayIndex: 0, type: "drawer_cabinet", yCm: 55, finishId: "walnut", isOpen: false, buyPhase: "phase_1" },
       { id: "lm-drw-2", bayIndex: 1, type: "drawer_cabinet", yCm: 55, finishId: "walnut", isOpen: false, buyPhase: "phase_1" },
-      { id: "lm-drw-3", bayIndex: 2, type: "drawer_cabinet", yCm: 55, finishId: "walnut", isOpen: false, buyPhase: "phase_2" },
+      { id: "lm-drw-3", bayIndex: 2, type: "drawer_cabinet", yCm: 55, finishId: "walnut", isOpen: false, buyPhase: "phase_1" },
       { id: "lm-shf-1", bayIndex: 0, type: "shelf", yCm: 120, finishId: "birch", buyPhase: "phase_1" },
-      { id: "lm-cab-1", bayIndex: 1, type: "glass_cabinet", yCm: 145, finishId: "birch", isOpen: false, buyPhase: "phase_2" },
+      { id: "lm-cab-1", bayIndex: 1, type: "glass_cabinet", yCm: 145, finishId: "birch", isOpen: false, buyPhase: "phase_1" },
       { id: "lm-shf-2", bayIndex: 2, type: "shelf", yCm: 120, finishId: "birch", buyPhase: "phase_1" },
       { id: "lm-shf-3", bayIndex: 0, type: "shelf", yCm: 175, finishId: "birch", buyPhase: "phase_1" },
       { id: "lm-shf-4", bayIndex: 2, type: "shelf", yCm: 175, finishId: "birch", buyPhase: "phase_1" },
@@ -361,7 +360,7 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
     wallModules: [
       { id: "cs-shf-1", bayIndex: 0, type: "shelf", yCm: 140, finishId: "oak", buyPhase: "phase_1" },
       { id: "cs-shf-2", bayIndex: 1, type: "shelf", yCm: 140, finishId: "oak", buyPhase: "phase_1" },
-      { id: "cs-shf-3", bayIndex: 1, type: "shelf", yCm: 180, finishId: "oak", buyPhase: "phase_2" },
+      { id: "cs-shf-3", bayIndex: 1, type: "shelf", yCm: 180, finishId: "oak", buyPhase: "phase_1" },
     ],
     placedItems: [
       { skuId: "RND-OWN-MONITOR", variantId: "brushed_silver", xCm: -8, zCm: -16, mountZone: "desktop", buyPhase: "phase_1" },

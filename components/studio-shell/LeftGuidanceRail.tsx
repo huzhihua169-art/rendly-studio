@@ -24,20 +24,21 @@ export function LeftGuidanceRail() {
   const hasLamp = placedItems.some((p) => p.skuId === "RND-LMP-WARM");
   const hasSpeaker = placedItems.some((p) => p.skuId === "RND-OWN-MARSHALL");
 
-  const spanCm = hasDesk
-    ? deskLength
-    : Math.max(120, wallBays.reduce((a, b) => a + b.widthCm, 0));
-  const svgSpanW = Math.round((Math.min(wallWidthCm, Math.max(120, spanCm)) / Math.max(220, wallWidthCm)) * 144);
+  const totalBayCm = wallBays.reduce((a, b) => a + b.widthCm, 0);
+  const spanCm = hasDesk ? deskLength : Math.max(120, totalBayCm);
+  const svgSpanW = Math.round(
+    (Math.min(wallWidthCm, Math.max(120, spanCm)) / Math.max(220, wallWidthCm)) *
+      144
+  );
   const svgSpanX = (180 - svgSpanW) / 2;
   const svgDeskH = Math.round((deskDepthCm / 76) * 44);
-  const totalBayCm = wallBays.reduce((a, b) => a + b.widthCm, 0);
 
   return (
     <aside
       aria-label="Workspace Guidance"
       className="hidden lg:flex lg:flex-col justify-between w-[244px] xl:w-[276px] shrink-0 px-5 xl:px-6 py-5 bg-[#EAE6DD] select-none overflow-y-auto editorial-scroll"
     >
-      {/* Top Editorial Identity & Room-First Starting Setups */}
+      {/* Top Consumer Identity & Starting Setups */}
       <div>
         <h1 className="text-[32px] xl:text-[38px] leading-[1.03] font-semibold tracking-[-0.025em] text-[#282A27]">
           Rendly
@@ -45,7 +46,7 @@ export function LeftGuidanceRail() {
           Studio
         </h1>
         <p className="mt-2.5 text-[12.5px] leading-[1.45] text-[#282A27]/85 max-w-[220px]">
-          Modular room sandbox. Snap walls, bays, and owned gear together.
+          Design your space, piece by piece.
         </p>
 
         <div className="w-7 h-px bg-[#282A27]/30 my-3.5" />
@@ -100,23 +101,30 @@ export function LeftGuidanceRail() {
         </div>
       </div>
 
-      {/* Bottom Live Top-View Architectural Blueprint & 2D/3D Switch */}
+      {/* Bottom Live Top-View Room Preview & 2D/3D Switch */}
       <div className="space-y-2.5 pt-4">
         <div
-          aria-label="Synchronized top view footprint"
+          aria-label="Top view room footprint"
           className="rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] p-3 shadow-xs"
         >
           <div className="flex items-center justify-between text-[9.5px] text-[#77766F] mb-1 tabular-nums">
-            <span>Wall {wallWidthCm}×{ceilingHeightCm}cm</span>
-            <span>{obstacles.length > 0 ? `${obstacles.length} openings` : `${wallBays.length} bays`}</span>
+            <span>
+              Wall {wallWidthCm}×{ceilingHeightCm}cm
+            </span>
+            <span>
+              {obstacles.length > 0
+                ? `${obstacles.length} doors/windows`
+                : wallBays.length > 0
+                  ? `${wallBays.length} bays`
+                  : "Open wall"}
+            </span>
           </div>
           <svg
             viewBox="0 0 210 110"
             className="w-full h-auto"
             role="img"
-            aria-label={`Top-view blueprint ${wallWidthCm}cm wall`}
+            aria-label={`Top view ${wallWidthCm}cm wall`}
           >
-            {/* Wall width dimension line */}
             <line
               x1={svgSpanX}
               y1="16"
@@ -134,10 +142,13 @@ export function LeftGuidanceRail() {
               fontWeight="500"
               fontFamily="var(--font-poppins), sans-serif"
             >
-              {hasDesk ? `${deskLength}cm Desk` : `${totalBayCm}cm Track`}
+              {hasDesk
+                ? `${deskLength}cm Desk`
+                : wallBays.length > 0
+                  ? `${totalBayCm}cm Wide Track`
+                  : `${wallWidthCm}cm Open Wall`}
             </text>
 
-            {/* Wall bays track bar */}
             {wallBays.length > 0 && (
               <line
                 x1={Math.max(svgSpanX, 20)}
@@ -150,7 +161,6 @@ export function LeftGuidanceRail() {
               />
             )}
 
-            {/* Footprint rectangle (desk or wall credenza depth) */}
             {hasDesk ? (
               <>
                 <rect
@@ -214,7 +224,7 @@ export function LeftGuidanceRail() {
                   strokeWidth="0.9"
                 />
               </>
-            ) : (
+            ) : wallBays.length > 0 ? (
               <rect
                 x={svgSpanX}
                 y="28"
@@ -225,17 +235,30 @@ export function LeftGuidanceRail() {
                 stroke="#34483A"
                 strokeWidth="1"
               />
+            ) : (
+              <rect
+                x="35"
+                y="28"
+                width="110"
+                height="22"
+                rx="2"
+                fill="none"
+                stroke="#BDB5A5"
+                strokeDasharray="3 3"
+              />
             )}
 
-            <text
-              x={svgSpanX + svgSpanW + 8}
-              y="44"
-              fill="#77766F"
-              fontSize="8.5"
-              fontFamily="var(--font-poppins), sans-serif"
-            >
-              {hasDesk ? `${deskDepthCm}cm` : "32cm"}
-            </text>
+            {(hasDesk || wallBays.length > 0) && (
+              <text
+                x={svgSpanX + svgSpanW + 8}
+                y="44"
+                fill="#77766F"
+                fontSize="8.5"
+                fontFamily="var(--font-poppins), sans-serif"
+              >
+                {hasDesk ? `${deskDepthCm}cm` : "32cm"}
+              </text>
+            )}
           </svg>
         </div>
 

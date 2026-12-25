@@ -111,6 +111,7 @@ interface DeskGameStoreState {
   nextZIndex: number;
   selectedTarget: SelectedTarget;
   activeDockTab: DockTabId;
+  activeBayIndex: number;
 
   lastDroppedInstanceId: string | null;
   statusToast: string | null;
@@ -122,6 +123,7 @@ interface DeskGameStoreState {
   captureRequestedAt: number;
 
   setSceneMode: (mode: "room" | "desk") => void;
+  setActiveBayIndex: (bayIndex: number) => void;
   setStudioMode: (mode: StudioMode) => void;
   setViewDimension: (dim: "3d" | "2d") => void;
   toggleViewDimension: () => void;
@@ -325,6 +327,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
       nextZIndex: 60,
       selectedTarget: null,
       activeDockTab: "shelves_boards",
+      activeBayIndex: 0,
 
       lastDroppedInstanceId: null,
       statusToast: null,
@@ -336,6 +339,10 @@ export const useDeskStore = create<DeskGameStoreState>()(
       captureRequestedAt: 0,
 
       setSceneMode: (mode) => set({ sceneMode: mode, selectedTarget: null }),
+      setActiveBayIndex: (bayIndex) =>
+        set((state) => ({
+          activeBayIndex: Math.max(0, Math.min(Math.max(0, state.wallBays.length - 1), bayIndex)),
+        })),
       setStudioMode: (mode) => set({ studioMode: mode }),
       setViewDimension: (dim) => set({ viewDimension: dim }),
       toggleViewDimension: () =>
@@ -456,17 +463,52 @@ export const useDeskStore = create<DeskGameStoreState>()(
       setHasDesk: (hasDesk) =>
         set((state) => {
           playSnapSound("snap");
+          if (!hasDesk) {
+            return {
+              hasDesk: false,
+              selectedTarget:
+                state.selectedTarget?.type === "desk_top" ||
+                state.selectedTarget?.type === "desk_frame"
+                  ? null
+                  : state.selectedTarget,
+              statusToast: "Desk removed — switched to wall-only layout",
+            };
+          }
+          // Avoid overlapping low floor/credenza cabinets (e.g. Living Media Wall y=55cm) when adding a 75cm desk
+          const hasLowConflict = state.wallModules.some((m) => m.yCm < 115);
+          const adjustedModules = hasLowConflict
+            ? state.wallModules.map((m) =>
+                m.yCm < 115
+                  ? {
+                      ...m,
+                      yCm: clampModuleYCm(Math.max(125, m.yCm + 75), {
+                        hasDesk: true,
+                        ceilingHeightCm: state.ceilingHeightCm,
+                      }),
+                    }
+                  : m
+              )
+            : state.wallModules;
+          const modMap = new Map(adjustedModules.map((m) => [m.id, m]));
+          const adjustedItems = hasLowConflict
+            ? state.placedItems.map((it) => {
+                if (!it.wallModuleId) return it;
+                const mod = modMap.get(it.wallModuleId);
+                if (!mod) return it;
+                return {
+                  ...it,
+                  yCm: mod.type === "drawer_cabinet" ? mod.yCm + 15 : mod.yCm,
+                };
+              })
+            : state.placedItems;
+
           return {
-            hasDesk,
-            selectedTarget:
-              !hasDesk &&
-              (state.selectedTarget?.type === "desk_top" ||
-                state.selectedTarget?.type === "desk_frame")
-                ? null
-                : state.selectedTarget,
-            statusToast: hasDesk
-              ? `Desk station enabled (${state.deskLength}cm)`
-              : "Desk removed — switched to wall-first layout",
+            hasDesk: true,
+            wallModules: adjustedModules,
+            placedItems: adjustedItems,
+            statusToast: hasLowConflict
+              ? "Desk added — raised low cabinets to clear 75cm desktop"
+              : `Desk enabled (${state.deskLength}cm)`,
           };
         }),
 
@@ -476,8 +518,8 @@ export const useDeskStore = create<DeskGameStoreState>()(
           deskPhase: phase,
           statusToast:
             phase === "phase_2"
-              ? "Desk station moved to Phase 2 (Blueprint Ghost)"
-              : "Desk station active in Phase 1 (Buy Now)",
+              ? "Desk saved for later in Cart"
+              : "Desk set to Buy Now",
         });
       },
 
@@ -490,20 +532,25 @@ export const useDeskStore = create<DeskGameStoreState>()(
           ...next,
           studioMode: "build",
           selectedTarget: null,
+          activeBayIndex: 0,
           explodedView: false,
           dragPreview: null,
           cameraPreset: "hero",
-          statusToast: `Loaded ${setupDef.name} · ${setupDef.tagline}`,
+          statusToast: `Loaded ${setupDef.name}`,
         });
       },
 
       setDeskLength: (length) => {
         playSnapSound("snap");
+        const prevHasDesk = get().hasDesk;
+        if (!prevHasDesk) {
+          get().setHasDesk(true);
+        }
         set((state) => ({
           deskLength: length,
           hasDesk: true,
           wallWidthCm: Math.max(state.wallWidthCm, length),
-          statusToast: `Desktop span updated to ${length}cm`,
+          statusToast: `Desk width set to ${length}cm`,
         }));
       },
 
@@ -798,8 +845,8 @@ export const useDeskStore = create<DeskGameStoreState>()(
           ),
           statusToast:
             phase === "phase_2"
-              ? "Moved to Phase 2 · Plan for Later (Ghost Preview)"
-              : "Moved to Phase 1 · Buy Now",
+              ? "Moved to Save for Later"
+              : "Moved to Buy Now",
         }));
       },
 
@@ -1039,11 +1086,9 @@ export const useDeskStore = create<DeskGameStoreState>()(
           return null;
         }
         if (item.category === "desk_frame") {
-          playSnapSound("snap");
+          get().setHasDesk(true);
           set({
-            hasDesk: true,
             selectedTarget: { type: "desk_frame" },
-            statusToast: "Selected heavy-duty steel desk frame",
           });
           return null;
         }
@@ -1051,20 +1096,28 @@ export const useDeskStore = create<DeskGameStoreState>()(
           get().addWallBay(60);
           return null;
         }
+        const bayIdx = Math.max(
+          0,
+          Math.min(Math.max(0, get().wallBays.length - 1), get().activeBayIndex)
+        );
         if (item.category === "overhead_shelf") {
-          get().addWallModule(0, "shelf");
+          get().addWallModule(bayIdx, "shelf");
           return null;
         }
         if (item.category === "pegboard") {
-          get().addWallModule(Math.min(1, Math.max(0, get().wallBays.length - 1)), "pegboard");
+          const pegBay =
+            get().wallBays[bayIdx]?.widthCm === 80
+              ? bayIdx
+              : Math.max(0, get().wallBays.findIndex((b) => b.widthCm === 80));
+          get().addWallModule(pegBay, "pegboard");
           return null;
         }
         if (item.category === "cabinet_drawer") {
-          get().addWallModule(0, "drawer_cabinet");
+          get().addWallModule(bayIdx, "drawer_cabinet");
           return null;
         }
         if (item.category === "cabinet_glass") {
-          get().addWallModule(0, "glass_cabinet");
+          get().addWallModule(bayIdx, "glass_cabinet");
           return null;
         }
 
@@ -1523,7 +1576,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
       clearStatusToast: () => set({ statusToast: null }),
     }),
     {
-      name: "rendly-studio-config-v2",
+      name: "rendly-studio-config-v3",
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (state) => {
         if (state) {
@@ -1811,9 +1864,8 @@ export function computeBomSummary(state: {
   const phase1TotalUsd = phase1Lines.reduce((acc, l) => acc + l.subtotalUsd, 0);
   const phase2TotalUsd = phase2Lines.reduce((acc, l) => acc + l.subtotalUsd, 0);
   const totalPriceUsd = phase1TotalUsd + phase2TotalUsd;
-  const totalPieces = allLines
-    .filter((l) => !l.isOwnedPlaceholder)
-    .reduce((acc, l) => acc + l.quantity, 0);
+  const cartQuantity = phase1Lines.reduce((acc, l) => acc + l.quantity, 0);
+  const totalPieces = cartQuantity;
   const shopifyCartUrl = buildShopifyCartUrl(phase1Lines);
 
   return {
@@ -1824,6 +1876,7 @@ export function computeBomSummary(state: {
     phase1TotalUsd,
     phase2TotalUsd,
     totalPriceUsd,
+    cartQuantity,
     totalPieces,
     shopifyCartUrl,
     placedCount: state.placedItems.length + mods.length,
