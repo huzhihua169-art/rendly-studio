@@ -107,18 +107,52 @@ export function computeBayBoundsCm(wallBays: WallBaySpec[]) {
   return { totalWidthCm, startXCm: -totalWidthCm / 2, endXCm: totalWidthCm / 2, bays };
 }
 
+export function getWallModuleHalfHeightCm(
+  type: WallModule["type"]
+): number {
+  return type === "shelf"
+    ? 2.5
+    : type === "pegboard"
+      ? 20
+      : type === "drawer_cabinet"
+        ? 14
+        : 18;
+}
+
+/**
+ * Physical vertical span (in cm above floor) of the slotted uprights / tension poles.
+ * Matches SlottedPillar3D geometry in DeskAndWallModules3D.tsx.
+ */
+export function getPillarVerticalSpanCm(params: {
+  mountMode: MountMode;
+  hasDesk: boolean;
+  pillarHeightCm: number;
+  ceilingHeightCm: number;
+}): { bottomCm: number; topCm: number } {
+  const { mountMode, hasDesk, pillarHeightCm, ceilingHeightCm } = params;
+  const bottomCm = mountMode === "floor_tension" ? 0 : hasDesk ? 86 : 22;
+  const heightCm =
+    mountMode === "floor_tension"
+      ? ceilingHeightCm
+      : hasDesk
+        ? pillarHeightCm
+        : Math.max(pillarHeightCm, 192);
+  return { bottomCm, topCm: bottomCm + heightCm };
+}
+
+/**
+ * Top surface height of a host module (shelf board top or drawer cabinet top) in cm.
+ * Used consistently for props resting on shelves/drawers.
+ */
+export function getHostSurfaceYCm(mod: WallModule): number {
+  return mod.type === "drawer_cabinet" ? mod.yCm + 12 : mod.yCm + 1.2;
+}
+
 export function getWallModuleBoxCm(
   mod: WallModule,
   bay: { leftCm: number; rightCm: number; centerCm: number; widthCm: 60 | 80 }
 ) {
-  const halfH =
-    mod.type === "shelf"
-      ? 2.5
-      : mod.type === "pegboard"
-        ? 20
-        : mod.type === "drawer_cabinet"
-          ? 14
-          : 18;
+  const halfH = getWallModuleHalfHeightCm(mod.type);
   return {
     leftCm: bay.leftCm + 1.5,
     rightCm: bay.rightCm - 1.5,

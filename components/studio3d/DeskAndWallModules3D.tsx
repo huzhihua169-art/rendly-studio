@@ -6,7 +6,8 @@ import { useFrame } from "@react-three/fiber";
 import { Html, Line, RoundedBox } from "@react-three/drei";
 import { useStudioMaterials } from "@/components/studio3d/MaterialsContext";
 import { evaluateStageDropTarget } from "@/lib/compatibility";
-import { detectRoomCollisions } from "@/lib/sandbox";
+import { buildingDragState } from "@/lib/building/snapEngine3D";
+import { detectRoomCollisions, getHostSurfaceYCm } from "@/lib/sandbox";
 import { useDeskStore, type PlacedItem } from "@/store/useDeskStore";
 import type { WallBaySpec, WallModule } from "@/lib/supply-chain";
 import type { MetalFinishId, WoodFinishId } from "@/types/catalog";
@@ -36,6 +37,41 @@ function useGhostMaterial() {
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return false;
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function wasJustDragging(): boolean {
+  return Date.now() - buildingDragState.lastDragEndAt < 200;
+}
+
+// Cached soft elliptical warm gradient texture for subtle LED wall-wash glow (never a hard hotspot)
+let cachedWallWashTexture: THREE.CanvasTexture | null = null;
+function getShelfWallWashTexture(): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  if (cachedWallWashTexture) return cachedWallWashTexture;
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.clearRect(0, 0, 256, 256);
+  ctx.save();
+  ctx.translate(128, 128);
+  ctx.scale(1, 1);
+  // Radial gradient from warm soft center fading completely to transparent at edges
+  const grad = ctx.createRadialGradient(0, -20, 4, 0, 0, 126);
+  grad.addColorStop(0, "rgba(255, 228, 181, 0.85)");
+  grad.addColorStop(0.35, "rgba(255, 224, 170, 0.42)");
+  grad.addColorStop(0.7, "rgba(255, 220, 165, 0.12)");
+  grad.addColorStop(1, "rgba(255, 220, 165, 0)");
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, 128, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedWallWashTexture = tex;
+  return tex;
 }
 
 function SelectedWireframe({
@@ -281,6 +317,7 @@ export function DeskAssembly3D() {
         scale={[targetWidth, 1, targetDepth]}
         onClick={(e) => {
           e.stopPropagation();
+          if (wasJustDragging()) return;
           setSelectedTarget({ type: "desk_top" });
         }}
       >
@@ -381,6 +418,7 @@ export function DeskAssembly3D() {
             position={[initX, 0, 0]}
             onClick={(e) => {
               e.stopPropagation();
+              if (wasJustDragging()) return;
               setSelectedTarget({ type: "desk_frame" });
             }}
           >
@@ -445,6 +483,7 @@ export function DeskAssembly3D() {
         material={frameMat}
         onClick={(e) => {
           e.stopPropagation();
+          if (wasJustDragging()) return;
           setSelectedTarget({ type: "desk_frame" });
         }}
       >
@@ -627,7 +666,7 @@ function WallModuleMesh3D({
   const lastPlacedTarget = useDeskStore((s) => s.lastPlacedTarget);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
   const setActiveBayIndex = useDeskStore((s) => s.setActiveBayIndex);
-  const toggleWallModuleOpen = useDeskStore((s) => s.toggleWallModuleOpen);
+  const wallWashTex = useMemo(() => getShelfWallWashTexture(), []);
 
   const modGroupRef = useRef<THREE.Group>(null);
   const bracketsRef = useRef<THREE.Group>(null);
@@ -770,12 +809,9 @@ function WallModuleMesh3D({
 
   const handleClick = (e: { stopPropagation: () => void }) => {
     e.stopPropagation();
+    if (wasJustDragging()) return;
     setActiveBayIndex(mod.bayIndex);
-    if (isSelected && (mod.type === "drawer_cabinet" || mod.type === "glass_cabinet")) {
-      toggleWallModuleOpen(mod.id);
-    } else {
-      setSelectedTarget({ type: "wall_module", moduleId: mod.id });
-    }
+    setSelectedTarget({ type: "wall_module", moduleId: mod.id });
   };
 
   if (mod.type === "shelf") {
@@ -792,21 +828,39 @@ function WallModuleMesh3D({
           <boxGeometry args={[innerW, 0.024, shelfD]} />
         </mesh>
 
-        {/* Warm 2700K under-shelf concealed architectural LED channel (soft rear diffuser, no hotspot pointLight) */}
+        {/* Warm 2700K under-shelf concealed aluminum LED channel + ultra-soft wall bounce wash (zero pointLight hotspot) */}
         {!isGhost && (
-          <group position={[0, -0.0125, BACK_WALL_Z + 0.036]}>
-            <mesh material={mats.matteBlack}>
-              <boxGeometry args={[innerW - 0.08, 0.0035, 0.01]} />
+          <group position={[0, -0.0136, BACK_WALL_Z + 0.042]}>
+            {/* Slim anodized aluminum profile tucked against rear underside */}
+            <mesh material={mats.matteBlack} raycast={() => null}>
+              <boxGeometry args={[innerW - 0.08, 0.0032, 0.011]} />
             </mesh>
-            <mesh position={[0, -0.002, 0]}>
-              <boxGeometry args={[innerW - 0.09, 0.0018, 0.007]} />
+            <mesh position={[0, -0.0016, 0.0008]} raycast={() => null}>
+              <boxGeometry args={[innerW - 0.09, 0.0014, 0.0085]} />
               <meshStandardMaterial
                 color="#FFE4B5"
                 emissive="#FFE4B5"
-                emissiveIntensity={0.38}
-                roughness={0.45}
+                emissiveIntensity={0.72}
+                roughness={0.5}
+                toneMapped={false}
               />
             </mesh>
+            {/* Soft warm bounce halo on the wall below the shelf (radial alpha gradient, never a white spot) */}
+            {wallWashTex && (
+              <mesh
+                position={[0, -0.245, -BACK_WALL_Z - 0.042 + 0.003]}
+                raycast={() => null}
+              >
+                <planeGeometry args={[innerW * 1.32, 0.56]} />
+                <meshBasicMaterial
+                  map={wallWashTex}
+                  color="#FFF3DC"
+                  transparent
+                  opacity={0.46}
+                  depthWrite={false}
+                />
+              </mesh>
+            )}
           </group>
         )}
 
@@ -1086,6 +1140,7 @@ export function WallTrackSystem3D() {
             <mesh
               onClick={(e) => {
                 e.stopPropagation();
+                if (wasJustDragging()) return;
                 setActiveBayIndex(bi);
               }}
             >
@@ -1194,6 +1249,7 @@ export function RoomObstacles3D() {
               userData={obsDragData}
               onClick={(e) => {
                 e.stopPropagation();
+                if (wasJustDragging()) return;
                 setSelectedTarget({ type: "obstacle", obstacleId: obs.id });
               }}
             >
@@ -1224,6 +1280,7 @@ export function RoomObstacles3D() {
               userData={obsDragData}
               onClick={(e) => {
                 e.stopPropagation();
+                if (wasJustDragging()) return;
                 setSelectedTarget({ type: "obstacle", obstacleId: obs.id });
               }}
             >
@@ -1262,6 +1319,7 @@ export function RoomObstacles3D() {
             userData={obsDragData}
             onClick={(e) => {
               e.stopPropagation();
+              if (wasJustDragging()) return;
               setSelectedTarget({ type: "obstacle", obstacleId: obs.id });
             }}
           >
@@ -1401,10 +1459,8 @@ function DesktopSingleItem3D({
   }
 
   const shelfBaseY = hostMod
-    ? hostMod.type === "drawer_cabinet"
-      ? hostMod.yCm / 100 + 0.12
-      : hostMod.yCm / 100 + 0.012
-    : (item.yCm ?? 145) / 100 + 0.012;
+    ? getHostSurfaceYCm(hostMod) / 100
+    : (item.yCm ?? 146) / 100;
 
   const surfaceY = isShelfMounted ? shelfBaseY : DESK_HEIGHT;
   const xM = item.xCm / 100;
@@ -1413,6 +1469,7 @@ function DesktopSingleItem3D({
 
   const onClick = (e: { stopPropagation: () => void }) => {
     e.stopPropagation();
+    if (wasJustDragging()) return;
     setSelectedTarget({ type: "instance", instanceId: item.instanceId });
   };
 

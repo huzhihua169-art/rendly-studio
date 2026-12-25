@@ -21,6 +21,7 @@ import { RightConfigPanel } from "@/components/studio-shell/RightConfigPanel";
 import { BottomComponentLibrary } from "@/components/studio-shell/BottomComponentLibrary";
 import { FloatingModuleInspector } from "@/components/studio-shell/FloatingModuleInspector";
 import { detectRoomCollisions, ROOM_SETUPS } from "@/lib/sandbox";
+import { buildingDragState } from "@/lib/building/snapEngine3D";
 import {
   computeBomSummary,
   useDeskStore,
@@ -217,7 +218,15 @@ export function StudioWorkspace() {
       }
 
       if (e.key === "Escape") {
-        if (state.dragSession) return;
+        if (
+          state.dragSession ||
+          state.pendingDragPlacement ||
+          buildingDragState.draggingExisting ||
+          buildingDragState.draggingFromLibrary ||
+          Date.now() - buildingDragState.lastDragEndAt < 200
+        ) {
+          return;
+        }
         if (state.bomDrawerOpen) {
           setBomDrawerOpen(false);
         } else if (state.posterModalOpen) {

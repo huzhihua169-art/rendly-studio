@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { BACK_WALL_Z_M, DESK_Z_M } from "@/lib/building/snapEngine3D";
+import { getPillarVerticalSpanCm } from "@/lib/sandbox";
 import { useDeskStore } from "@/store/useDeskStore";
 
 function GhostEdges({
@@ -12,12 +13,14 @@ function GhostEdges({
   size: [number, number, number];
   color: string;
 }) {
+  const key = `${size[0].toFixed(4)}:${size[1].toFixed(4)}:${size[2].toFixed(4)}`;
   const geo = useMemo(() => {
-    const b = new THREE.BoxGeometry(size[0], size[1], size[2]);
+    const [w, h, d] = key.split(":").map(Number);
+    const b = new THREE.BoxGeometry(w, h, d);
     const e = new THREE.EdgesGeometry(b);
     b.dispose();
     return e;
-  }, [size]);
+  }, [key]);
 
   useEffect(() => () => geo.dispose(), [geo]);
 
@@ -38,48 +41,82 @@ export function GhostPreview3D() {
   if (!dragSession) return null;
 
   const color = dragSession.isValid ? "#34483A" : "#C75B4B";
-  const wM = Math.max(0.08, dragSession.snappedWidthCm / 100);
-  const dM = Math.max(0.04, dragSession.snappedDepthCm / 100);
-  const hM = Math.max(0.03, dragSession.snappedHeightCm / 100);
+  let wM = Math.max(0.08, dragSession.snappedWidthCm / 100);
+  let dM = Math.max(0.04, dragSession.snappedDepthCm / 100);
+  let hM = Math.max(0.03, dragSession.snappedHeightCm / 100);
 
   let pos: [number, number, number] = dragSession.worldPos;
 
   if (dragSession.targetKind === "wall_module") {
     const yM = (dragSession.snappedYCm ?? 150) / 100;
-    const zM =
-      dragSession.wallModuleType === "pegboard"
-        ? BACK_WALL_Z_M + 0.018 + 0.011
-        : BACK_WALL_Z_M + 0.022 + dM / 2;
-    pos = [dragSession.snappedXCm / 100, yM, zM];
+    // Match physical module body (innerW = bayW - 2.4cm) for faithful preview
+    wM = Math.max(0.2, (dragSession.snappedWidthCm - 2.4) / 100);
+    if (dragSession.wallModuleType === "pegboard") {
+      hM = 0.4;
+      dM = 0.022;
+      pos = [
+        dragSession.snappedXCm / 100,
+        yM,
+        BACK_WALL_Z_M + 0.018 + dM / 2,
+      ];
+    } else if (dragSession.wallModuleType === "shelf") {
+      hM = 0.026;
+      dM = 0.29;
+      pos = [
+        dragSession.snappedXCm / 100,
+        yM,
+        BACK_WALL_Z_M + 0.022 + dM / 2,
+      ];
+    } else if (dragSession.wallModuleType === "drawer_cabinet") {
+      hM = 0.24;
+      dM = 0.31;
+      pos = [
+        dragSession.snappedXCm / 100,
+        yM,
+        BACK_WALL_Z_M + 0.022 + dM / 2,
+      ];
+    } else {
+      hM = 0.32;
+      dM = 0.29;
+      pos = [
+        dragSession.snappedXCm / 100,
+        yM,
+        BACK_WALL_Z_M + 0.022 + dM / 2,
+      ];
+    }
   } else if (dragSession.targetKind === "desk") {
     pos = [0, hM / 2, DESK_Z_M];
   }
 
-  // Pillar geometry bounds matching SlottedPillar3D
-  const pillarBottomY =
-    mountMode === "floor_tension" ? 0 : hasDesk ? 0.86 : 0.22;
-  const pillarActualH =
-    mountMode === "floor_tension"
-      ? ceilingHeightCm / 100
-      : hasDesk
-        ? pillarHeightCm / 100
-        : Math.max(pillarHeightCm / 100, 1.92);
-  const pillarCenterY = pillarBottomY + pillarActualH / 2;
+  const pillarSpan = getPillarVerticalSpanCm({
+    mountMode,
+    hasDesk,
+    pillarHeightCm,
+    ceilingHeightCm,
+  });
+  const pillarActualH = Math.max(0.2, (pillarSpan.topCm - pillarSpan.bottomCm) / 100);
+  const pillarCenterY = (pillarSpan.bottomCm + pillarSpan.topCm) / 200;
 
   return (
     <group userData={{ ignoreRaycastDrag: true }}>
       {/* Main Ghost Module / Prop / Obstacle Preview */}
       <group position={pos}>
         <mesh>
-          <boxGeometry args={[wM, hM, dM]} />
+          <boxGeometry
+            args={[
+              Math.max(0.01, wM - 0.006),
+              Math.max(0.01, hM - 0.006),
+              Math.max(0.01, dM - 0.006),
+            ]}
+          />
           <meshBasicMaterial
             color={color}
             transparent
-            opacity={dragSession.isValid ? 0.28 : 0.32}
+            opacity={dragSession.isValid ? 0.24 : 0.32}
             depthWrite={false}
           />
         </mesh>
-        <GhostEdges size={[wM + 0.006, hM + 0.006, dM + 0.006]} color={color} />
+        <GhostEdges size={[wM + 0.004, hM + 0.004, dM + 0.004]} color={color} />
       </group>
 
       {/* Auto-Extended or Widened Slotted Pillar Ghost Previews */}
@@ -93,12 +130,12 @@ export function GhostPreview3D() {
             <meshBasicMaterial
               color={color}
               transparent
-              opacity={0.34}
+              opacity={0.3}
               depthWrite={false}
             />
           </mesh>
           <GhostEdges
-            size={[0.04, pillarActualH + 0.006, 0.032]}
+            size={[0.04, pillarActualH + 0.004, 0.032]}
             color={color}
           />
         </group>

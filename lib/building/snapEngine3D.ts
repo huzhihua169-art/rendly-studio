@@ -1,9 +1,16 @@
 import * as THREE from "three";
 import { catalogItemsBySku } from "@/lib/catalog";
 import {
-  clampModuleYCm,
+  assessWallModuleCompatibility,
+  clampWallModuleYCmForType,
+  getMonitorClearanceMinYCm,
+  needs80cmSection,
+} from "@/lib/compatibility";
+import {
   computeBayBoundsCm,
   detectRoomCollisions,
+  getHostSurfaceYCm,
+  getPillarVerticalSpanCm,
   OBSTACLE_TEMPLATES,
   snap5Cm,
   type RoomObstacle,
@@ -27,6 +34,16 @@ export const WALL_MODULE_PLANE_Z_M = -0.3;
 export const WALL_OBSTACLE_PLANE_Z_M = -0.43;
 
 export type InteractionMode = "idle" | "placing_new" | "dragging_existing";
+
+/**
+ * Shared non-React flags for coordinating drag sessions with OrbitControls,
+ * click suppression and global keyboard handlers without prop drilling.
+ */
+export const buildingDragState = {
+  draggingExisting: false,
+  draggingFromLibrary: false,
+  lastDragEndAt: 0,
+};
 export type DragTargetKind =
   | "wall_module"
   | "obstacle"
@@ -51,6 +68,7 @@ export interface DragSession3D {
   snappedHeightCm: number;
   mountZone?: PlacedItem["mountZone"];
   hostWallModuleId?: string;
+  candidateWallBays?: WallBaySpec[];
   willAutoExtendBay: "left" | "right" | null;
   willWidenBayIndex: number | null;
   newPillarXsCm: number[];
@@ -114,6 +132,8 @@ function findHorizontalAlignmentYCm(
   rawYCm: number,
   targetBayIndex: number | null,
   wallModules: WallModule[],
+  modType: WallModuleType,
+  state: SnapEngineInputState,
   draggingTargetId?: string
 ): { yCm: number; alignmentGuideYCm: number | null } {
   let bestDiff = Infinity;
@@ -128,9 +148,25 @@ function findHorizontalAlignmentYCm(
     }
   }
   if (alignedY !== null) {
-    return { yCm: alignedY, alignmentGuideYCm: alignedY };
+    const clampedAligned = clampWallModuleYCmForType(alignedY, modType, {
+      hasDesk: state.hasDesk,
+      ceilingHeightCm: state.ceilingHeightCm,
+      mountMode: state.mountMode,
+      pillarHeightCm: state.pillarHeightCm,
+    });
+    if (Math.abs(clampedAligned - alignedY) < 0.01) {
+      return { yCm: alignedY, alignmentGuideYCm: alignedY };
+    }
   }
-  return { yCm: snap5Cm(rawYCm), alignmentGuideYCm: null };
+  return {
+    yCm: clampWallModuleYCmForType(rawYCm, modType, {
+      hasDesk: state.hasDesk,
+      ceilingHeightCm: state.ceilingHeightCm,
+      mountMode: state.mountMode,
+      pillarHeightCm: state.pillarHeightCm,
+    }),
+    alignmentGuideYCm: null,
+  };
 }
 
 export function checkSurfacePropOverlapCm(params: {
@@ -225,15 +261,7 @@ function evaluateWallModuleDrag(
     ? hit.y * 100
     : existingMod?.yCm ?? 150;
 
-  const clampedPointerYCm = clampModuleYCm(pointerYCm, {
-    hasDesk: state.hasDesk,
-    ceilingHeightCm: state.ceilingHeightCm,
-  });
-
-  const needs80Only =
-    modType === "pegboard" ||
-    modType === "drawer_cabinet" ||
-    modType === "glass_cabinet";
+  const needs80Only = needs80cmSection(modType);
   const preferredExtWidth: 60 | 80 =
     needs80Only
       ? 80
@@ -243,35 +271,24 @@ function evaluateWallModuleDrag(
           ? 80
           : 60;
 
-  // Determine target bay or outer auto-extend zone
+  // Determine target bay (index within candidateBays) or outer auto-extend zone
   let snappedBayIndex: number | null = null;
   let willAutoExtendBay: "left" | "right" | null = null;
   let willWidenBayIndex: number | null = null;
-  let targetCenterXCm = 0;
   let targetWidthCm: 60 | 80 = preferredExtWidth;
   let candidateBays: WallBaySpec[] = state.wallBays.map((b) => ({ ...b }));
-  let previewPillarXsCm: number[] = [];
 
   if (state.wallBays.length === 0) {
     // Empty wall: auto-create Section 1 with two pillars
     willAutoExtendBay = "right";
     snappedBayIndex = 0;
     targetWidthCm =
-      state.wallWidthCm - 0 >= preferredExtWidth
+      state.wallWidthCm >= preferredExtWidth
         ? preferredExtWidth
         : state.wallWidthCm >= 60 && !needs80Only
           ? 60
           : 80;
-    targetCenterXCm = snap5Cm(
-      Math.max(
-        -state.wallWidthCm / 2 + targetWidthCm / 2,
-        Math.min(state.wallWidthCm / 2 - targetWidthCm / 2, pointerXCm)
-      )
-    );
-    // Actual stored section is centered on the wall
-    targetCenterXCm = 0;
     candidateBays = [{ widthCm: targetWidthCm }];
-    previewPillarXsCm = [-targetWidthCm / 2, targetWidthCm / 2];
   } else if (pointerXCm < currentBounds.startXCm - 10) {
     // Left outer extension zone
     const canAvoidSelfOnly =
@@ -283,7 +300,6 @@ function evaluateWallModuleDrag(
     if (canAvoidSelfOnly) {
       snappedBayIndex = 0;
       targetWidthCm = state.wallBays[0].widthCm;
-      targetCenterXCm = currentBounds.bays[0].centerCm;
     } else {
       willAutoExtendBay = "left";
       targetWidthCm =
@@ -293,9 +309,7 @@ function evaluateWallModuleDrag(
             ? currentBounds.bays[existingMod.bayIndex].widthCm
             : preferredExtWidth;
       snappedBayIndex = 0;
-      targetCenterXCm = currentBounds.startXCm - targetWidthCm / 2;
       candidateBays = [{ widthCm: targetWidthCm }, ...candidateBays];
-      previewPillarXsCm = [currentBounds.startXCm - targetWidthCm];
     }
   } else if (pointerXCm > currentBounds.endXCm + 10) {
     // Right outer extension zone
@@ -308,7 +322,6 @@ function evaluateWallModuleDrag(
     if (canAvoidSelfOnly) {
       snappedBayIndex = 0;
       targetWidthCm = state.wallBays[0].widthCm;
-      targetCenterXCm = currentBounds.bays[0].centerCm;
     } else {
       willAutoExtendBay = "right";
       targetWidthCm =
@@ -317,10 +330,8 @@ function evaluateWallModuleDrag(
           : existingMod && currentBounds.bays[existingMod.bayIndex]
             ? currentBounds.bays[existingMod.bayIndex].widthCm
             : preferredExtWidth;
-      snappedBayIndex = candidateBays.length;
-      targetCenterXCm = currentBounds.endXCm + targetWidthCm / 2;
       candidateBays = [...candidateBays, { widthCm: targetWidthCm }];
-      previewPillarXsCm = [currentBounds.endXCm + targetWidthCm];
+      snappedBayIndex = candidateBays.length - 1;
     }
   } else {
     // Inside existing sections: pick nearest section center
@@ -335,7 +346,6 @@ function evaluateWallModuleDrag(
     }
     snappedBayIndex = bestIdx;
     const targetBay = currentBounds.bays[bestIdx];
-    targetCenterXCm = targetBay.centerCm;
     targetWidthCm = targetBay.widthCm;
 
     if (needs80Only && targetBay.widthCm < 80) {
@@ -344,17 +354,36 @@ function evaluateWallModuleDrag(
       candidateBays = candidateBays.map((b, idx) =>
         idx === bestIdx ? { widthCm: 80 } : b
       );
-      previewPillarXsCm = [targetCenterXCm - 40, targetCenterXCm + 40];
     }
   }
 
-  // Horizontal alignment inference against other sections
+  const candBounds = computeBayBoundsCm(candidateBays);
+  const targetBayIdx = snappedBayIndex ?? 0;
+  const targetCenterXCm =
+    candBounds.bays[targetBayIdx]?.centerCm ?? 0;
+
+  // Horizontal alignment inference against other sections (SketchUp <= 4cm rule)
   const { yCm: alignedYCm, alignmentGuideYCm } = findHorizontalAlignmentYCm(
-    clampedPointerYCm,
+    pointerYCm,
     willAutoExtendBay ? null : snappedBayIndex,
     state.wallModules,
+    modType,
+    state,
     draggingTargetId
   );
+
+  // Exact upright X positions in candidate layout vs current layout -> preview only new/relocated uprights
+  const currentPillarXsCm =
+    currentBounds.bays.length > 0
+      ? [currentBounds.startXCm, ...currentBounds.bays.map((b) => b.rightCm)]
+      : [];
+  const candidatePillarXsCm =
+    candBounds.bays.length > 0
+      ? [candBounds.startXCm, ...candBounds.bays.map((b) => b.rightCm)]
+      : [];
+  const previewPillarXsCm = candidatePillarXsCm
+    .filter((px) => !currentPillarXsCm.some((cx) => Math.abs(cx - px) < 1))
+    .map((px) => Math.round(px * 10) / 10);
 
   const dims = getWallModuleDimensionsCm(modType, targetWidthCm);
   let isValid = true;
@@ -373,7 +402,6 @@ function evaluateWallModuleDrag(
         : `Exceeds ${state.wallWidthCm}cm wall width`;
   }
 
-  // Validate pegboard widening compatibility or obstacle collision
   const shiftedExistingModules = state.wallModules
     .filter((m) => m.id !== draggingTargetId)
     .map((m) => ({
@@ -384,7 +412,7 @@ function evaluateWallModuleDrag(
   const candidateModId = draggingTargetId ?? "__preview_mod__";
   const candidateModule: WallModule = {
     id: candidateModId,
-    bayIndex: snappedBayIndex ?? 0,
+    bayIndex: targetBayIdx,
     type: modType,
     yCm: alignedYCm,
     finishId: existingMod?.finishId,
@@ -392,40 +420,33 @@ function evaluateWallModuleDrag(
   };
 
   if (isValid) {
-    // Sibling vertical overlap check inside target section
-    const targetBayIdx = candidateModule.bayIndex;
-    const minGap = modType === "shelf" ? 20 : 28;
-    const siblingOverlap = shiftedExistingModules.find(
-      (other) =>
-        other.bayIndex === targetBayIdx &&
-        Math.abs(other.yCm - alignedYCm) <
-          (other.type === "shelf" && modType === "shelf" ? 20 : minGap)
-    );
-    if (siblingOverlap) {
+    const assess = assessWallModuleCompatibility({
+      mod: candidateModule,
+      wallBays: candidateBays,
+      wallModules: [...shiftedExistingModules, candidateModule],
+      mountMode: state.mountMode,
+      placedItems: state.placedItems,
+      deskLength: state.deskLength,
+      hasDesk: state.hasDesk,
+    });
+    if (assess.status === "incompatible") {
       isValid = false;
-      invalidReason = `Overlaps module in Section ${targetBayIdx + 1}`;
-    }
-  }
-
-  if (isValid && state.hasDesk) {
-    // 27" monitor vertical clearance check
-    const candBounds = computeBayBoundsCm(candidateBays);
-    const candCenter = candBounds.bays[candidateModule.bayIndex]?.centerCm ?? 0;
-    const monitorOverlap = state.placedItems.some(
-      (p) =>
-        p.skuId === "RND-OWN-MONITOR" &&
-        Math.abs(p.xCm - candCenter) < targetWidthCm / 2 + 20
-    );
-    const minClearanceY =
-      modType === "drawer_cabinet" || modType === "glass_cabinet" ? 138 : 126;
-    if (monitorOverlap && alignedYCm < minClearanceY) {
-      isValid = false;
-      invalidReason = `Needs ${minClearanceY}cm+ height above 27" display`;
+      if (assess.reason.includes('clips 27"')) {
+        const match = assess.reason.match(/>= (\d+)cm/);
+        invalidReason = match
+          ? `Needs ${match[1]}cm+ height above 27" display`
+          : "Too low above 27\" display";
+      } else if (assess.reason.startsWith("Overlaps another module")) {
+        invalidReason = `Overlaps another module in Section ${targetBayIdx + 1}`;
+      } else if (assess.reason.startsWith("Needs an 80cm")) {
+        invalidReason = "Needs an 80cm section";
+      } else {
+        invalidReason = assess.reason;
+      }
     }
   }
 
   if (isValid) {
-    // Room opening / obstacle collision check
     const colReport = detectRoomCollisions({
       obstacles: state.obstacles,
       wallBays: candidateBays,
@@ -436,19 +457,43 @@ function evaluateWallModuleDrag(
       hasDesk: state.hasDesk,
       deskLength: state.deskLength,
     });
+
+    // Check ONLY newly added or relocated uprights against architectural openings
+    let newUprightBlocked = false;
+    if (previewPillarXsCm.length > 0 && (willAutoExtendBay || willWidenBayIndex !== null)) {
+      const span = getPillarVerticalSpanCm(state);
+      for (const obs of state.obstacles) {
+        if (obs.type === "outlet") continue;
+        const obsLeft = obs.xCm - obs.widthCm / 2;
+        const obsRight = obs.xCm + obs.widthCm / 2;
+        const obsBottom = obs.yCm;
+        const obsTop = obs.yCm + obs.heightCm;
+        for (const px of previewPillarXsCm) {
+          const xOverlap = px + 2 > obsLeft && px - 2 < obsRight;
+          const yOverlap = span.topCm > obsBottom && span.bottomCm < obsTop;
+          if (xOverlap && yOverlap) {
+            newUprightBlocked = true;
+            break;
+          }
+        }
+      }
+    }
+
     if (colReport.collidingModuleIds.includes(candidateModId)) {
       isValid = false;
       invalidReason = colReport.messages[0] ?? "Overlaps room opening";
-    } else if (
-      (willAutoExtendBay || willWidenBayIndex !== null) &&
-      colReport.collidingObstacleIds.length > 0 &&
-      colReport.messages.some((m) => m.includes("upright"))
-    ) {
+    } else if (newUprightBlocked) {
       isValid = false;
       invalidReason =
         willWidenBayIndex !== null
           ? "Needs an 80cm section"
           : "New pillar overlaps door or window";
+    } else if (
+      (willAutoExtendBay || willWidenBayIndex !== null) &&
+      colReport.collidingModuleIds.length > 0
+    ) {
+      isValid = false;
+      invalidReason = colReport.messages[0] ?? "New layout overlaps door or window";
     }
   }
 
@@ -458,7 +503,7 @@ function evaluateWallModuleDrag(
       : `Extend +${targetWidthCm}cm section · ${alignedYCm}cm`
     : willWidenBayIndex !== null
       ? `Widen Section ${willWidenBayIndex + 1} to 80cm · ${alignedYCm}cm`
-      : `Section ${(snappedBayIndex ?? 0) + 1} · ${alignedYCm}cm`;
+      : `Section ${targetBayIdx + 1} · ${alignedYCm}cm`;
 
   return {
     mode,
@@ -478,6 +523,7 @@ function evaluateWallModuleDrag(
     snappedWidthCm: dims.w,
     snappedDepthCm: dims.d,
     snappedHeightCm: dims.h,
+    candidateWallBays: candidateBays,
     willAutoExtendBay,
     willWidenBayIndex,
     newPillarXsCm: previewPillarXsCm,
@@ -550,6 +596,29 @@ function evaluatePegboardAccessoryDrag(
     Math.max(bestPeg.yCm - 15, Math.min(bestPeg.yCm + 15, pointerYCm))
   );
 
+  const overlap = state.placedItems.find((other) => {
+    if (other.instanceId === draggingTargetId) return false;
+    if ((other.mountZone ?? "desktop") !== "pegboard") return false;
+    if (other.wallModuleId) {
+      if (other.wallModuleId !== bestPeg.id) return false;
+    } else if (
+      pegBay &&
+      (other.xCm < pegBay.leftCm || other.xCm > pegBay.rightCm)
+    ) {
+      return false;
+    }
+    const oc = catalogItemsBySku[other.skuId];
+    const ow = oc?.dimensionsCm.w ?? 10;
+    const oh = oc?.dimensionsCm.h ?? 10;
+    return (
+      Math.abs(other.xCm - snappedXCm) < (ow + dims.w) / 2 - 2 &&
+      Math.abs((other.yCm ?? bestPeg.yCm) - snappedYCm) < (oh + dims.h) / 2 - 2
+    );
+  });
+
+  const isValid = !overlap;
+  const reason = overlap ? "Overlaps another item on pegboard" : undefined;
+
   return {
     mode,
     targetKind: "pegboard_accessory",
@@ -568,8 +637,11 @@ function evaluatePegboardAccessoryDrag(
     willAutoExtendBay: null,
     willWidenBayIndex: null,
     newPillarXsCm: [],
-    isValid: true,
-    targetLabel: `Snap to Pegboard (Section ${bestPeg.bayIndex + 1})`,
+    isValid,
+    invalidReason: reason,
+    targetLabel: isValid
+      ? `Snap to Pegboard (Section ${bestPeg.bayIndex + 1})`
+      : reason,
   };
 }
 
@@ -609,6 +681,55 @@ function evaluateObstacleDrag(
           Math.min(state.ceilingHeightCm - obsH, snap5Cm(rawBottomYCm))
         );
 
+  const candidateObs: RoomObstacle = {
+    id: draggingTargetId ?? "__preview_obs__",
+    type: obstacleType,
+    label: tpl.shortLabel,
+    xCm: snappedXCm,
+    yCm: snappedYCm,
+    widthCm: obsW,
+    heightCm: obsH,
+  };
+  const otherObs = state.obstacles.filter((o) => o.id !== candidateObs.id);
+  const obsOverlap = otherObs.some(
+    (o) =>
+      Math.abs(o.xCm - snappedXCm) < (o.widthCm + obsW) / 2 - 2 &&
+      Math.abs(o.yCm + o.heightCm / 2 - (snappedYCm + obsH / 2)) <
+        (o.heightCm + obsH) / 2 - 2
+  );
+
+  const colReport = detectRoomCollisions({
+    obstacles: [...otherObs, candidateObs],
+    wallBays: state.wallBays,
+    wallModules: state.wallModules,
+    pillarHeightCm: state.pillarHeightCm,
+    mountMode: state.mountMode,
+    ceilingHeightCm: state.ceilingHeightCm,
+    hasDesk: state.hasDesk,
+    deskLength: state.deskLength,
+  });
+
+  const hitsThisObs = colReport.collidingObstacleIds.includes(candidateObs.id);
+  const relevantMsgs = colReport.messages.filter((m) =>
+    m.startsWith(tpl.shortLabel)
+  );
+  let invalidReason: string | undefined;
+  if (obsOverlap) {
+    invalidReason = "Overlaps another door or window";
+  } else if (hitsThisObs) {
+    const deskMsg = relevantMsgs.find((m) => m.includes("desk footprint"));
+    const uprightMsg = relevantMsgs.find((m) => m.includes("upright"));
+    if (deskMsg) {
+      invalidReason = `${tpl.shortLabel} overlaps desk footprint`;
+    } else if (uprightMsg) {
+      invalidReason = `${tpl.shortLabel} blocks a wall upright track`;
+    } else {
+      invalidReason = `${tpl.shortLabel} overlaps furniture on wall`;
+    }
+  }
+
+  const isValid = !invalidReason;
+
   return {
     mode,
     targetKind: "obstacle",
@@ -625,13 +746,16 @@ function evaluateObstacleDrag(
     snappedYCm,
     snappedZCm: -44,
     snappedWidthCm: obsW,
-    snappedDepthCm: 10,
+    snappedDepthCm: 4,
     snappedHeightCm: obsH,
     willAutoExtendBay: null,
     willWidenBayIndex: null,
     newPillarXsCm: [],
-    isValid: true,
-    targetLabel: `${tpl.shortLabel} · X ${snappedXCm >= 0 ? `+${snappedXCm}` : snappedXCm}cm`,
+    isValid,
+    invalidReason,
+    targetLabel: isValid
+      ? `${tpl.shortLabel} · X ${snappedXCm >= 0 ? `+${snappedXCm}` : snappedXCm}cm`
+      : invalidReason,
   };
 }
 
@@ -666,7 +790,7 @@ function evaluateSurfacePropDrag(ctx: DragEvaluationContext): DragSession3D {
     for (const host of shelfHosts) {
       const bay = bays[host.bayIndex];
       if (!bay) continue;
-      const surfaceYCm = host.type === "drawer_cabinet" ? host.yCm + 12 : host.yCm + 1.2;
+      const surfaceYCm = getHostSurfaceYCm(host);
       if (
         wxCm >= bay.leftCm - 6 &&
         wxCm <= bay.rightCm + 6 &&
@@ -689,10 +813,7 @@ function evaluateSurfacePropDrag(ctx: DragEvaluationContext): DragSession3D {
     const snappedXCm = snap5Cm(
       Math.max(minX, Math.min(maxX, wallHit.x * 100))
     );
-    const surfaceYCm =
-      matchedShelf.type === "drawer_cabinet"
-        ? matchedShelf.yCm + 12
-        : matchedShelf.yCm + 1.2;
+    const surfaceYCm = getHostSurfaceYCm(matchedShelf);
 
     const overlap = checkSurfacePropOverlapCm({
       candidateXCm: snappedXCm,
@@ -913,37 +1034,260 @@ export function evaluateRayDrag3D(ctx: DragEvaluationContext): DragSession3D {
 }
 
 /**
- * Keep shelf-mounted placed items aligned with their host section when wallBays shift width.
+ * Keep shelf-mounted items and pegboard accessories attached to their host module
+ * whenever modules move, bays resize/reorder, or tracks recenter.
+ * Pass oldModules so relative offsets are tracked against each item's own host module.
  */
 export function realignShelfItemsToBays(
   placedItems: PlacedItem[],
   wallModules: WallModule[],
   oldBays: WallBaySpec[],
-  newBays: WallBaySpec[]
+  newBays: WallBaySpec[],
+  oldModules?: WallModule[]
 ): PlacedItem[] {
   const prevBounds = computeBayBoundsCm(oldBays);
   const nextBounds = computeBayBoundsCm(newBays);
   const modMap = new Map(wallModules.map((m) => [m.id, m]));
+  const prevModMap = oldModules
+    ? new Map(oldModules.map((m) => [m.id, m]))
+    : null;
 
   return placedItems.map((it) => {
-    if (it.mountZone !== "shelf" || !it.wallModuleId) return it;
+    if (!it.wallModuleId) return it;
+    const isShelfItem = it.mountZone === "shelf";
+    const isPegItem = it.mountZone === "pegboard";
+    if (!isShelfItem && !isPegItem) return it;
+
     const mod = modMap.get(it.wallModuleId);
     if (!mod) return it;
     const nextBay = nextBounds.bays[mod.bayIndex];
     if (!nextBay) return it;
 
-    const prevBay = prevBounds.bays.find((b) => Math.abs(b.centerCm - it.xCm) <= b.widthCm / 2) ?? prevBounds.bays[mod.bayIndex];
-    const relOffset = prevBay ? it.xCm - prevBay.centerCm : 0;
-    const clampedX = snap5Cm(
+    const oldMod = prevModMap?.get(it.wallModuleId);
+    const prevBay = oldMod
+      ? prevBounds.bays[oldMod.bayIndex]
+      : prevBounds.bays.find(
+          (b) => Math.abs(b.centerCm - it.xCm) <= b.widthCm / 2
+        ) ?? prevBounds.bays[mod.bayIndex];
+
+    const itemCat = catalogItemsBySku[it.skuId];
+    const itemHalfW = Math.min(
+      nextBay.widthCm / 2 - 4,
+      Math.max(7, (itemCat?.dimensionsCm.w ?? 16) / 2)
+    );
+
+    if (isShelfItem) {
+      const relOffset = prevBay ? it.xCm - prevBay.centerCm : 0;
+      const clampedX = snap5Cm(
+        Math.max(
+          nextBay.leftCm + itemHalfW,
+          Math.min(nextBay.rightCm - itemHalfW, nextBay.centerCm + relOffset)
+        )
+      );
+      return {
+        ...it,
+        xCm: clampedX,
+        yCm: getHostSurfaceYCm(mod),
+      };
+    }
+
+    // Pegboard accessories follow host pegboard's vertical delta and relative X
+    const deltaYCm = oldMod ? mod.yCm - oldMod.yCm : 0;
+    const nextPegY = snap5Cm(
+      Math.max(mod.yCm - 15, Math.min(mod.yCm + 15, (it.yCm ?? mod.yCm) + deltaYCm))
+    );
+    const relX = prevBay ? it.xCm - prevBay.centerCm : 0;
+    const nextX = snap5Cm(
       Math.max(
-        nextBay.leftCm + 12,
-        Math.min(nextBay.rightCm - 12, nextBay.centerCm + relOffset)
+        nextBay.leftCm + 8,
+        Math.min(nextBay.rightCm - 8, nextBay.centerCm + relX)
       )
     );
     return {
       ...it,
-      xCm: clampedX,
-      yCm: mod.type === "drawer_cabinet" ? mod.yCm + 12 : mod.yCm,
+      xCm: nextX,
+      yCm: nextPegY,
     };
   });
+}
+
+/**
+ * Remove wall sections that no longer contain any wall modules (compacting bay indices)
+ * and realign all attached props. Never removes non-empty sections.
+ */
+export function compactEmptyWallBays(params: {
+  wallBays: WallBaySpec[];
+  wallModules: WallModule[];
+  placedItems: PlacedItem[];
+  oldWallBays: WallBaySpec[];
+  oldWallModules: WallModule[];
+  onlyEmptyIndices?: number[];
+}): {
+  wallBays: WallBaySpec[];
+  wallModules: WallModule[];
+  placedItems: PlacedItem[];
+  removedCount: number;
+  removedIndices: number[];
+} {
+  const {
+    wallBays,
+    wallModules,
+    placedItems,
+    oldWallBays,
+    oldWallModules,
+    onlyEmptyIndices,
+  } = params;
+
+  const occupied = new Set(wallModules.map((m) => m.bayIndex));
+  const keepIndices: number[] = [];
+  const removedIndices: number[] = [];
+  wallBays.forEach((_, idx) => {
+    const canReclaim =
+      !onlyEmptyIndices || onlyEmptyIndices.includes(idx);
+    if (!occupied.has(idx) && canReclaim) {
+      removedIndices.push(idx);
+    } else {
+      keepIndices.push(idx);
+    }
+  });
+
+  if (removedIndices.length === 0) {
+    return {
+      wallBays,
+      wallModules,
+      placedItems: realignShelfItemsToBays(
+        placedItems,
+        wallModules,
+        oldWallBays,
+        wallBays,
+        oldWallModules
+      ),
+      removedCount: 0,
+      removedIndices: [],
+    };
+  }
+
+  const indexMap = new Map<number, number>();
+  keepIndices.forEach((oldIdx, newIdx) => indexMap.set(oldIdx, newIdx));
+
+  const nextBays = keepIndices.map((i) => ({ ...wallBays[i] }));
+  const nextModules = wallModules
+    .filter((m) => indexMap.has(m.bayIndex))
+    .map((m) => ({ ...m, bayIndex: indexMap.get(m.bayIndex)! }));
+
+  const realigned = realignShelfItemsToBays(
+    placedItems,
+    nextModules,
+    oldWallBays,
+    nextBays,
+    oldWallModules
+  );
+
+  return {
+    wallBays: nextBays,
+    wallModules: nextModules,
+    placedItems: realigned,
+    removedCount: removedIndices.length,
+    removedIndices,
+  };
+}
+
+/**
+ * Find a collision-free 5cm height for placing a module in a specific bay (without widening
+ * unless allowed by caller's bay list). Returns null if no valid slot exists in that bay.
+ */
+export function findAvailableModuleYInBay(params: {
+  type: WallModuleType;
+  bayIndex: number;
+  wallBays: WallBaySpec[];
+  wallModules: WallModule[];
+  obstacles: RoomObstacle[];
+  placedItems: PlacedItem[];
+  hasDesk: boolean;
+  deskLength: DeskSpanCm;
+  ceilingHeightCm: number;
+  mountMode: MountMode;
+  pillarHeightCm: PillarHeightCm;
+  preferredY?: number;
+  ignoreModuleId?: string;
+}): number | null {
+  const { type, bayIndex, wallBays, wallModules, ignoreModuleId } = params;
+  const bay = wallBays[bayIndex];
+  if (!bay) return null;
+  if (needs80cmSection(type) && bay.widthCm < 80) return null;
+
+  const preferred =
+    params.preferredY ??
+    (params.hasDesk ? 145 : 120);
+  const snappedPreferred = clampWallModuleYCmForType(preferred, type, {
+    hasDesk: params.hasDesk,
+    ceilingHeightCm: params.ceilingHeightCm,
+    mountMode: params.mountMode,
+    pillarHeightCm: params.pillarHeightCm,
+  });
+
+  // Build ordered 5cm candidates radiating outward from preferred height
+  const candidates: number[] = [];
+  for (let radius = 0; radius <= 150; radius += 5) {
+    const up = snappedPreferred + radius;
+    const down = snappedPreferred - radius;
+    if (!candidates.includes(up)) candidates.push(up);
+    if (radius > 0 && !candidates.includes(down)) candidates.push(down);
+  }
+
+  const others = wallModules.filter((m) => m.id !== ignoreModuleId);
+  for (const cy of candidates) {
+    const clampedY = clampWallModuleYCmForType(cy, type, {
+      hasDesk: params.hasDesk,
+      ceilingHeightCm: params.ceilingHeightCm,
+      mountMode: params.mountMode,
+      pillarHeightCm: params.pillarHeightCm,
+    });
+    if (clampedY !== cy) continue;
+
+    const candidateMod: WallModule = {
+      id: ignoreModuleId ?? "__slot_probe__",
+      bayIndex,
+      type,
+      yCm: clampedY,
+      buyPhase: "phase_1",
+    };
+    const compat = assessWallModuleCompatibility({
+      mod: candidateMod,
+      wallBays,
+      wallModules: [...others, candidateMod],
+      mountMode: params.mountMode,
+      placedItems: params.placedItems,
+      deskLength: params.deskLength,
+      hasDesk: params.hasDesk,
+    });
+    if (compat.status === "incompatible") continue;
+
+    const colReport = detectRoomCollisions({
+      obstacles: params.obstacles,
+      wallBays,
+      wallModules: [...others, candidateMod],
+      pillarHeightCm: params.pillarHeightCm,
+      mountMode: params.mountMode,
+      ceilingHeightCm: params.ceilingHeightCm,
+      hasDesk: params.hasDesk,
+      deskLength: params.deskLength,
+    });
+    if (colReport.collidingModuleIds.includes(candidateMod.id)) continue;
+
+    // Check newly added module's horizontal span against uprights? Module sits between uprights by design.
+    // Also ensure 27" monitor clearance uses current bay centers.
+    const minMonY = getMonitorClearanceMinYCm({
+      bayIndex,
+      modType: type,
+      wallBays,
+      placedItems: params.placedItems,
+      hasDesk: params.hasDesk,
+    });
+    if (minMonY > 0 && clampedY < minMonY) continue;
+
+    return clampedY;
+  }
+
+  return null;
 }

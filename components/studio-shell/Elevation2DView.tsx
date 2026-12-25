@@ -629,7 +629,7 @@ export function Elevation2DView() {
                     : item.yCm ?? 145) *
                     pxPerCm)
                 : item.mountZone === "pegboard"
-                  ? floorY - 145 * pxPerCm
+                  ? floorY - (item.yCm ?? 145) * pxPerCm
                   : deskTopY;
             const cx = centerX + item.xCm * pxPerCm;
             const isSel =

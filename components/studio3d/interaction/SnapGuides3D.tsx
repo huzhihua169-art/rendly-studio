@@ -49,33 +49,49 @@ export function SnapGuides3D() {
           />
         )}
 
-      {/* Target Section Left/Right Pillar Slot Markers */}
+      {/* Target Section Left/Right Pillar Slot Markers + 5cm Hole Socket Dots */}
       {targetBay && dragSession.snappedYCm !== null && (
         <>
-          {[targetBay.leftCm / 100, targetBay.rightCm / 100].map((px, i) => (
-            <mesh
-              key={`slot-hi-${i}`}
-              position={[
-                px,
-                (dragSession.snappedYCm ?? 150) / 100,
-                BACK_WALL_Z_M + 0.032,
-              ]}
-            >
-              <boxGeometry
-                args={[
-                  0.044,
-                  Math.max(0.16, dragSession.snappedHeightCm / 100 + 0.12),
-                  0.018,
-                ]}
-              />
-              <meshBasicMaterial
-                color={guideColor}
-                transparent
-                opacity={0.44}
-                depthWrite={false}
-              />
-            </mesh>
-          ))}
+          {[targetBay.leftCm / 100, targetBay.rightCm / 100].map((px, i) => {
+            const cy = (dragSession.snappedYCm ?? 150) / 100;
+            return (
+              <group key={`slot-hi-${i}`}>
+                <mesh
+                  position={[px, cy, BACK_WALL_Z_M + 0.032]}
+                  raycast={() => null}
+                >
+                  <boxGeometry
+                    args={[
+                      0.044,
+                      Math.max(0.16, dragSession.snappedHeightCm / 100 + 0.12),
+                      0.018,
+                    ]}
+                  />
+                  <meshBasicMaterial
+                    color={guideColor}
+                    transparent
+                    opacity={0.32}
+                    depthWrite={false}
+                  />
+                </mesh>
+                {[-0.1, -0.05, 0, 0.05, 0.1].map((dy, di) => (
+                  <mesh
+                    key={`slot-dot-${di}`}
+                    position={[px, cy + dy, BACK_WALL_Z_M + 0.042]}
+                    raycast={() => null}
+                  >
+                    <circleGeometry args={[0.0065, 14]} />
+                    <meshBasicMaterial
+                      color={dragSession.isValid ? "#4F7A5B" : "#C75B4B"}
+                      transparent
+                      opacity={0.95}
+                      depthWrite={false}
+                    />
+                  </mesh>
+                ))}
+              </group>
+            );
+          })}
         </>
       )}
 

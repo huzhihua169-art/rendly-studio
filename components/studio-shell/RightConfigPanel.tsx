@@ -694,13 +694,13 @@ export function RightConfigPanel({
                             : "border-[#D8D2C7] bg-[#F6F3EC] hover:border-[#71816E]"
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-[11px] font-medium text-[#282A27] truncate">
+                        <div className="flex items-start justify-between gap-1 min-h-[24px]">
+                          <span className="text-[10.5px] leading-[1.2] font-medium text-[#282A27]">
                             {setup.name}
                           </span>
                           {setup.id === "gaming_work" && (
                             <span
-                              className="w-1.5 h-1.5 rounded-full bg-[#C77D5B] shrink-0"
+                              className="mt-1 w-1.5 h-1.5 rounded-full bg-[#C77D5B] shrink-0"
                               aria-hidden="true"
                             />
                           )}

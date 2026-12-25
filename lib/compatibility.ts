@@ -2,10 +2,18 @@ import { catalogItemsBySku } from "@/lib/catalog";
 import {
   clampModuleYCm,
   computeBayBoundsCm,
+  getPillarVerticalSpanCm,
+  getWallModuleHalfHeightCm,
   OBSTACLE_TEMPLATES,
   snap5Cm,
 } from "@/lib/sandbox";
-import type { MountMode, WallBaySpec, WallModule } from "@/lib/supply-chain";
+import type {
+  MountMode,
+  PillarHeightCm,
+  WallBaySpec,
+  WallModule,
+  WallModuleType,
+} from "@/lib/supply-chain";
 import type { PlacedItem } from "@/store/useDeskStore";
 
 export type CompatibilityStatus = "confirmed" | "unconfirmed" | "incompatible";
@@ -72,6 +80,93 @@ export function assessDeskFrameCompatibility(params: {
   };
 }
 
+/**
+ * Only shelves have 60cm SKUs (RND-SHF-60). Pegboard (RND-PEG-8040), Dual Drawers (RND-DRW-80)
+ * and Glass Cabinet (RND-CAB-80) are physical 80cm-wide SKUs and require an 80cm section.
+ */
+export function needs80cmSection(type: WallModuleType): boolean {
+  return type !== "shelf";
+}
+
+/**
+ * Clamp a module's center Y (cm) so its full body sits within the physical upright span,
+ * on the 5cm slot grid.
+ */
+export function clampWallModuleYCmForType(
+  yCm: number,
+  type: WallModuleType,
+  params: {
+    hasDesk: boolean;
+    ceilingHeightCm: number;
+    mountMode: MountMode;
+    pillarHeightCm: PillarHeightCm;
+  }
+): number {
+  const halfH = getWallModuleHalfHeightCm(type);
+  const span = getPillarVerticalSpanCm(params);
+  const rawMin = span.bottomCm + halfH + 2;
+  const rawMax = Math.min(
+    span.topCm - halfH - 2,
+    Math.min(230, params.ceilingHeightCm - 25)
+  );
+  const minY = Math.max(params.hasDesk ? 105 : 35, Math.ceil(rawMin / 5) * 5);
+  const maxY = Math.max(minY, Math.min(Math.floor(rawMax / 5) * 5, rawMax));
+  const snapped = snap5Cm(yCm);
+  return Math.max(minY, Math.min(maxY, snapped));
+}
+
+function getMinSiblingSeparationCm(a: WallModuleType, b: WallModuleType): number {
+  const halfA = getWallModuleHalfHeightCm(a);
+  const halfB = getWallModuleHalfHeightCm(b);
+  return Math.max(20, halfA + halfB + 2);
+}
+
+/**
+ * Compute the minimum center Y for a candidate module type so its bottom clears any
+ * horizontally overlapping 27" display (including monitors raised on a monitor riser).
+ */
+export function getMonitorClearanceMinYCm(params: {
+  bayIndex: number;
+  modType: WallModuleType;
+  wallBays: WallBaySpec[];
+  placedItems: PlacedItem[];
+  hasDesk: boolean;
+}): number {
+  const { bayIndex, modType, wallBays, placedItems, hasDesk } = params;
+  if (!hasDesk) return 0;
+  const { bays } = computeBayBoundsCm(wallBays);
+  const bay = bays[bayIndex];
+  if (!bay) return 0;
+
+  const monitors = placedItems.filter(
+    (p) =>
+      p.skuId === "RND-OWN-MONITOR" &&
+      Math.abs(p.xCm - bay.centerCm) < bay.widthCm / 2 + 20
+  );
+  if (monitors.length === 0) return 0;
+
+  const risers = placedItems.filter(
+    (p) => p.skuId === "RND-RSR-120" && (p.mountZone ?? "desktop") !== "shelf"
+  );
+  let highestTopCm = 0;
+  for (const m of monitors) {
+    const onRiser =
+      (m.mountZone ?? "desktop") !== "shelf" &&
+      risers.some(
+        (r) => Math.abs(m.xCm - r.xCm) < 58 && Math.abs(m.zCm - r.zCm) < 16
+      );
+    // Screen top = surfaceY + 27cm (center) + 17.5cm (half screen height)
+    const topCm = (onRiser ? 85 : 75) + 44.5;
+    highestTopCm = Math.max(highestTopCm, topCm);
+  }
+
+  const halfH = getWallModuleHalfHeightCm(modType);
+  const physicalMin = Math.ceil(((highestTopCm + 4 + halfH) / 5)) * 5;
+  const legacyFloor =
+    modType === "drawer_cabinet" || modType === "glass_cabinet" ? 138 : 126;
+  return Math.max(legacyFloor, physicalMin);
+}
+
 export function assessWallModuleCompatibility(params: {
   mod: WallModule;
   wallBays: WallBaySpec[];
@@ -111,32 +206,26 @@ export function assessWallModuleCompatibility(params: {
     };
   }
 
-  if (mod.type === "pegboard" && bay.widthCm < 80) {
+  if (needs80cmSection(mod.type) && bay.widthCm < 80) {
     return {
       status: "incompatible",
       label: "Incompatible",
-      reason: `80×40cm steel pegboard exceeds ${bay.widthCm}cm section width.`,
+      reason: `Needs an 80cm section (this module is 80cm wide, Section ${mod.bayIndex + 1} is ${bay.widthCm}cm).`,
       connectionType,
       installationMethod,
     };
   }
 
-  // Check vertical clearance against 27" monitor below
-  const totalTrackM = wallBays.reduce((a, b) => a + b.widthCm / 100, 0);
-  let bayCenterXCm = -totalTrackM * 50;
-  for (let i = 0; i <= mod.bayIndex; i += 1) {
-    const bw = wallBays[i].widthCm;
-    bayCenterXCm += i < mod.bayIndex ? bw : bw / 2;
-  }
-  const hasMonitorOverlap = placedItems.some(
-    (p) =>
-      p.skuId === "RND-OWN-MONITOR" &&
-      Math.abs(p.xCm - bayCenterXCm) < bay.widthCm / 2 + 20
-  );
-  const minClearanceY =
-    mod.type === "drawer_cabinet" || mod.type === "glass_cabinet" ? 138 : 126;
+  // Check vertical clearance against 27" monitor below (including riser-mounted displays)
+  const minClearanceY = getMonitorClearanceMinYCm({
+    bayIndex: mod.bayIndex,
+    modType: mod.type,
+    wallBays,
+    placedItems,
+    hasDesk,
+  });
 
-  if (hasDesk && hasMonitorOverlap && mod.yCm < minClearanceY) {
+  if (minClearanceY > 0 && mod.yCm < minClearanceY) {
     return {
       status: "incompatible",
       label: "Incompatible",
@@ -146,24 +235,25 @@ export function assessWallModuleCompatibility(params: {
     };
   }
 
-  // Check vertical overlap against sibling modules in same bay
-  const minGap = mod.type === "shelf" ? 20 : 28;
+  // Check vertical overlap against sibling modules in same bay using physical half-heights
   const siblingCollision = wallModules.find(
     (other) =>
       other.id !== mod.id &&
       other.bayIndex === mod.bayIndex &&
       Math.abs(other.yCm - mod.yCm) <
-        (other.type === "shelf" && mod.type === "shelf" ? 20 : minGap)
+        getMinSiblingSeparationCm(mod.type, other.type)
   );
   if (siblingCollision) {
     return {
       status: "incompatible",
       label: "Incompatible",
-      reason: `Overlaps adjacent module in Section ${mod.bayIndex + 1} (needs vertical separation >= ${minGap}cm).`,
+      reason: `Overlaps another module in Section ${mod.bayIndex + 1} — needs at least ${getMinSiblingSeparationCm(mod.type, siblingCollision.type)}cm spacing.`,
       connectionType,
       installationMethod,
     };
   }
+
+  const totalTrackM = wallBays.reduce((a, b) => a + b.widthCm / 100, 0);
 
   if (
     totalTrackM * 100 > deskLength + 20 &&
@@ -331,6 +421,7 @@ export function evaluateStageDropTarget(params: {
   hasDesk?: boolean;
   wallWidthCm?: number;
   ceilingHeightCm?: number;
+  placedItems?: PlacedItem[];
 }): DragSnapEvaluation {
   const {
     skuId,
@@ -343,6 +434,7 @@ export function evaluateStageDropTarget(params: {
     hasDesk = true,
     wallWidthCm = 240,
     ceilingHeightCm = 260,
+    placedItems = [],
   } = params;
 
   if (skuId.startsWith("obstacle:")) {
@@ -430,36 +522,80 @@ export function evaluateStageDropTarget(params: {
     const bay = wallBays[bayIndex];
     const { bays } = computeBayBoundsCm(wallBays);
     const bayCenterXCm = bays[bayIndex]?.centerCm ?? 0;
+    const modType: WallModuleType =
+      cat.category === "overhead_shelf"
+        ? "shelf"
+        : cat.category === "cabinet_drawer"
+          ? "drawer_cabinet"
+          : cat.category === "cabinet_glass"
+            ? "glass_cabinet"
+            : "pegboard";
 
-    // 5cm vertical magnetic snap
-    const rawYCm = clampModuleYCm(Math.round((1 - normY) * ceilingHeightCm), {
-      hasDesk,
-      ceilingHeightCm,
-    });
-    const occupiedYs = wallModules
-      .filter((m) => m.bayIndex === bayIndex)
-      .map((m) => m.yCm);
-    const candidates = [rawYCm, 175, 145, 185, 120, 55, 160];
-    const yCm =
-      candidates.find(
-        (cy) =>
-          (hasDesk ? cy >= 105 : cy >= 35) &&
-          occupiedYs.every((oy) => Math.abs(oy - cy) >= 20)
-      ) ?? rawYCm;
-
-    if (cat.category === "pegboard" && bay.widthCm < 80) {
+    if (needs80cmSection(modType) && bay.widthCm < 80) {
       return {
         valid: false,
         kind: "wall_module",
         bayIndex,
         xCm: Math.round(bayCenterXCm),
         zCm: -42,
-        yCm,
+        yCm: 150,
         widthCm: 80,
         depthCm: dims.d,
         heightCm: dims.h,
-        targetLabel: `Needs 80cm · Section ${bayIndex + 1} (${bay.widthCm}cm)`,
-        reason: `80×40cm pegboard needs an 80cm section (Section ${bayIndex + 1} is ${bay.widthCm}cm).`,
+        targetLabel: `Needs 80cm · Section ${bayIndex + 1}`,
+        reason: "Needs an 80cm section",
+      };
+    }
+
+    // 5cm vertical magnetic snap with physical sibling & monitor clearance
+    const rawYCm = clampModuleYCm(Math.round((1 - normY) * ceilingHeightCm), {
+      hasDesk,
+      ceilingHeightCm,
+    });
+    const candidates = Array.from(
+      new Set([rawYCm, 145, 185, 175, 120, 165, 200, 55, 90])
+    );
+    const yCm =
+      candidates.find((cy) => {
+        const check = assessWallModuleCompatibility({
+          mod: {
+            id: "__drop_check__",
+            bayIndex,
+            type: modType,
+            yCm: cy,
+          },
+          wallBays,
+          wallModules,
+          mountMode: "wall_track",
+          placedItems,
+          deskLength,
+          hasDesk,
+        });
+        return check.status !== "incompatible";
+      }) ?? rawYCm;
+
+    const finalCheck = assessWallModuleCompatibility({
+      mod: { id: "__drop_check__", bayIndex, type: modType, yCm },
+      wallBays,
+      wallModules,
+      mountMode: "wall_track",
+      placedItems,
+      deskLength,
+      hasDesk,
+    });
+    if (finalCheck.status === "incompatible") {
+      return {
+        valid: false,
+        kind: "wall_module",
+        bayIndex,
+        xCm: Math.round(bayCenterXCm),
+        zCm: -30,
+        yCm,
+        widthCm: bay.widthCm,
+        depthCm: dims.d,
+        heightCm: dims.h,
+        targetLabel: finalCheck.reason.split(" (")[0],
+        reason: finalCheck.reason.split(" (")[0],
       };
     }
 

@@ -411,16 +411,34 @@ export function BottomComponentLibrary() {
       }
     };
 
-    const onUp = (ev: PointerEvent) => {
+    const cleanupTracking = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
+      window.removeEventListener("blur", onCancel);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        onCancel();
+      }
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      cleanupTracking();
       setDragPreview(null);
       const is3D = useDeskStore.getState().viewDimension === "3d";
       if (isDragging) {
         const rect = getStageRect();
         if (rect && isInside(ev.clientX, ev.clientY, rect)) {
           if (is3D) {
+            // Evaluate synchronously at exact release point before committing
+            setPendingDragPlacement({
+              skuId: payload.dragKey,
+              clientX: ev.clientX,
+              clientY: ev.clientY,
+            });
             dragCallbacksRef.current.commitDragSession3D();
           } else {
             dragCallbacksRef.current.handleStageDrop(
@@ -446,9 +464,7 @@ export function BottomComponentLibrary() {
     };
 
     const onCancel = () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onCancel);
+      cleanupTracking();
       setDragPreview(null);
       setPendingDragPlacement(null);
       setDragState(null);
@@ -457,6 +473,8 @@ export function BottomComponentLibrary() {
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
+    window.addEventListener("blur", onCancel);
+    window.addEventListener("keydown", onKeyDown);
   };
 
   const scrollRail = (dx: number) => {

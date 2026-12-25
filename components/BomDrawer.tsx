@@ -2,6 +2,7 @@
 
 import React from "react";
 import {
+  Check,
   ExternalLink,
   Layers,
   Minus,
@@ -208,6 +209,7 @@ export function BomDrawer() {
   const setPlacedItemPhase = useDeskStore((s) => s.setPlacedItemPhase);
   const setDeskPhase = useDeskStore((s) => s.setDeskPhase);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
+  const setActiveStep = useDeskStore((s) => s.setActiveStep);
 
   if (!bomDrawerOpen) return null;
 
@@ -228,6 +230,12 @@ export function BomDrawer() {
       setSelectedTarget({ type: "wall_module", moduleId: line.moduleIds[0] });
     } else if (line.isBaseStructure) {
       const cat = catalogItemsBySku[line.skuId];
+      if (cat?.category === "pillar") {
+        // Uprights are system-managed; jump to Mounting options in Customize step
+        setBomDrawerOpen(false);
+        setActiveStep(2);
+        return;
+      }
       setSelectedTarget({
         type: cat?.category === "desk_top" ? "desk_top" : "desk_frame",
       });
@@ -242,14 +250,14 @@ export function BomDrawer() {
   ) => {
     const item = catalogItemsBySku[line.skuId];
     if (line.moduleIds && line.moduleIds.length > 0) {
-      line.moduleIds.forEach((id) => setWallModulePhase(id, targetPhase));
+      setWallModulePhase(line.moduleIds, targetPhase);
     } else if (
       item &&
       (item.category === "desk_top" || item.category === "desk_frame")
     ) {
       setDeskPhase(targetPhase);
     } else if (line.instanceIds.length > 0) {
-      line.instanceIds.forEach((id) => setPlacedItemPhase(id, targetPhase));
+      setPlacedItemPhase(line.instanceIds, targetPhase);
     }
   };
 
@@ -343,6 +351,10 @@ export function BomDrawer() {
 
         {/* Totals + Shopify Cart Permalink Checkout + Save & Share */}
         <div className="px-6 py-4 border-t border-[#D8D2C7] bg-[#EAE6DD]/75 space-y-2.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#34483A]">
+            <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>All pillars, frames &amp; mounting hardware included</span>
+          </div>
           <div className="flex items-baseline justify-between">
             <div>
               <div className="text-[11px] font-medium text-[#282A27]">

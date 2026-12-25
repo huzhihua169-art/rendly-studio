@@ -13,6 +13,7 @@ import {
   decodeSandboxConfig,
   detectRoomCollisions,
   encodeSandboxConfig,
+  getHostSurfaceYCm,
   OBSTACLE_TEMPLATES,
   ROOM_SETUPS,
   snap5Cm,
@@ -20,6 +21,12 @@ import {
   type SerializedSandboxPayload,
 } from "@/lib/sandbox";
 import {
+  needs80cmSection,
+} from "@/lib/compatibility";
+import {
+  checkSurfacePropOverlapCm,
+  compactEmptyWallBays,
+  findAvailableModuleYInBay,
   realignShelfItemsToBays,
   type DragSession3D,
 } from "@/lib/building/snapEngine3D";
@@ -211,7 +218,9 @@ interface DeskGameStoreState {
     moduleId: string,
     finishId: WoodFinishId | MetalFinishId | "warm_white"
   ) => void;
-  setWallModulePhase: (moduleId: string, phase: BuyPhase) => void;
+  setWallModulePhase: (moduleId: string | string[], phase: BuyPhase) => void;
+  setWallModulesPhase: (moduleIds: string[], phase: BuyPhase) => void;
+  setWallModuleWidth: (moduleId: string, widthCm: 60 | 80) => boolean;
   duplicateWallModule: (moduleId: string) => void;
   removeWallModule: (moduleId: string) => void;
 
@@ -235,6 +244,7 @@ interface DeskGameStoreState {
       yCm?: number;
       mountZone?: PlacedItem["mountZone"];
       wallModuleId?: string;
+      snappedTarget?: string;
     }
   ) => string | null;
   quickAddPlacedItem: (skuId: string) => string | null;
@@ -246,7 +256,7 @@ interface DeskGameStoreState {
   ) => void;
   updatePlacedItem3D: (instanceId: string, xCm: number, zCm: number) => void;
   updatePlacedItemVariant: (instanceId: string, variantId: string) => void;
-  setPlacedItemPhase: (instanceId: string, phase: BuyPhase) => void;
+  setPlacedItemPhase: (instanceId: string | string[], phase: BuyPhase) => void;
   setPlacedItemMount: (
     instanceId: string,
     patch: { xCm?: number; zCm?: number; yCm?: number; mountZone?: PlacedItem["mountZone"]; wallModuleId?: string }
@@ -361,6 +371,158 @@ function withHistory(
     past: pushSnapshotToHistory(state.past, state),
     future: [],
   };
+}
+
+/**
+ * Realign props attached to host modules and compact specified empty section indices
+ * (or all empty sections when onlyEmptyIndices is omitted).
+ */
+function realignAndCompactBays(params: {
+  wallBays: WallBaySpec[];
+  wallModules: WallModule[];
+  placedItems: PlacedItem[];
+  oldWallBays: WallBaySpec[];
+  oldWallModules: WallModule[];
+  onlyEmptyIndices?: number[];
+  clearAllWhenNoModules?: boolean;
+}) {
+  const result = compactEmptyWallBays(params);
+  if (
+    params.clearAllWhenNoModules &&
+    result.wallModules.length === 0 &&
+    result.wallBays.length > 0
+  ) {
+    return {
+      ...result,
+      wallBays: [],
+      removedCount: result.wallBays.length,
+      removedIndices: result.wallBays.map((_, i) => i),
+    };
+  }
+  return result;
+}
+
+/**
+ * Safely relocate items whose host module was removed onto remaining shelves or desktop.
+ * Any items that truly have no surface are removed together with the host and counted.
+ */
+function relocateDetachedItems(params: {
+  placedItems: PlacedItem[];
+  removedModuleIds: Set<string>;
+  nextModules: WallModule[];
+  nextBays: WallBaySpec[];
+  hasDesk: boolean;
+  deskLength: number;
+  deskDepthCm: number;
+}): { placedItems: PlacedItem[]; droppedCount: number } {
+  const {
+    placedItems,
+    removedModuleIds,
+    nextModules,
+    nextBays,
+    hasDesk,
+    deskLength,
+    deskDepthCm,
+  } = params;
+
+  const { bays } = computeBayBoundsCm(nextBays);
+  const hosts = nextModules.filter(
+    (m) => m.type === "shelf" || m.type === "drawer_cabinet"
+  );
+  let cursor = 0;
+  let droppedCount = 0;
+  const result: PlacedItem[] = [];
+
+  for (const it of placedItems) {
+    const needsDetach =
+      (it.wallModuleId && removedModuleIds.has(it.wallModuleId)) ||
+      (it.wallModuleId &&
+        (it.mountZone === "shelf" || it.mountZone === "pegboard") &&
+        !nextModules.some((m) => m.id === it.wallModuleId));
+
+    if (!needsDetach) {
+      result.push(it);
+      continue;
+    }
+
+    const cat = catalogItemsBySku[it.skuId];
+    const wCm = cat?.dimensionsCm.w ?? 20;
+    const dCm = cat?.dimensionsCm.d ?? 18;
+
+    // Try remaining shelves first
+    let placed = false;
+    for (let k = 0; k < hosts.length * 12 && !placed; k++) {
+      const host = hosts[(cursor + k) % Math.max(1, hosts.length)];
+      if (!host || hosts.length === 0) break;
+      const bay = bays[host.bayIndex];
+      if (!bay) continue;
+      const margin = Math.max(9, wCm / 2);
+      const span = Math.max(0, bay.widthCm - margin * 2);
+      if (wCm > bay.widthCm - 4) continue;
+      const offsets = [0, -0.35, 0.35, -0.7, 0.7, -1, 1];
+      const frac = offsets[Math.floor(k / hosts.length) % offsets.length];
+      const cx = snap5Cm(bay.centerCm + (span / 2) * frac);
+      const ov = checkSurfacePropOverlapCm({
+        candidateXCm: cx,
+        candidateZCm: -28,
+        candidateWidthCm: wCm,
+        candidateDepthCm: dCm,
+        candidateSkuId: it.skuId,
+        mountZone: "shelf",
+        hostWallModuleId: host.id,
+        placedItems: result,
+      });
+      if (ov.overlaps) continue;
+      cursor += 1;
+      result.push({
+        ...it,
+        xCm: Math.max(bay.leftCm + margin, Math.min(bay.rightCm - margin, cx)),
+        mountZone: "shelf",
+        wallModuleId: host.id,
+        yCm: getHostSurfaceYCm(host),
+      });
+      placed = true;
+    }
+    if (placed) continue;
+
+    // Try desktop if present
+    if (hasDesk) {
+      for (let off = 0; off <= deskLength; off += 15) {
+        for (const sign of off === 0 ? [1] : [-1, 1]) {
+          const halfSpan = Math.max(10, deskLength / 2 - wCm / 2 - 2);
+          const cx = Math.max(-halfSpan, Math.min(halfSpan, snap5Cm(it.xCm + sign * off)));
+          const cz = Math.max(-deskDepthCm / 2 + 8, Math.min(deskDepthCm / 2 - 8, it.zCm || -15));
+          const ov = checkSurfacePropOverlapCm({
+            candidateXCm: cx,
+            candidateZCm: cz,
+            candidateWidthCm: wCm,
+            candidateDepthCm: dCm,
+            candidateSkuId: it.skuId,
+            mountZone: "desktop",
+            placedItems: result,
+          });
+          if (ov.overlaps) continue;
+          result.push({
+            ...it,
+            xCm: cx,
+            zCm: cz,
+            mountZone: "desktop",
+            wallModuleId: undefined,
+            yCm: undefined,
+          });
+          placed = true;
+          break;
+        }
+        if (placed) break;
+      }
+    }
+
+    if (!placed) {
+      droppedCount += 1;
+    }
+  }
+
+  return { placedItems: result, droppedCount };
 }
 
 export const useDeskStore = create<DeskGameStoreState>()(
@@ -566,17 +728,34 @@ export const useDeskStore = create<DeskGameStoreState>()(
         // 2. Room obstacle (new or moved)
         if (session.targetKind === "obstacle" && session.obstacleType) {
           if (session.mode === "dragging_existing" && session.draggingTargetId) {
-            get().updateObstacle(session.draggingTargetId, {
-              xCm: session.snappedXCm,
-              yCm: session.snappedYCm ?? 0,
-            });
-            set({
-              dragSession: null,
-              pendingDragPlacement: null,
-              lastPlacedTarget: {
-                id: session.draggingTargetId,
-                at: Date.now(),
-              },
+            const obsId = session.draggingTargetId;
+            playSnapSound("place");
+            set((prev) => {
+              const nextObstacles = prev.obstacles.map((o) => {
+                if (o.id !== obsId) return o;
+                const nextH = o.heightCm;
+                const maxX = Math.max(0, prev.wallWidthCm / 2 - o.widthCm / 2);
+                return {
+                  ...o,
+                  xCm: Math.max(-maxX, Math.min(maxX, session.snappedXCm)),
+                  yCm:
+                    o.type === "door"
+                      ? 0
+                      : Math.max(
+                          0,
+                          Math.min(prev.ceilingHeightCm - nextH, session.snappedYCm ?? o.yCm)
+                        ),
+                };
+              });
+              return {
+                ...withHistory(prev),
+                obstacles: nextObstacles,
+                selectedTarget: { type: "obstacle", obstacleId: obsId },
+                dragSession: null,
+                pendingDragPlacement: null,
+                lastPlacedTarget: { id: obsId, at: Date.now() },
+                statusToast: session.targetLabel ?? "Moved room opening",
+              };
             });
           } else {
             const newObsId = get().addObstacle(
@@ -595,42 +774,45 @@ export const useDeskStore = create<DeskGameStoreState>()(
 
         // 3. Wall Module (new or moved, with auto-extend / widen pillars)
         if (session.targetKind === "wall_module" && session.wallModuleType) {
-          let nextBays = state.wallBays.map((b) => ({ ...b }));
-          let nextModules = state.wallModules.map((m) => ({ ...m }));
-          let targetBayIdx = session.snappedBayIndex ?? 0;
+          // Use exact candidate bays computed during ghost preview so preview === commit
+          const candidateBays: WallBaySpec[] =
+            session.candidateWallBays && session.candidateWallBays.length > 0
+              ? session.candidateWallBays.map((b) => ({ ...b }))
+              : session.willAutoExtendBay === "left"
+                ? [
+                    { widthCm: session.snappedWidthCm === 60 ? 60 : 80 },
+                    ...state.wallBays.map((b) => ({ ...b })),
+                  ]
+                : session.willAutoExtendBay === "right"
+                  ? [
+                      ...state.wallBays.map((b) => ({ ...b })),
+                      { widthCm: session.snappedWidthCm === 60 ? 60 : 80 },
+                    ]
+                  : state.wallBays.map((b) => ({ ...b }));
 
-          if (session.willAutoExtendBay === "left") {
-            const addW: 60 | 80 = session.snappedWidthCm === 60 ? 60 : 80;
-            nextBays = [{ widthCm: addW }, ...nextBays];
-            nextModules = nextModules.map((m) => ({
-              ...m,
-              bayIndex: m.bayIndex + 1,
-            }));
-            targetBayIdx = 0;
-          } else if (session.willAutoExtendBay === "right") {
-            const addW: 60 | 80 = session.snappedWidthCm === 60 ? 60 : 80;
-            targetBayIdx = nextBays.length;
-            nextBays = [...nextBays, { widthCm: addW }];
-          } else if (
-            session.willWidenBayIndex !== null &&
-            nextBays[session.willWidenBayIndex]
-          ) {
-            nextBays[session.willWidenBayIndex] = { widthCm: 80 };
-          }
-
+          const leftShift =
+            state.wallBays.length > 0 && session.willAutoExtendBay === "left"
+              ? 1
+              : 0;
+          const targetBayIdx = Math.max(
+            0,
+            Math.min(candidateBays.length - 1, session.snappedBayIndex ?? 0)
+          );
           const targetY = session.snappedYCm ?? 150;
+
           let targetModId = session.draggingTargetId ?? "";
           let sourceOldBayIdx: number | null = null;
+          let nextModules: WallModule[];
 
           if (session.mode === "dragging_existing" && session.draggingTargetId) {
-            const existing = nextModules.find(
+            const existing = state.wallModules.find(
               (m) => m.id === session.draggingTargetId
             );
             sourceOldBayIdx = existing ? existing.bayIndex : null;
-            nextModules = nextModules.map((m) =>
+            nextModules = state.wallModules.map((m) =>
               m.id === session.draggingTargetId
                 ? { ...m, bayIndex: targetBayIdx, yCm: targetY }
-                : m
+                : { ...m, bayIndex: m.bayIndex + leftShift }
             );
           } else {
             targetModId = makeInstanceId("wm");
@@ -646,43 +828,46 @@ export const useDeskStore = create<DeskGameStoreState>()(
               isOpen: false,
               buyPhase: "phase_1",
             };
-            nextModules = [...nextModules, newMod];
+            nextModules = [
+              ...state.wallModules.map((m) => ({
+                ...m,
+                bayIndex: m.bayIndex + leftShift,
+              })),
+              newMod,
+            ];
           }
 
-          // Reclaim empty outer section(s) only if an existing module was moved out of an outer section
+          // Only reclaim a source bay that was actually vacated by this move
+          const onlyEmptyIndices: number[] = [];
           if (
             session.mode === "dragging_existing" &&
             sourceOldBayIdx !== null &&
-            sourceOldBayIdx !== targetBayIdx &&
-            nextBays.length > 1
+            nextModules.length > 0
           ) {
-            let trimmed = true;
-            while (trimmed && nextBays.length > 1) {
-              trimmed = false;
-              const rightIdx = nextBays.length - 1;
-              if (!nextModules.some((m) => m.bayIndex === rightIdx)) {
-                nextBays = nextBays.slice(0, rightIdx);
-                trimmed = true;
-                continue;
-              }
-              if (!nextModules.some((m) => m.bayIndex === 0)) {
-                nextBays = nextBays.slice(1);
-                nextModules = nextModules.map((m) => ({
-                  ...m,
-                  bayIndex: m.bayIndex - 1,
-                }));
-                targetBayIdx = Math.max(0, targetBayIdx - 1);
-                trimmed = true;
-              }
+            const mappedSourceIdx = sourceOldBayIdx + leftShift;
+            if (
+              mappedSourceIdx !== targetBayIdx &&
+              mappedSourceIdx < candidateBays.length &&
+              !nextModules.some((m) => m.bayIndex === mappedSourceIdx)
+            ) {
+              onlyEmptyIndices.push(mappedSourceIdx);
             }
           }
 
-          const realignedItems = realignShelfItemsToBays(
-            state.placedItems,
-            nextModules,
-            state.wallBays,
-            nextBays
-          );
+          const compacted = realignAndCompactBays({
+            wallBays: candidateBays,
+            wallModules: nextModules,
+            placedItems: state.placedItems,
+            oldWallBays: state.wallBays,
+            oldWallModules: state.wallModules,
+            onlyEmptyIndices,
+            clearAllWhenNoModules: true,
+          });
+
+          // Find final index of target module in compacted bays
+          const finalMod = compacted.wallModules.find((m) => m.id === targetModId);
+          const finalBayIdx = finalMod ? finalMod.bayIndex : targetBayIdx;
+          const finalY = finalMod ? finalMod.yCm : targetY;
 
           playSnapSound("place");
           const label =
@@ -691,60 +876,78 @@ export const useDeskStore = create<DeskGameStoreState>()(
               : session.wallModuleType === "pegboard"
                 ? "Steel Pegboard"
                 : session.wallModuleType === "drawer_cabinet"
-                  ? "Dual-Drawer Module"
-                  : "Sliding Glass Cabinet";
+                  ? "Dual Drawers"
+                  : "Glass Cabinet";
+          const baseToast =
+            state.wallBays.length === 0
+              ? `Added ${label} with new pillars`
+              : session.willAutoExtendBay
+                ? `Added ${label} with auto-extended pillar`
+                : session.willWidenBayIndex !== null
+                  ? `Placed ${label} · Section widened to 80cm`
+                  : session.mode === "dragging_existing"
+                    ? `Moved ${label} to Section ${finalBayIdx + 1} (${finalY}cm)`
+                    : `Placed ${label} in Section ${finalBayIdx + 1} (${finalY}cm)`;
+          const reclaimNote =
+            compacted.removedCount > 0
+              ? ` · Reclaimed ${compacted.removedCount} empty ${compacted.removedCount === 1 ? "section" : "sections"}`
+              : "";
+
           set({
             ...withHistory(state),
-            wallBays: nextBays,
-            wallModules: nextModules,
-            placedItems: realignedItems,
-            activeBayIndex: Math.max(0, Math.min(nextBays.length - 1, targetBayIdx)),
+            wallBays: compacted.wallBays,
+            wallModules: compacted.wallModules,
+            placedItems: compacted.placedItems,
+            activeBayIndex: Math.max(
+              0,
+              Math.min(compacted.wallBays.length - 1, finalBayIdx)
+            ),
             selectedTarget: { type: "wall_module", moduleId: targetModId },
             dragSession: null,
             pendingDragPlacement: null,
             lastPlacedTarget: { id: targetModId, at: Date.now() },
-            statusToast:
-              session.willAutoExtendBay
-                ? `Added ${label} with auto-extended pillar`
-                : session.willWidenBayIndex !== null
-                  ? `Placed ${label} · Section widened to 80cm`
-                  : `Placed ${label} in Section ${targetBayIdx + 1} (${targetY}cm)`,
+            statusToast: `${baseToast}${reclaimNote}`,
           });
           return true;
         }
 
         // 4. Placed Desktop / Shelf Prop or Pegboard Accessory
         const cat = catalogItemsBySku[session.sourceSkuId];
+        const isPegAccSession =
+          session.targetKind === "pegboard_accessory" ||
+          session.mountZone === "pegboard";
         if (
           session.mode === "dragging_existing" &&
           session.draggingTargetId
         ) {
+          const itemId = session.draggingTargetId;
           playSnapSound("place");
           set((prev) => ({
             ...withHistory(prev),
             placedItems: prev.placedItems.map((it) =>
-              it.instanceId === session.draggingTargetId
+              it.instanceId === itemId
                 ? {
                     ...it,
                     xCm: session.snappedXCm,
-                    zCm: session.snappedZCm,
-                    yCm: session.snappedYCm ?? undefined,
-                    mountZone: session.mountZone ?? it.mountZone,
-                    wallModuleId: session.hostWallModuleId,
+                    zCm: isPegAccSession ? it.zCm : session.snappedZCm,
+                    yCm:
+                      session.snappedYCm !== null
+                        ? session.snappedYCm
+                        : it.yCm,
+                    mountZone:
+                      session.mountZone ?? it.mountZone ?? "desktop",
+                    wallModuleId:
+                      (session.mountZone ?? it.mountZone) === "desktop"
+                        ? undefined
+                        : (session.hostWallModuleId ?? it.wallModuleId),
                     snappedTarget: session.targetLabel,
                   }
                 : it
             ),
-            selectedTarget: {
-              type: "instance",
-              instanceId: session.draggingTargetId!,
-            },
+            selectedTarget: { type: "instance", instanceId: itemId },
             dragSession: null,
             pendingDragPlacement: null,
-            lastPlacedTarget: {
-              id: session.draggingTargetId!,
-              at: Date.now(),
-            },
+            lastPlacedTarget: { id: itemId, at: Date.now() },
             statusToast: session.targetLabel ?? `Moved ${cat?.shortName ?? "item"}`,
           }));
           return true;
@@ -757,8 +960,11 @@ export const useDeskStore = create<DeskGameStoreState>()(
             session.snappedZCm,
             {
               yCm: session.snappedYCm ?? undefined,
-              mountZone: session.mountZone ?? "desktop",
+              mountZone:
+                session.mountZone ??
+                (isPegAccSession ? "pegboard" : "desktop"),
               wallModuleId: session.hostWallModuleId,
+              snappedTarget: session.targetLabel,
             }
           );
           set({
@@ -824,7 +1030,9 @@ export const useDeskStore = create<DeskGameStoreState>()(
 
       setWallWidthCm: (widthCm) =>
         set((state) => {
-          const clamped = clampWallWidthCm(widthCm);
+          const trackSpanCm = state.wallBays.reduce((a, b) => a + b.widthCm, 0);
+          const minAllowed = Math.max(120, trackSpanCm);
+          const clamped = clampWallWidthCm(Math.max(minAllowed, widthCm));
           const adjustedObstacles = state.obstacles.map((o) => {
             const maxX = Math.max(0, clamped / 2 - o.widthCm / 2);
             return {
@@ -836,22 +1044,34 @@ export const useDeskStore = create<DeskGameStoreState>()(
             ...withHistory(state, "slider:wallWidth"),
             wallWidthCm: clamped,
             obstacles: adjustedObstacles,
+            statusToast:
+              trackSpanCm > 0 && widthCm < trackSpanCm
+                ? `Wall can't be narrower than current ${trackSpanCm}cm track span`
+                : state.statusToast,
           };
         }),
 
       setCeilingHeightCm: (heightCm) =>
         set((state) => {
           const clamped = clampCeilingHeightCm(heightCm);
+          const nextModules = state.wallModules.map((m) => ({
+            ...m,
+            yCm: clampModuleYCm(m.yCm, {
+              hasDesk: state.hasDesk,
+              ceilingHeightCm: clamped,
+            }),
+          }));
           return {
             ...withHistory(state, "slider:ceilingHeight"),
             ceilingHeightCm: clamped,
-            wallModules: state.wallModules.map((m) => ({
-              ...m,
-              yCm: clampModuleYCm(m.yCm, {
-                hasDesk: state.hasDesk,
-                ceilingHeightCm: clamped,
-              }),
-            })),
+            wallModules: nextModules,
+            placedItems: realignShelfItemsToBays(
+              state.placedItems,
+              nextModules,
+              state.wallBays,
+              state.wallBays,
+              state.wallModules
+            ),
           };
         }),
 
@@ -885,17 +1105,14 @@ export const useDeskStore = create<DeskGameStoreState>()(
                   : m
               )
             : state.wallModules;
-          const modMap = new Map(adjustedModules.map((m) => [m.id, m]));
           const adjustedItems = hasLowConflict
-            ? state.placedItems.map((it) => {
-                if (!it.wallModuleId) return it;
-                const mod = modMap.get(it.wallModuleId);
-                if (!mod) return it;
-                return {
-                  ...it,
-                  yCm: mod.type === "drawer_cabinet" ? mod.yCm + 15 : mod.yCm,
-                };
-              })
+            ? realignShelfItemsToBays(
+                state.placedItems,
+                adjustedModules,
+                state.wallBays,
+                state.wallBays,
+                state.wallModules
+              )
             : state.placedItems;
 
           return {
@@ -963,6 +1180,15 @@ export const useDeskStore = create<DeskGameStoreState>()(
             deskLength: length,
             hasDesk: true,
             wallModules: adjustedModules,
+            placedItems: hasLowConflict
+              ? realignShelfItemsToBays(
+                  state.placedItems,
+                  adjustedModules,
+                  state.wallBays,
+                  state.wallBays,
+                  state.wallModules
+                )
+              : state.placedItems,
             wallWidthCm: Math.max(state.wallWidthCm, length),
             statusToast: `Desk width set to ${length}cm`,
           };
@@ -1018,21 +1244,74 @@ export const useDeskStore = create<DeskGameStoreState>()(
         })),
 
       setWallBayLayout: (bays) => {
-        playSnapSound("snap");
         set((state) => {
-          const validModules = state.wallModules.filter(
-            (m) => m.bayIndex < bays.length
-          );
           const totalCm = bays.reduce((a, b) => a + b.widthCm, 0);
+          if (totalCm > state.wallWidthCm) {
+            playSnapSound("warn");
+            return {
+              statusToast: `Layout (${totalCm}cm) exceeds ${state.wallWidthCm}cm wall width`,
+            };
+          }
+          for (const m of state.wallModules) {
+            if (m.bayIndex >= bays.length) {
+              playSnapSound("warn");
+              return {
+                statusToast: `Section ${m.bayIndex + 1} still has modules — move or remove them first`,
+              };
+            }
+            if (needs80cmSection(m.type) && bays[m.bayIndex]?.widthCm < 80) {
+              playSnapSound("warn");
+              return {
+                statusToast: `Section ${m.bayIndex + 1} must stay 80cm for its 80cm module`,
+              };
+            }
+          }
+
+          const baseCol = detectRoomCollisions({
+            obstacles: state.obstacles,
+            wallBays: state.wallBays,
+            wallModules: state.wallModules,
+            pillarHeightCm: state.pillarHeightCm,
+            mountMode: state.mountMode,
+            ceilingHeightCm: state.ceilingHeightCm,
+            hasDesk: state.hasDesk,
+            deskLength: state.deskLength,
+          });
+          const baseMsgs = new Set(baseCol.messages);
+          const nextCol = detectRoomCollisions({
+            obstacles: state.obstacles,
+            wallBays: bays,
+            wallModules: state.wallModules,
+            pillarHeightCm: state.pillarHeightCm,
+            mountMode: state.mountMode,
+            ceilingHeightCm: state.ceilingHeightCm,
+            hasDesk: state.hasDesk,
+            deskLength: state.deskLength,
+          });
+          const newMsgs = nextCol.messages.filter((m) => !baseMsgs.has(m));
+          if (newMsgs.length > 0) {
+            playSnapSound("warn");
+            return { statusToast: newMsgs[0] };
+          }
+
+          const realignedItems = realignShelfItemsToBays(
+            state.placedItems,
+            state.wallModules,
+            state.wallBays,
+            bays,
+            state.wallModules
+          );
+          playSnapSound("snap");
           return {
             ...withHistory(state),
-            wallBays: bays,
-            wallWidthCm: Math.max(state.wallWidthCm, totalCm),
-            wallModules: validModules,
+            wallBays: bays.map((b) => ({ ...b })),
+            wallModules: state.wallModules.map((m) => ({ ...m })),
+            placedItems: realignedItems,
+            activeBayIndex: Math.min(state.activeBayIndex, Math.max(0, bays.length - 1)),
             selectedTarget: null,
             statusToast:
               bays.length > 0
-                ? `Wall track layout: ${bays.map((b) => `${b.widthCm}cm`).join(" + ")}`
+                ? `Wall layout: ${bays.map((b) => `${b.widthCm}cm`).join(" + ")}`
                 : "Wall sections cleared",
           };
         });
@@ -1057,101 +1336,199 @@ export const useDeskStore = create<DeskGameStoreState>()(
         }
         if (state.wallBays.length >= 6) {
           playSnapSound("warn");
-          set({ statusToast: "Maximum 6 modular wall sections supported in studio" });
+          set({ statusToast: "Maximum 6 wall sections supported in studio" });
           return false;
         }
 
-        const nextBays = [...state.wallBays, { widthCm: chosenWidth }];
+        const nextBays = [...state.wallBays.map((b) => ({ ...b })), { widthCm: chosenWidth }];
         const realigned = realignShelfItemsToBays(
           state.placedItems,
           state.wallModules,
           state.wallBays,
-          nextBays
+          nextBays,
+          state.wallModules
         );
         playSnapSound("place");
         set({
           ...withHistory(state),
           wallBays: nextBays,
           placedItems: realigned,
+          activeBayIndex: nextBays.length - 1,
           statusToast: `Added ${chosenWidth}cm section · ${nextBays.length} ${nextBays.length === 1 ? "section" : "sections"} (${currentWidth + chosenWidth}cm span)`,
         });
         return true;
       },
 
-      removeWallBay: (bayIndex) =>
-        set((state) => {
-          if (state.wallBays.length === 0) return state;
-          const idxToRemove =
-            typeof bayIndex === "number" ? bayIndex : state.wallBays.length - 1;
-          const nextBays = state.wallBays.filter((_, idx) => idx !== idxToRemove);
-          const nextModules = state.wallModules
-            .filter((m) => m.bayIndex !== idxToRemove)
-            .map((m) =>
-              m.bayIndex > idxToRemove
-                ? { ...m, bayIndex: m.bayIndex - 1 }
-                : m
-            );
-          const remainingIds = new Set(nextModules.map((m) => m.id));
-          const realigned = realignShelfItemsToBays(
-            state.placedItems.map((it) =>
-              it.wallModuleId && !remainingIds.has(it.wallModuleId)
-                ? { ...it, wallModuleId: undefined, mountZone: "desktop", yCm: undefined }
-                : it
-            ),
-            nextModules,
-            state.wallBays,
-            nextBays
-          );
-          playSnapSound("snap");
-          return {
-            ...withHistory(state),
-            wallBays: nextBays,
-            wallModules: nextModules,
-            placedItems: realigned,
-            selectedTarget: null,
-            statusToast: `Removed Section ${idxToRemove + 1} (${nextBays.length} ${nextBays.length === 1 ? "section" : "sections"} active)`,
-          };
-        }),
+      removeWallBay: (bayIndex) => {
+        const state = get();
+        if (state.wallBays.length === 0) return;
+        const idxToRemove =
+          typeof bayIndex === "number" ? bayIndex : state.wallBays.length - 1;
+        const modsInBay = state.wallModules.filter((m) => m.bayIndex === idxToRemove);
+        if (modsInBay.length > 0) {
+          playSnapSound("warn");
+          set({
+            statusToast: `Section ${idxToRemove + 1} still has modules — remove or move them first`,
+          });
+          return;
+        }
+        const nextBays = state.wallBays.filter((_, idx) => idx !== idxToRemove);
+        const nextModules = state.wallModules.map((m) => ({
+          ...m,
+          bayIndex: m.bayIndex > idxToRemove ? m.bayIndex - 1 : m.bayIndex,
+        }));
+        const realigned = realignShelfItemsToBays(
+          state.placedItems,
+          nextModules,
+          state.wallBays,
+          nextBays,
+          state.wallModules
+        );
+        playSnapSound("snap");
+        set({
+          ...withHistory(state),
+          wallBays: nextBays,
+          wallModules: nextModules,
+          placedItems: realigned,
+          activeBayIndex: Math.min(state.activeBayIndex, Math.max(0, nextBays.length - 1)),
+          statusToast: `Removed Section ${idxToRemove + 1} (${nextBays.length} ${nextBays.length === 1 ? "section" : "sections"} active)`,
+        });
+      },
 
-      addWallModule: (bayIndex, type, explicitYCm) =>
-        set((state) => {
-          let nextBays = state.wallBays.map((b) => ({ ...b }));
-          const needs80 =
-            type === "pegboard" ||
-            type === "drawer_cabinet" ||
-            type === "glass_cabinet";
-          if (nextBays.length === 0) {
-            const firstW: 60 | 80 =
-              needs80 || state.wallWidthCm >= 80 ? 80 : 60;
-            nextBays = [{ widthCm: firstW }];
-          }
-          const targetBay = Math.min(bayIndex, nextBays.length - 1);
-          if (needs80 && nextBays[targetBay].widthCm < 80) {
-            const totalW = nextBays.reduce((a, b) => a + b.widthCm, 0);
-            if (totalW + 20 <= state.wallWidthCm) {
-              nextBays[targetBay] = { widthCm: 80 };
+      addWallModule: (bayIndex, type, explicitYCm) => {
+        const state = get();
+        const needs80 = needs80cmSection(type);
+        const label =
+          type === "shelf"
+            ? "Wall Shelf"
+            : type === "drawer_cabinet"
+              ? "Dual Drawers"
+              : type === "glass_cabinet"
+                ? "Glass Cabinet"
+                : "Steel Pegboard";
+
+        const baseCol = detectRoomCollisions({
+          obstacles: state.obstacles,
+          wallBays: state.wallBays,
+          wallModules: state.wallModules,
+          pillarHeightCm: state.pillarHeightCm,
+          mountMode: state.mountMode,
+          ceilingHeightCm: state.ceilingHeightCm,
+          hasDesk: state.hasDesk,
+          deskLength: state.deskLength,
+        });
+        const baseMsgs = new Set(baseCol.messages);
+
+        interface BayPlan {
+          bays: WallBaySpec[];
+          bayIdx: number;
+          leftShift: number;
+          note: string;
+        }
+
+        const currentTotalW = state.wallBays.reduce((a, b) => a + b.widthCm, 0);
+        const plans: BayPlan[] = [];
+
+        // 1. Preferred bay (or initial bay if wall empty)
+        if (state.wallBays.length === 0) {
+          const w: 60 | 80 = needs80 ? 80 : state.wallWidthCm >= 80 ? 80 : 60;
+          plans.push({ bays: [{ widthCm: w }], bayIdx: 0, leftShift: 0, note: "" });
+        } else {
+          const prefIdx = Math.max(
+            0,
+            Math.min(state.wallBays.length - 1, bayIndex)
+          );
+          const order = [
+            prefIdx,
+            ...state.wallBays.map((_, i) => i).filter((i) => i !== prefIdx),
+          ];
+          for (const bIdx of order) {
+            const existingW = state.wallBays[bIdx].widthCm;
+            if (existingW >= (needs80 ? 80 : 60)) {
+              plans.push({
+                bays: state.wallBays.map((b) => ({ ...b })),
+                bayIdx: bIdx,
+                leftShift: 0,
+                note: "",
+              });
+            } else if (
+              needs80 &&
+              currentTotalW + 20 <= state.wallWidthCm
+            ) {
+              const widened = state.wallBays.map((b, i) =>
+                i === bIdx ? { widthCm: 80 as const } : { ...b }
+              );
+              plans.push({
+                bays: widened,
+                bayIdx: bIdx,
+                leftShift: 0,
+                note: `Section ${bIdx + 1} widened to 80cm`,
+              });
             }
           }
-          const existingInBay = state.wallModules.filter(
-            (m) => m.bayIndex === targetBay
+
+          // 2. Auto-extend a new outer section if existing bays cannot fit cleanly
+          if (state.wallBays.length < 6) {
+            const extW: 60 | 80 = needs80 ? 80 : 60;
+            if (currentTotalW + extW <= state.wallWidthCm) {
+              plans.push({
+                bays: [...state.wallBays.map((b) => ({ ...b })), { widthCm: extW }],
+                bayIdx: state.wallBays.length,
+                leftShift: 0,
+                note: `Added new ${extW}cm section`,
+              });
+              plans.push({
+                bays: [{ widthCm: extW }, ...state.wallBays.map((b) => ({ ...b }))],
+                bayIdx: 0,
+                leftShift: 1,
+                note: `Added new ${extW}cm section`,
+              });
+            }
+          }
+        }
+
+        for (const plan of plans) {
+          const nextBays = plan.bays;
+          const bIdx = plan.bayIdx;
+          const nextModulesBase = state.wallModules.map((m) => ({
+            ...m,
+            bayIndex: m.bayIndex + plan.leftShift,
+          }));
+          const nextCol = detectRoomCollisions({
+            obstacles: state.obstacles,
+            wallBays: nextBays,
+            wallModules: nextModulesBase,
+            pillarHeightCm: state.pillarHeightCm,
+            mountMode: state.mountMode,
+            ceilingHeightCm: state.ceilingHeightCm,
+            hasDesk: state.hasDesk,
+            deskLength: state.deskLength,
+          });
+          // Reject plans that introduce new structural/upright collisions (module's own Y checked below)
+          const newStructuralMsgs = nextCol.messages.filter(
+            (msg) => !baseMsgs.has(msg)
           );
-          const occupiedYs = existingInBay.map((m) => m.yCm);
-          const candidates = state.hasDesk
-            ? [145, 185, 120, 165, 200]
-            : [55, 120, 165, 195, 90];
-          const chosenY =
-            typeof explicitYCm === "number"
-              ? clampModuleYCm(explicitYCm, {
-                  hasDesk: state.hasDesk,
-                  ceilingHeightCm: state.ceilingHeightCm,
-                })
-              : (candidates.find((cy) =>
-                  occupiedYs.every((oy) => Math.abs(oy - cy) >= 24)
-                ) ?? 150);
+          if (newStructuralMsgs.length > 0) continue;
+
+          const chosenY = findAvailableModuleYInBay({
+            type,
+            bayIndex: bIdx,
+            wallBays: nextBays,
+            wallModules: nextModulesBase,
+            obstacles: state.obstacles,
+            placedItems: state.placedItems,
+            hasDesk: state.hasDesk,
+            deskLength: state.deskLength,
+            ceilingHeightCm: state.ceilingHeightCm,
+            mountMode: state.mountMode,
+            pillarHeightCm: state.pillarHeightCm,
+            preferredY: explicitYCm,
+          });
+          if (chosenY === null) continue;
 
           const newMod: WallModule = {
             id: makeInstanceId("wm"),
-            bayIndex: targetBay,
+            bayIndex: bIdx,
             type,
             yCm: chosenY,
             finishId:
@@ -1159,45 +1536,37 @@ export const useDeskStore = create<DeskGameStoreState>()(
             isOpen: false,
             buyPhase: "phase_1",
           };
-          const nextModules = [...state.wallModules, newMod];
-          const collision = detectRoomCollisions({
-            obstacles: state.obstacles,
-            wallBays: nextBays,
-            wallModules: nextModules,
-            pillarHeightCm: state.pillarHeightCm,
-            mountMode: state.mountMode,
-            ceilingHeightCm: state.ceilingHeightCm,
-            hasDesk: state.hasDesk,
-            deskLength: state.deskLength,
-          });
-          playSnapSound(collision.collidingModuleIds.includes(newMod.id) ? "warn" : "place");
-
-          const label =
-            type === "shelf"
-              ? "Wall Shelf"
-              : type === "drawer_cabinet"
-                ? "Dual-Drawer Module"
-                : type === "glass_cabinet"
-                  ? "Sliding Glass Cabinet"
-                  : "Magnetic Steel Pegboard";
+          const nextModules = [...nextModulesBase, newMod];
           const realignedItems = realignShelfItemsToBays(
             state.placedItems,
             nextModules,
             state.wallBays,
-            nextBays
+            nextBays,
+            state.wallModules
           );
-          return {
+          playSnapSound("place");
+          set({
             ...withHistory(state),
             wallBays: nextBays,
             wallModules: nextModules,
             placedItems: realignedItems,
+            activeBayIndex: bIdx,
             selectedTarget: { type: "wall_module", moduleId: newMod.id },
             lastPlacedTarget: { id: newMod.id, at: Date.now() },
-            statusToast: collision.collidingModuleIds.includes(newMod.id)
-              ? `Added ${label} · Overlaps obstacle in Section ${targetBay + 1}`
-              : `Added ${label} to Section ${targetBay + 1} (${chosenY}cm)`,
-          };
-        }),
+            statusToast: plan.note
+              ? `Added ${label} to Section ${bIdx + 1} · ${plan.note}`
+              : `Added ${label} to Section ${bIdx + 1} (${chosenY}cm)`,
+          });
+          return;
+        }
+
+        playSnapSound("warn");
+        set({
+          statusToast: needs80
+            ? "Needs an 80cm section — widen wall or move modules first"
+            : "No free space on this wall — move modules or widen wall",
+        });
+      },
 
       moveWallModuleY: (moduleId, deltaCm) =>
         set((state) => {
@@ -1212,15 +1581,13 @@ export const useDeskStore = create<DeskGameStoreState>()(
                 }
               : m
           );
-          const nextItems = state.placedItems.map((it) => {
-            if (it.wallModuleId !== moduleId) return it;
-            const mod = nextModules.find((m) => m.id === moduleId);
-            if (!mod) return it;
-            return {
-              ...it,
-              yCm: mod.type === "drawer_cabinet" ? mod.yCm + 15 : mod.yCm,
-            };
-          });
+          const nextItems = realignShelfItemsToBays(
+            state.placedItems,
+            nextModules,
+            state.wallBays,
+            state.wallBays,
+            state.wallModules
+          );
           const collision = detectRoomCollisions({
             obstacles: state.obstacles,
             wallBays: state.wallBays,
@@ -1241,28 +1608,31 @@ export const useDeskStore = create<DeskGameStoreState>()(
 
       setWallModulePos: (moduleId, bayIndex, yCm) =>
         set((state) => {
+          if (state.wallBays.length === 0) return state;
+          const targetMod = state.wallModules.find((m) => m.id === moduleId);
+          if (!targetMod) return state;
           const clampedBay = Math.max(
             0,
             Math.min(state.wallBays.length - 1, bayIndex)
           );
+          if (needs80cmSection(targetMod.type) && state.wallBays[clampedBay].widthCm < 80) {
+            playSnapSound("warn");
+            return { statusToast: "Needs an 80cm section" };
+          }
           const snappedY = clampModuleYCm(yCm, {
             hasDesk: state.hasDesk,
             ceilingHeightCm: state.ceilingHeightCm,
           });
-          const { bays } = computeBayBoundsCm(state.wallBays);
-          const targetBay = bays[clampedBay];
           const nextModules = state.wallModules.map((m) =>
             m.id === moduleId ? { ...m, bayIndex: clampedBay, yCm: snappedY } : m
           );
-          const nextItems = state.placedItems.map((it) => {
-            if (it.wallModuleId !== moduleId || !targetBay) return it;
-            const mod = nextModules.find((m) => m.id === moduleId);
-            return {
-              ...it,
-              xCm: Math.max(targetBay.leftCm + 12, Math.min(targetBay.rightCm - 12, it.xCm)),
-              yCm: mod?.type === "drawer_cabinet" ? snappedY + 15 : snappedY,
-            };
-          });
+          const nextItems = realignShelfItemsToBays(
+            state.placedItems,
+            nextModules,
+            state.wallBays,
+            state.wallBays,
+            state.wallModules
+          );
           const collision = detectRoomCollisions({
             obstacles: state.obstacles,
             wallBays: state.wallBays,
@@ -1303,11 +1673,12 @@ export const useDeskStore = create<DeskGameStoreState>()(
       },
 
       setWallModulePhase: (moduleId, phase) => {
+        const ids = new Set(Array.isArray(moduleId) ? moduleId : [moduleId]);
         playSnapSound("snap");
         set((state) => ({
           ...withHistory(state),
           wallModules: state.wallModules.map((m) =>
-            m.id === moduleId ? { ...m, buyPhase: phase } : m
+            ids.has(m.id) ? { ...m, buyPhase: phase } : m
           ),
           statusToast:
             phase === "phase_2"
@@ -1316,51 +1687,317 @@ export const useDeskStore = create<DeskGameStoreState>()(
         }));
       },
 
-      duplicateWallModule: (moduleId) =>
-        set((state) => {
-          const src = state.wallModules.find((m) => m.id === moduleId);
-          if (!src) return state;
-          const nextBay =
-            src.bayIndex + 1 < state.wallBays.length ? src.bayIndex + 1 : src.bayIndex;
-          const nextY = clampModuleYCm(
-            nextBay === src.bayIndex ? src.yCm + 30 : src.yCm,
-            {
-              hasDesk: state.hasDesk,
-              ceilingHeightCm: state.ceilingHeightCm,
-            }
-          );
+      setWallModulesPhase: (moduleIds, phase) => {
+        if (moduleIds.length === 0) return;
+        get().setWallModulePhase(moduleIds, phase);
+      },
+
+      setWallModuleWidth: (moduleId, widthCm) => {
+        const state = get();
+        const mod = state.wallModules.find((m) => m.id === moduleId);
+        if (!mod || mod.type !== "shelf") return false;
+        const bay = state.wallBays[mod.bayIndex];
+        if (!bay || bay.widthCm === widthCm) return false;
+
+        const nextBays = state.wallBays.map((b, i) =>
+          i === mod.bayIndex ? { widthCm } : { ...b }
+        );
+        const totalW = nextBays.reduce((a, b) => a + b.widthCm, 0);
+        if (totalW > state.wallWidthCm) {
+          playSnapSound("warn");
+          set({
+            statusToast: `Needs ${totalW}cm+ wall width to fit this ${widthCm}cm shelf`,
+          });
+          return false;
+        }
+        if (
+          widthCm === 60 &&
+          state.wallModules.some(
+            (m) => m.bayIndex === mod.bayIndex && needs80cmSection(m.type)
+          )
+        ) {
+          playSnapSound("warn");
+          set({
+            statusToast: "Section has an 80cm module and must stay 80cm wide",
+          });
+          return false;
+        }
+
+        // Check module Y still passes monitor clearance at this width; if not, adjust to nearest valid Y
+        let targetY = mod.yCm;
+        const yCheck = findAvailableModuleYInBay({
+          type: "shelf",
+          bayIndex: mod.bayIndex,
+          wallBays: nextBays,
+          wallModules: state.wallModules.map((m) =>
+            m.id === moduleId ? { ...m, bayIndex: mod.bayIndex } : m
+          ),
+          obstacles: state.obstacles,
+          placedItems: state.placedItems,
+          hasDesk: state.hasDesk,
+          deskLength: state.deskLength,
+          ceilingHeightCm: state.ceilingHeightCm,
+          mountMode: state.mountMode,
+          pillarHeightCm: state.pillarHeightCm,
+          preferredY: mod.yCm,
+          ignoreModuleId: moduleId,
+        });
+        if (yCheck === null) {
+          playSnapSound("warn");
+          set({ statusToast: `Cannot resize Section ${mod.bayIndex + 1} without overlapping` });
+          return false;
+        }
+        targetY = yCheck;
+
+        const nextModules = state.wallModules.map((m) =>
+          m.id === moduleId ? { ...m, yCm: targetY } : m
+        );
+        const baseCol = detectRoomCollisions({
+          obstacles: state.obstacles,
+          wallBays: state.wallBays,
+          wallModules: state.wallModules,
+          pillarHeightCm: state.pillarHeightCm,
+          mountMode: state.mountMode,
+          ceilingHeightCm: state.ceilingHeightCm,
+          hasDesk: state.hasDesk,
+          deskLength: state.deskLength,
+        });
+        const baseMsgs = new Set(baseCol.messages);
+        const nextCol = detectRoomCollisions({
+          obstacles: state.obstacles,
+          wallBays: nextBays,
+          wallModules: nextModules,
+          pillarHeightCm: state.pillarHeightCm,
+          mountMode: state.mountMode,
+          ceilingHeightCm: state.ceilingHeightCm,
+          hasDesk: state.hasDesk,
+          deskLength: state.deskLength,
+        });
+        const newMsgs = nextCol.messages.filter((m) => !baseMsgs.has(m));
+        if (newMsgs.length > 0) {
+          playSnapSound("warn");
+          set({ statusToast: newMsgs[0] });
+          return false;
+        }
+
+        const realigned = realignShelfItemsToBays(
+          state.placedItems,
+          nextModules,
+          state.wallBays,
+          nextBays,
+          state.wallModules
+        );
+        playSnapSound("place");
+        set({
+          ...withHistory(state),
+          wallBays: nextBays,
+          wallModules: nextModules,
+          placedItems: realigned,
+          statusToast: `Shelf width set to ${widthCm}cm (auto-updated SKU & pillars)`,
+        });
+        return true;
+      },
+
+      duplicateWallModule: (moduleId) => {
+        const state = get();
+        const src = state.wallModules.find((m) => m.id === moduleId);
+        if (!src) return;
+        const needs80 = needs80cmSection(src.type);
+        const label =
+          src.type === "shelf"
+            ? "Wall Shelf"
+            : src.type === "drawer_cabinet"
+              ? "Dual Drawers"
+              : src.type === "glass_cabinet"
+                ? "Glass Cabinet"
+                : "Steel Pegboard";
+
+        // Candidate bay indices ordered by proximity: adjacent right, adjacent left, self, others
+        const bayOrder: number[] = [];
+        const pushIdx = (i: number) => {
+          if (i >= 0 && i < state.wallBays.length && !bayOrder.includes(i)) {
+            bayOrder.push(i);
+          }
+        };
+        pushIdx(src.bayIndex + 1);
+        pushIdx(src.bayIndex - 1);
+        pushIdx(src.bayIndex);
+        state.wallBays.forEach((_, i) => pushIdx(i));
+
+        for (const bIdx of bayOrder) {
+          const bayW = state.wallBays[bIdx].widthCm;
+          if (needs80 && bayW < 80) continue;
+          const y = findAvailableModuleYInBay({
+            type: src.type,
+            bayIndex: bIdx,
+            wallBays: state.wallBays,
+            wallModules: state.wallModules,
+            obstacles: state.obstacles,
+            placedItems: state.placedItems,
+            hasDesk: state.hasDesk,
+            deskLength: state.deskLength,
+            ceilingHeightCm: state.ceilingHeightCm,
+            mountMode: state.mountMode,
+            pillarHeightCm: state.pillarHeightCm,
+            preferredY: bIdx === src.bayIndex ? src.yCm + 35 : src.yCm,
+          });
+          if (y === null) continue;
+
           const dup: WallModule = {
             ...src,
             id: makeInstanceId("wm"),
-            bayIndex: nextBay,
-            yCm: nextY,
+            bayIndex: bIdx,
+            yCm: y,
           };
           playSnapSound("place");
-          return {
+          set({
             ...withHistory(state),
             wallModules: [...state.wallModules, dup],
+            activeBayIndex: bIdx,
             selectedTarget: { type: "wall_module", moduleId: dup.id },
             lastPlacedTarget: { id: dup.id, at: Date.now() },
-            statusToast: `Duplicated ${src.type.replace("_", " ")} to Section ${nextBay + 1}`,
+            statusToast: `Duplicated ${label} to Section ${bIdx + 1} (${y}cm)`,
+          });
+          return;
+        }
+
+        // Fallback: auto-extend a new outer section if width allows
+        const extW: 60 | 80 = needs80 ? 80 : state.wallBays[src.bayIndex]?.widthCm ?? 60;
+        const totalW = state.wallBays.reduce((a, b) => a + b.widthCm, 0);
+        if (state.wallBays.length < 6 && totalW + extW <= state.wallWidthCm) {
+          const nextBays: WallBaySpec[] = [
+            ...state.wallBays.map((b) => ({ ...b })),
+            { widthCm: extW },
+          ];
+          const bIdx = nextBays.length - 1;
+          const y =
+            findAvailableModuleYInBay({
+              type: src.type,
+              bayIndex: bIdx,
+              wallBays: nextBays,
+              wallModules: state.wallModules,
+              obstacles: state.obstacles,
+              placedItems: state.placedItems,
+              hasDesk: state.hasDesk,
+              deskLength: state.deskLength,
+              ceilingHeightCm: state.ceilingHeightCm,
+              mountMode: state.mountMode,
+              pillarHeightCm: state.pillarHeightCm,
+              preferredY: src.yCm,
+            }) ?? clampModuleYCm(src.yCm, { hasDesk: state.hasDesk, ceilingHeightCm: state.ceilingHeightCm });
+          const dup: WallModule = {
+            ...src,
+            id: makeInstanceId("wm"),
+            bayIndex: bIdx,
+            yCm: y,
           };
-        }),
+          playSnapSound("place");
+          set({
+            ...withHistory(state),
+            wallBays: nextBays,
+            wallModules: [...state.wallModules, dup],
+            activeBayIndex: bIdx,
+            selectedTarget: { type: "wall_module", moduleId: dup.id },
+            lastPlacedTarget: { id: dup.id, at: Date.now() },
+            statusToast: `Duplicated ${label} with new ${extW}cm section & pillar`,
+          });
+          return;
+        }
+
+        playSnapSound("warn");
+        set({
+          statusToast: needs80
+            ? "No free 80cm spot — widen wall or move modules first"
+            : "No free spot to duplicate — adjust heights first",
+        });
+      },
 
       removeWallModule: (moduleId) =>
         set((state) => {
+          const target = state.wallModules.find((m) => m.id === moduleId);
+          if (!target) return state;
           playSnapSound("snap");
+
+          const removedSet = new Set([moduleId]);
+          const rawNextModules = state.wallModules.filter((m) => m.id !== moduleId);
+
+          // Reclaim end sections that became empty (and all bays if no wall modules remain)
+          const emptyEndIndices: number[] = [];
+          if (rawNextModules.length > 0) {
+            const lastIdx = state.wallBays.length - 1;
+            if (
+              state.wallBays.length > 0 &&
+              !rawNextModules.some((m) => m.bayIndex === lastIdx)
+            ) {
+              emptyEndIndices.push(lastIdx);
+            }
+            if (
+              state.wallBays.length > 1 &&
+              !rawNextModules.some((m) => m.bayIndex === 0)
+            ) {
+              emptyEndIndices.push(0);
+            }
+          }
+
+          // First relocate detached props relative to un-compacted bays, then compact & realign
+          const detached = relocateDetachedItems({
+            placedItems: state.placedItems,
+            removedModuleIds: removedSet,
+            nextModules: rawNextModules,
+            nextBays: state.wallBays,
+            hasDesk: state.hasDesk,
+            deskLength: state.deskLength,
+            deskDepthCm: state.deskDepthCm,
+          });
+
+          const compacted = realignAndCompactBays({
+            wallBays: state.wallBays,
+            wallModules: rawNextModules,
+            placedItems: detached.placedItems,
+            oldWallBays: state.wallBays,
+            oldWallModules: state.wallModules,
+            onlyEmptyIndices: emptyEndIndices,
+            clearAllWhenNoModules: true,
+          });
+
+          // If detachment placed items onto a shelf host, ensure final Y follows compacted host
+          const finalItems = realignShelfItemsToBays(
+            compacted.placedItems,
+            compacted.wallModules,
+            compacted.wallBays,
+            compacted.wallBays,
+            compacted.wallModules
+          );
+
+          const label =
+            target.type === "shelf"
+              ? "Wall Shelf"
+              : target.type === "drawer_cabinet"
+                ? "Dual Drawers"
+                : target.type === "glass_cabinet"
+                  ? "Glass Cabinet"
+                  : "Steel Pegboard";
+
           return {
             ...withHistory(state),
-            wallModules: state.wallModules.filter((m) => m.id !== moduleId),
-            placedItems: state.placedItems.map((it) =>
-              it.wallModuleId === moduleId
-                ? { ...it, wallModuleId: undefined, mountZone: "desktop", yCm: undefined }
-                : it
+            wallBays: compacted.wallBays,
+            wallModules: compacted.wallModules,
+            placedItems: finalItems,
+            activeBayIndex: Math.min(
+              state.activeBayIndex,
+              Math.max(0, compacted.wallBays.length - 1)
             ),
             selectedTarget:
               state.selectedTarget?.type === "wall_module" &&
               state.selectedTarget.moduleId === moduleId
                 ? null
                 : state.selectedTarget,
+            statusToast:
+              compacted.removedCount > 0
+                ? `Removed ${label} · Reclaimed ${compacted.removedCount} empty ${compacted.removedCount === 1 ? "section" : "sections"} & pillars`
+                : detached.droppedCount > 0
+                  ? `Removed ${label} and ${detached.droppedCount} attached ${detached.droppedCount === 1 ? "item" : "items"}`
+                  : `Removed ${label}`,
           };
         }),
 
@@ -1506,7 +2143,10 @@ export const useDeskStore = create<DeskGameStoreState>()(
           instanceId,
           skuId,
           variantId: item.defaultVariantId,
-          x: snapped.x,
+          x:
+            typeof overrideXCm === "number"
+              ? Math.max(2, Math.min(98, 50 + (xCm / Math.max(120, state.deskLength)) * 70))
+              : snapped.x,
           y: snapped.y,
           xCm,
           zCm: typeof overrideZCm === "number" ? overrideZCm : defaultZ,
@@ -1522,7 +2162,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
           buyPhase: "phase_1",
           zIndex,
           scale: 1,
-          snappedTarget: snapped.snappedTarget,
+          snappedTarget: extra?.snappedTarget ?? snapped.snappedTarget,
         };
         playSnapSound("place");
         set({
@@ -1631,6 +2271,50 @@ export const useDeskStore = create<DeskGameStoreState>()(
           return null;
         }
 
+        if (isPegAcc) {
+          // Place pegboard accessories onto a real pegboard surface (never floating on bare wall)
+          const pegHosts = state.wallModules.filter((m) => m.type === "pegboard");
+          if (pegHosts.length === 0) {
+            playSnapSound("warn");
+            set({ statusToast: "Add a Steel Pegboard first for pegboard hooks & bins" });
+            return null;
+          }
+          const { bays } = computeBayBoundsCm(state.wallBays);
+          for (let attempt = 0; attempt < pegHosts.length; attempt++) {
+            const host = pegHosts[(state.activeBayIndex + attempt) % pegHosts.length];
+            const bay = bays[host.bayIndex];
+            if (!bay) continue;
+            const offsets = [-20, 20, -10, 10, 0, 30, -30];
+            for (const off of offsets) {
+              const cx = snap5Cm(bay.centerCm + off);
+              const cy = snap5Cm(
+                Math.max(host.yCm - 15, Math.min(host.yCm + 15, host.yCm - 5))
+              );
+              const overlapsPeg = state.placedItems.some((p) => {
+                if ((p.mountZone ?? "desktop") !== "pegboard") return false;
+                if (p.wallModuleId && p.wallModuleId !== host.id) return false;
+                const pc = catalogItemsBySku[p.skuId];
+                return (
+                  Math.abs(p.xCm - cx) <
+                    ((pc?.dimensionsCm.w ?? 10) + item.dimensionsCm.w) / 2 - 2 &&
+                  Math.abs((p.yCm ?? host.yCm) - cy) <
+                    ((pc?.dimensionsCm.h ?? 10) + item.dimensionsCm.h) / 2 - 2
+                );
+              });
+              if (overlapsPeg) continue;
+              return get().addPlacedItemAt(skuId, 50, 40, cx, -34, {
+                yCm: cy,
+                mountZone: "pegboard",
+                wallModuleId: host.id,
+                snappedTarget: `Snapped to Pegboard (Section ${host.bayIndex + 1})`,
+              });
+            }
+          }
+          playSnapSound("warn");
+          set({ statusToast: "Pegboard is full — remove a hook first" });
+          return null;
+        }
+
         const snapped = getSmartClickPlacement(
           skuId,
           deskSpanToLegacyWidth(state.deskLength),
@@ -1726,11 +2410,12 @@ export const useDeskStore = create<DeskGameStoreState>()(
       },
 
       setPlacedItemPhase: (instanceId, phase) => {
+        const ids = new Set(Array.isArray(instanceId) ? instanceId : [instanceId]);
         playSnapSound("snap");
         set((state) => ({
           ...withHistory(state),
           placedItems: state.placedItems.map((p) =>
-            p.instanceId === instanceId ? { ...p, buyPhase: phase } : p
+            ids.has(p.instanceId) ? { ...p, buyPhase: phase } : p
           ),
           statusToast:
             phase === "phase_2"
@@ -1760,25 +2445,129 @@ export const useDeskStore = create<DeskGameStoreState>()(
         const state = get();
         const src = state.placedItems.find((p) => p.instanceId === instanceId);
         if (!src) return;
-        const copyId = makeInstanceId(src.skuId);
-        const nextZ = state.nextZIndex + 1;
-        const copyItem: PlacedItem = {
-          ...src,
-          instanceId: copyId,
-          xCm: snap5Cm(Math.min(Math.round(state.deskLength * 0.4), src.xCm + 15)),
-          zIndex: nextZ,
-          snappedTarget: "Duplicated module",
-        };
-        playSnapSound("place");
-        set({
-          ...withHistory(state),
-          placedItems: [...state.placedItems, copyItem],
-          nextZIndex: nextZ,
-          selectedTarget: { type: "instance", instanceId: copyId },
-          lastDroppedInstanceId: copyId,
-          lastPlacedTarget: { id: copyId, at: Date.now() },
-          statusToast: "Duplicated selected item",
-        });
+        const cat = catalogItemsBySku[src.skuId];
+        const wCm = cat?.dimensionsCm.w ?? 20;
+        const dCm = cat?.dimensionsCm.d ?? 18;
+        const zone = src.mountZone ?? "desktop";
+
+        if (zone === "pegboard") {
+          const host =
+            (src.wallModuleId
+              ? state.wallModules.find((m) => m.id === src.wallModuleId)
+              : undefined) ?? state.wallModules.find((m) => m.type === "pegboard");
+          const bay = host ? computeBayBoundsCm(state.wallBays).bays[host.bayIndex] : undefined;
+          if (host && bay) {
+            for (let off = 15; off <= 70; off += 10) {
+              for (const sign of [1, -1]) {
+                const cx = snap5Cm(Math.max(bay.leftCm + 8, Math.min(bay.rightCm - 8, src.xCm + sign * off)));
+                const overlaps = state.placedItems.some((p) => {
+                  if (p.instanceId === src.instanceId) return false;
+                  if ((p.mountZone ?? "desktop") !== "pegboard") return false;
+                  if (p.wallModuleId && p.wallModuleId !== host.id) return false;
+                  const pc = catalogItemsBySku[p.skuId];
+                  return (
+                    Math.abs(p.xCm - cx) < ((pc?.dimensionsCm.w ?? 10) + wCm) / 2 - 2 &&
+                    Math.abs((p.yCm ?? host.yCm) - (src.yCm ?? host.yCm)) <
+                      ((pc?.dimensionsCm.h ?? 10) + (cat?.dimensionsCm.h ?? 10)) / 2 - 2
+                  );
+                });
+                if (overlaps) continue;
+                const copyId = makeInstanceId(src.skuId);
+                const nextZ = state.nextZIndex + 1;
+                playSnapSound("place");
+                set({
+                  ...withHistory(state),
+                  placedItems: [
+                    ...state.placedItems,
+                    {
+                      ...src,
+                      instanceId: copyId,
+                      xCm: cx,
+                      wallModuleId: host.id,
+                      zIndex: nextZ,
+                      snappedTarget: "Duplicated on pegboard",
+                    },
+                  ],
+                  nextZIndex: nextZ,
+                  selectedTarget: { type: "instance", instanceId: copyId },
+                  lastDroppedInstanceId: copyId,
+                  lastPlacedTarget: { id: copyId, at: Date.now() },
+                  statusToast: "Duplicated item on pegboard",
+                });
+                return;
+              }
+            }
+          }
+          playSnapSound("warn");
+          set({ statusToast: "No free space nearby on the pegboard" });
+          return;
+        }
+
+        const hostMod =
+          zone === "shelf" && src.wallModuleId
+            ? state.wallModules.find((m) => m.id === src.wallModuleId)
+            : undefined;
+        const hostBay =
+          hostMod !== undefined
+            ? computeBayBoundsCm(state.wallBays).bays[hostMod.bayIndex]
+            : undefined;
+
+        const minX = hostBay
+          ? hostBay.leftCm + wCm / 2
+          : -state.deskLength / 2 + wCm / 2;
+        const maxX = hostBay
+          ? hostBay.rightCm - wCm / 2
+          : state.deskLength / 2 - wCm / 2;
+
+        for (let off = 15; off <= state.deskLength; off += 10) {
+          for (const sign of [1, -1]) {
+            const rawX = src.xCm + sign * off;
+            if (rawX < minX - 1 || rawX > maxX + 1) continue;
+            const cx = snap5Cm(Math.max(minX, Math.min(maxX, rawX)));
+            const cz = hostBay
+              ? -28
+              : Math.max(-state.deskDepthCm / 2 + dCm / 2, Math.min(state.deskDepthCm / 2 - dCm / 2, src.zCm));
+            const ov = checkSurfacePropOverlapCm({
+              candidateXCm: cx,
+              candidateZCm: cz,
+              candidateWidthCm: wCm,
+              candidateDepthCm: dCm,
+              candidateSkuId: src.skuId,
+              mountZone: zone === "shelf" ? "shelf" : "desktop",
+              hostWallModuleId: hostMod?.id,
+              placedItems: state.placedItems,
+            });
+            if (ov.overlaps) continue;
+
+            const copyId = makeInstanceId(src.skuId);
+            const nextZ = state.nextZIndex + 1;
+            playSnapSound("place");
+            set({
+              ...withHistory(state),
+              placedItems: [
+                ...state.placedItems,
+                {
+                  ...src,
+                  instanceId: copyId,
+                  xCm: cx,
+                  zCm: cz,
+                  yCm: hostMod ? getHostSurfaceYCm(hostMod) : src.yCm,
+                  zIndex: nextZ,
+                  snappedTarget: "Duplicated module",
+                },
+              ],
+              nextZIndex: nextZ,
+              selectedTarget: { type: "instance", instanceId: copyId },
+              lastDroppedInstanceId: copyId,
+              lastPlacedTarget: { id: copyId, at: Date.now() },
+              statusToast: "Duplicated selected item",
+            });
+            return;
+          }
+        }
+
+        playSnapSound("warn");
+        set({ statusToast: `Surface is full — no free spot to duplicate ${cat?.shortName ?? "item"}` });
       },
 
       removePlacedItem: (instanceId) =>
@@ -1855,12 +2644,13 @@ export const useDeskStore = create<DeskGameStoreState>()(
         playSnapSound("snap");
         set((state) => ({
           ...withHistory(state),
+          wallBays: [],
           wallModules: [],
           placedItems: [],
           obstacles: [],
           selectedTarget: null,
           lastDroppedInstanceId: null,
-          statusToast: "Cleared setup — pick modules from the bottom library",
+          statusToast: "Cleared wall setup — pillars removed from cart too",
         }));
       },
 
@@ -1895,7 +2685,8 @@ export const useDeskStore = create<DeskGameStoreState>()(
         try {
           const parsed = JSON.parse(raw) as Partial<DeskGameStoreState>;
           if (!parsed || typeof parsed.deskLength !== "number") return false;
-          set({
+          set((state) => ({
+            ...withHistory(state),
             roomSetupId: parsed.roomSetupId ?? "gaming_work",
             activeCreatorPresetId: parsed.roomSetupId ?? "gaming_work",
             wallWidthCm:
@@ -1923,8 +2714,10 @@ export const useDeskStore = create<DeskGameStoreState>()(
             obstacles: Array.isArray(parsed.obstacles) ? parsed.obstacles : [],
             roomPresetId: parsed.roomPresetId ?? "limewash",
             selectedTarget: null,
+            dragSession: null,
+            pendingDragPlacement: null,
             statusToast: "Imported saved configuration",
-          });
+          }));
           return true;
         } catch {
           return false;
@@ -2040,6 +2833,10 @@ export const useDeskStore = create<DeskGameStoreState>()(
             heightCm: o.h,
           })),
           selectedTarget: null,
+          past: [],
+          future: [],
+          dragSession: null,
+          pendingDragPlacement: null,
           statusToast: "Restored shared studio setup from link",
         });
         return true;
@@ -2216,7 +3013,7 @@ export function computeBomSummary(state: {
   // Wall track pillars: belong to Phase 1 unless ALL wall modules are deferred to Phase 2
   const bays = state.wallBays ?? [];
   const mods = state.wallModules ?? [];
-  if (bays.length > 0) {
+  if (bays.length > 0 && mods.length > 0) {
     const pilItem = catalogItemsBySku["RND-PIL-SLIM"];
     if (pilItem) {
       const v =
