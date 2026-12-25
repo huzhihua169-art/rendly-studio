@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, DoorOpen, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, DoorOpen, RotateCw, Trash2, X } from "lucide-react";
 import { catalogItemsBySku } from "@/lib/catalog";
 import { useDeskStore } from "@/store/useDeskStore";
 import type { DeskSpanCm } from "@/lib/supply-chain";
@@ -44,6 +44,7 @@ export function FloatingModuleInspector() {
 
   const updatePlacedItemVariant = useDeskStore((s) => s.updatePlacedItemVariant);
   const setPlacedItemMount = useDeskStore((s) => s.setPlacedItemMount);
+  const rotatePlacedItem = useDeskStore((s) => s.rotatePlacedItem);
   const duplicatePlacedItem = useDeskStore((s) => s.duplicatePlacedItem);
   const removePlacedItem = useDeskStore((s) => s.removePlacedItem);
 
@@ -58,7 +59,7 @@ export function FloatingModuleInspector() {
   if (!selectedTarget || bomDrawerOpen || posterModalOpen) return null;
 
   const containerCls =
-    "pointer-events-auto max-w-full rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC]/96 px-3 py-1.5 shadow-md flex flex-wrap items-center justify-center gap-2 text-[11px]";
+    "pointer-events-auto max-w-full rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC]/96 px-2.5 py-1.5 shadow-md flex flex-wrap items-center justify-center gap-1.5 text-[11px]";
 
   // 1. Selected Wall Module (Shelf / Drawer Cabinet / Glass Cabinet / Pegboard)
   if (selectedTarget.type === "wall_module") {
@@ -85,7 +86,7 @@ export function FloatingModuleInspector() {
         <div className="flex items-center gap-1.5 pr-1.5 border-r border-[#D8D2C7]">
           <span className="font-semibold text-[#282A27]">{title}</span>
           <span className="text-[#77766F] tabular-nums">
-            Bay {mod.bayIndex + 1} · {mod.yCm}cm
+            Section {mod.bayIndex + 1} · {mod.yCm}cm
           </span>
         </div>
 
@@ -356,6 +357,17 @@ export function FloatingModuleInspector() {
         )}
 
         <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7]">
+          {item.mountZone !== "pegboard" && item.skuId !== "RND-RSR-120" && (
+            <button
+              type="button"
+              onClick={() => rotatePlacedItem(item.instanceId, 45)}
+              title="Rotate 45°"
+              aria-label="Rotate 45 degrees"
+              className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 hover:border-[#34483A]"
+            >
+              <RotateCw className="w-3 h-3" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => duplicatePlacedItem(item.instanceId)}
@@ -392,16 +404,16 @@ export function FloatingModuleInspector() {
       onClick={(e) => e.stopPropagation()}
       className={containerCls}
     >
-      <span className="font-semibold text-[#282A27] pr-1.5 border-r border-[#D8D2C7]">
-        {hasDesk ? `${deskLength}cm Desk` : "Wall-Only Setup"}
+      <span className="font-semibold text-[#282A27] pr-1.5 border-r border-[#D8D2C7] whitespace-nowrap">
+        {hasDesk ? `${deskLength}cm Desk` : "Wall-Only"}
       </span>
-      <div className="flex items-center gap-1 tabular-nums">
+      <div className="flex items-center gap-1 tabular-nums shrink-0">
         {([120, 160, 180, 210, 220] as DeskSpanCm[]).map((w) => (
           <button
             key={w}
             type="button"
             onClick={() => setDeskLength(w)}
-            className={`cursor-pointer px-1.5 py-0.5 rounded-[5px] text-[10px] border ${
+            className={`cursor-pointer px-1.5 py-0.5 rounded-[5px] text-[10px] border whitespace-nowrap ${
               deskLength === w
                 ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
                 : "bg-[#EAE6DD]/60 text-[#282A27] border-[#D8D2C7]"
@@ -411,14 +423,14 @@ export function FloatingModuleInspector() {
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7]">
+      <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7] shrink-0">
         {MODULE_FINISH_SWATCHES.slice(0, 3).map((sw) => (
           <button
             key={sw.id}
             type="button"
             title={sw.label}
             onClick={() => setDeskTopVariant(sw.id as WoodFinishId)}
-            className={`cursor-pointer w-4 h-4 rounded-full border border-black/20 ${
+            className={`cursor-pointer w-3.5 h-3.5 rounded-full border border-black/20 ${
               deskTopVariantId === sw.id ? "ring-2 ring-[#34483A]" : "opacity-80"
             }`}
             style={{ backgroundColor: sw.hex }}
@@ -430,28 +442,30 @@ export function FloatingModuleInspector() {
             type="button"
             title={sw.label}
             onClick={() => setDeskFrameVariant(sw.id as MetalFinishId)}
-            className={`cursor-pointer w-4 h-4 rounded-full border border-black/20 ${
+            className={`cursor-pointer w-3.5 h-3.5 rounded-full border border-black/20 ${
               deskFrameVariantId === sw.id ? "ring-2 ring-[#34483A]" : "opacity-80"
             }`}
             style={{ backgroundColor: sw.hex }}
           />
         ))}
       </div>
-      <button
-        type="button"
-        onClick={() => setHasDesk(!hasDesk)}
-        className="cursor-pointer px-2 py-0.5 rounded-[6px] text-[10px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#9B2C20]"
-      >
-        Remove Desk
-      </button>
-      <button
-        type="button"
-        onClick={() => setSelectedTarget(null)}
-        aria-label="Done editing"
-        className="cursor-pointer p-1 text-[#77766F] hover:text-[#282A27]"
-      >
-        <X className="w-3.5 h-3.5" />
-      </button>
+      <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7] shrink-0">
+        <button
+          type="button"
+          onClick={() => setHasDesk(!hasDesk)}
+          className="cursor-pointer px-2 py-0.5 rounded-[6px] text-[10px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#9B2C20] whitespace-nowrap"
+        >
+          Remove
+        </button>
+        <button
+          type="button"
+          onClick={() => setSelectedTarget(null)}
+          aria-label="Done editing"
+          className="cursor-pointer p-1 text-[#77766F] hover:text-[#282A27] shrink-0"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
     </div>
   );
 }

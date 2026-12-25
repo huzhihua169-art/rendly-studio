@@ -1,16 +1,19 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
+  Check,
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Copy,
+  ExternalLink,
   ImagePlus,
   Minus,
   Plus,
   RotateCcw,
+  Share2,
+  ShoppingBag,
   SlidersHorizontal,
   Trash2,
   X,
@@ -23,11 +26,17 @@ import {
   assessWallModuleCompatibility,
   type CompatibilityAssessment,
 } from "@/lib/compatibility";
-import { type RoomObstacle } from "@/lib/sandbox";
+import {
+  OBSTACLE_TEMPLATES,
+  ROOM_SETUPS,
+  type RoomObstacle,
+} from "@/lib/sandbox";
 import { AiSolverPanel } from "@/components/AiSolverPanel";
 import { ProductIllustration } from "@/components/ProductIllustration";
 import {
+  computeBomSummary,
   useDeskStore,
+  type BuilderStep,
   type PlacedItem,
   type SelectedTarget,
 } from "@/store/useDeskStore";
@@ -52,10 +61,10 @@ interface InspectorSummary {
   compat: CompatibilityAssessment;
 }
 
-function getWallModuleSkuAndName(mod: WallModule, bayWidthCm: number) {
+function getWallModuleSkuAndName(mod: WallModule, sectionWidthCm: number) {
   const skuId =
     mod.type === "shelf"
-      ? bayWidthCm === 60
+      ? sectionWidthCm === 60
         ? "RND-SHF-60"
         : "RND-SHF-80"
       : mod.type === "drawer_cabinet"
@@ -101,16 +110,18 @@ function buildInspectorSummary(params: {
     return {
       skuId: `ROOM-${obs.type.toUpperCase()}`,
       name: obs.label,
-      subLabel: "Architectural Room Opening",
+      subLabel: "Room Opening",
       dimensionsText: `${obs.widthCm} × ${obs.heightCm} cm`,
-      materialLabel: obs.type === "outlet" ? "Recessed Electrical Plate" : "Clearance Zone",
+      materialLabel:
+        obs.type === "outlet" ? "Recessed Outlet" : "Clearance Zone",
       materialHex: obs.type === "door" ? "#C7A47C" : "#DCE5E8",
       positionText: `X ${obs.xCm >= 0 ? `+${obs.xCm}` : obs.xCm}cm · Y ${obs.yCm}cm`,
       quantity: 1,
       compat: {
         status: "unconfirmed",
-        label: "Unconfirmed",
-        reason: "Drag obstacle on canvas or use inspector steppers to verify bay clearance.",
+        label: "Clearance Check",
+        reason:
+          "Drag on the 3D wall or use the stage bar to keep uprights clear.",
         connectionType: "Room wall constraint",
         installationMethod: "Keep uprights & shelves clear of opening swing",
       },
@@ -141,8 +152,8 @@ function buildInspectorSummary(params: {
     return {
       skuId,
       name: item?.editorialLabel ?? "Structural Desk Frame",
-      subLabel: "Base Frame Assembly",
-      dimensionsText: `180 × 64 × 72 cm`,
+      subLabel: "Included Base Frame",
+      dimensionsText: "180 × 64 × 72 cm",
       materialLabel: variant?.enLabel ?? deskFrameVariantId,
       materialHex: variant?.colorHex ?? "#282A27",
       positionText:
@@ -157,9 +168,9 @@ function buildInspectorSummary(params: {
   if (selectedTarget.type === "wall_module") {
     const mod = wallModules.find((m) => m.id === selectedTarget.moduleId);
     if (!mod) return null;
-    const bay = wallBays[mod.bayIndex];
-    const bayW = bay?.widthCm ?? 80;
-    const { skuId, catItem } = getWallModuleSkuAndName(mod, bayW);
+    const section = wallBays[mod.bayIndex];
+    const sectionW = section?.widthCm ?? 80;
+    const { skuId, catItem } = getWallModuleSkuAndName(mod, sectionW);
     const finishId =
       mod.finishId ??
       (mod.type === "pegboard" ? deskFrameVariantId : deskTopVariantId);
@@ -168,13 +179,15 @@ function buildInspectorSummary(params: {
     return {
       skuId,
       name: catItem?.editorialLabel ?? mod.type,
-      subLabel: `Bay ${mod.bayIndex + 1} (${bayW}cm span)`,
-      dimensionsText: dims ? `${bayW} × ${dims.d} × ${dims.h} cm` : `${bayW}cm`,
+      subLabel: `Section ${mod.bayIndex + 1} (${sectionW}cm width)`,
+      dimensionsText: dims ? `${sectionW} × ${dims.d} × ${dims.h} cm` : `${sectionW}cm`,
       materialLabel: variant?.enLabel ?? finishId,
       materialHex: variant?.colorHex ?? "#C9CDD1",
-      positionText: `Bay ${mod.bayIndex + 1} · Y ${mod.yCm}cm`,
+      positionText: `Section ${mod.bayIndex + 1} · Y ${mod.yCm}cm`,
       quantity: wallModules.filter(
-        (m) => getWallModuleSkuAndName(m, wallBays[m.bayIndex]?.widthCm ?? 80).skuId === skuId
+        (m) =>
+          getWallModuleSkuAndName(m, wallBays[m.bayIndex]?.widthCm ?? 80)
+            .skuId === skuId
       ).length,
       compat: assessWallModuleCompatibility({
         mod,
@@ -189,7 +202,9 @@ function buildInspectorSummary(params: {
   }
 
   if (selectedTarget.type === "instance") {
-    const placed = placedItems.find((p) => p.instanceId === selectedTarget.instanceId);
+    const placed = placedItems.find(
+      (p) => p.instanceId === selectedTarget.instanceId
+    );
     if (!placed) return null;
     const item = catalogItemsBySku[placed.skuId];
     if (!item) return null;
@@ -197,7 +212,7 @@ function buildInspectorSummary(params: {
     return {
       skuId: item.sku_id,
       name: item.editorialLabel,
-      subLabel: item.shortName,
+      subLabel: item.isOwnedPlaceholder ? "Decor (Free)" : item.shortName,
       dimensionsText: `${item.dimensionsCm.w} × ${item.dimensionsCm.d} × ${item.dimensionsCm.h} cm`,
       materialLabel: variant.enLabel,
       materialHex: variant.colorHex,
@@ -269,14 +284,54 @@ const METAL_SWATCHES: {
   },
 ];
 
-const BAY_PRESETS: { id: string; label: string; bays: WallBaySpec[] }[] = [
-  { id: "1bay", label: "1 Bay · 80cm", bays: [{ widthCm: 80 }] },
-  { id: "2bay", label: "2 Bays · 80+60", bays: [{ widthCm: 80 }, { widthCm: 60 }] },
+const PALETTE_PRESETS: Array<{
+  id: string;
+  label: string;
+  wood: WoodFinishId;
+  metal: MetalFinishId;
+  woodHex: string;
+  metalHex: string;
+}> = [
   {
-    id: "3bay",
-    label: "3 Bays · 60+80+60",
+    id: "walnut_black",
+    label: "Walnut & Charcoal",
+    wood: "walnut",
+    metal: "matte_black",
+    woodHex: "#805536",
+    metalHex: "#282A27",
+  },
+  {
+    id: "birch_silver",
+    label: "Birch & Silver",
+    wood: "birch",
+    metal: "brushed_silver",
+    woodHex: "#D4C1A5",
+    metalHex: "#C9CDD1",
+  },
+  {
+    id: "oak_black",
+    label: "Oak & Charcoal",
+    wood: "oak",
+    metal: "matte_black",
+    woodHex: "#C7A47C",
+    metalHex: "#282A27",
+  },
+];
+
+const SECTION_PRESETS: { id: string; label: string; bays: WallBaySpec[] }[] = [
+  { id: "1sec", label: "80cm", bays: [{ widthCm: 80 }] },
+  { id: "2sec", label: "80+60", bays: [{ widthCm: 80 }, { widthCm: 60 }] },
+  {
+    id: "3sec",
+    label: "60+80+60",
     bays: [{ widthCm: 60 }, { widthCm: 80 }, { widthCm: 60 }],
   },
+];
+
+const STEPS: Array<{ id: BuilderStep; num: string; label: string }> = [
+  { id: 1, num: "1", label: "Space" },
+  { id: 2, num: "2", label: "Customize" },
+  { id: 3, num: "3", label: "Review & Buy" },
 ];
 
 export function RightConfigPanel({
@@ -291,9 +346,12 @@ export function RightConfigPanel({
   onTriggerRoomUpload: () => void;
 }) {
   const studioMode = useDeskStore((s) => s.studioMode);
+  const activeStep = useDeskStore((s) => s.activeStep);
+  const roomSetupId = useDeskStore((s) => s.roomSetupId);
   const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
   const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
   const hasDesk = useDeskStore((s) => s.hasDesk);
+  const deskPhase = useDeskStore((s) => s.deskPhase);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
@@ -309,6 +367,9 @@ export function RightConfigPanel({
   const roomPresetId = useDeskStore((s) => s.roomPresetId);
 
   const setStudioMode = useDeskStore((s) => s.setStudioMode);
+  const setActiveStep = useDeskStore((s) => s.setActiveStep);
+  const applyRoomSetup = useDeskStore((s) => s.applyRoomSetup);
+  const applyPalettePreset = useDeskStore((s) => s.applyPalettePreset);
   const setWallWidthCm = useDeskStore((s) => s.setWallWidthCm);
   const setCeilingHeightCm = useDeskStore((s) => s.setCeilingHeightCm);
   const setHasDesk = useDeskStore((s) => s.setHasDesk);
@@ -323,17 +384,16 @@ export function RightConfigPanel({
   const addWallBay = useDeskStore((s) => s.addWallBay);
   const removeWallBay = useDeskStore((s) => s.removeWallBay);
   const addWallModule = useDeskStore((s) => s.addWallModule);
-  const removeWallModule = useDeskStore((s) => s.removeWallModule);
-  const duplicatePlacedItem = useDeskStore((s) => s.duplicatePlacedItem);
-  const removePlacedItem = useDeskStore((s) => s.removePlacedItem);
+  const addObstacle = useDeskStore((s) => s.addObstacle);
+  const removeObstacle = useDeskStore((s) => s.removeObstacle);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
   const setRoomPreset = useDeskStore((s) => s.setRoomPreset);
   const setBomDrawerOpen = useDeskStore((s) => s.setBomDrawerOpen);
+  const requestPosterCapture = useDeskStore((s) => s.requestPosterCapture);
   const loadDemoPreset = useDeskStore((s) => s.loadDemoPreset);
 
-  const [deskOpen, setDeskOpen] = useState(true);
-  const [modulesOpen, setModulesOpen] = useState(true);
   const [advancedTrackOpen, setAdvancedTrackOpen] = useState(false);
+  const [boxDetailsOpen, setBoxDetailsOpen] = useState(true);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const selectedKey =
@@ -356,18 +416,34 @@ export function RightConfigPanel({
     });
   }, [selectedKey]);
 
+  const bom = useMemo(
+    () =>
+      computeBomSummary({
+        hasDesk,
+        deskPhase,
+        deskLength,
+        deskDepthCm,
+        deskTopVariantId,
+        deskFrameVariantId,
+        wallBays,
+        wallModules,
+        placedItems,
+      }),
+    [
+      hasDesk,
+      deskPhase,
+      deskLength,
+      deskDepthCm,
+      deskTopVariantId,
+      deskFrameVariantId,
+      wallBays,
+      wallModules,
+      placedItems,
+    ]
+  );
+
   const activeWood =
     WOOD_SWATCHES.find((w) => w.id === deskTopVariantId) ?? WOOD_SWATCHES[0];
-
-  const selectedWallMod =
-    selectedTarget?.type === "wall_module"
-      ? wallModules.find((m) => m.id === selectedTarget.moduleId) ?? null
-      : null;
-
-  const selectedDesktopItem =
-    selectedTarget?.type === "instance"
-      ? placedItems.find((p) => p.instanceId === selectedTarget.instanceId) ?? null
-      : null;
 
   const inspectorSummary = buildInspectorSummary({
     selectedTarget,
@@ -387,7 +463,7 @@ export function RightConfigPanel({
     {
       type: "shelf" as const,
       skuId: "RND-SHF-80",
-      label: "Shelf",
+      label: "Wall Shelf",
       active: wallModules.some((m) => m.type === "shelf"),
     },
     {
@@ -410,14 +486,46 @@ export function RightConfigPanel({
     },
   ];
 
+  const effectiveSubtotal = phase1TotalUsd ?? totalPriceUsd;
+
   return (
     <aside
       aria-label="Configuration Panel"
-      className="w-full lg:w-[292px] xl:w-[314px] shrink-0 lg:py-4 lg:pr-6 xl:pr-8 flex flex-col min-h-0"
+      className="w-full lg:w-[296px] xl:w-[318px] shrink-0 lg:py-4 lg:pr-6 xl:pr-8 flex flex-col min-h-0"
     >
       <div className="rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] shadow-[0_14px_32px_-20px_rgba(40,42,39,0.18)] flex flex-col overflow-hidden h-full">
-        {/* Non-Build Mode Header when switched via Top Nav */}
-        {studioMode !== "build" && (
+        {/* Header: either 1-2-3 Step Switcher (Build) or Mode Header (Ideas / Materials) */}
+        {studioMode === "build" ? (
+          <div className="px-3 pt-3 pb-2.5 border-b border-[#D8D2C7] bg-[#F6F3EC] shrink-0">
+            <div
+              role="tablist"
+              aria-label="Build steps"
+              className="grid grid-cols-3 gap-1 p-1 rounded-[9px] bg-[#EAE6DD]/80 border border-[#D8D2C7]/70"
+            >
+              {STEPS.map((st) => {
+                const active = activeStep === st.id;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    data-builder-step={st.id}
+                    onClick={() => setActiveStep(st.id)}
+                    className={`cursor-pointer py-1.5 px-1.5 rounded-[7px] text-[10.5px] leading-tight transition-colors whitespace-nowrap flex items-center justify-center gap-1 ${
+                      active
+                        ? "bg-[#34483A] text-[#F6F3EC] font-medium shadow-2xs"
+                        : "text-[#77766F] hover:text-[#282A27]"
+                    }`}
+                  >
+                    <span className="tabular-nums opacity-85">{st.num}.</span>
+                    <span>{st.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
           <div className="px-4 py-3 border-b border-[#D8D2C7] flex items-center justify-between gap-2 shrink-0 bg-[#F6F3EC]">
             <div>
               <div className="text-[10px] tracking-[0.14em] uppercase text-[#77766F]">
@@ -445,7 +553,7 @@ export function RightConfigPanel({
         {/* Main Scrollable Content */}
         <div
           ref={scrollContainerRef}
-          className="flex-1 overflow-y-auto editorial-scroll p-4 space-y-4 transition-all duration-300"
+          className="flex-1 overflow-y-auto editorial-scroll p-4 space-y-4"
         >
           {studioMode === "ai_design" && <AiSolverPanel />}
 
@@ -491,7 +599,7 @@ export function RightConfigPanel({
 
               <div className="pt-3 border-t border-[#D8D2C7] space-y-2">
                 <div className="text-[12px] font-medium text-[#282A27]">
-                  Frame & Track Metal
+                  Frame &amp; Track Metal
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {METAL_SWATCHES.map((m) => (
@@ -559,73 +667,272 @@ export function RightConfigPanel({
             </div>
           )}
 
-          {studioMode === "build" && (
-            <>
-              {/* Expanded Hybrid Contextual Properties Inspector */}
+          {/* STEP 1: SPACE */}
+          {studioMode === "build" && activeStep === 1 && (
+            <div className="space-y-4">
+              {/* Quick Curated & Creator Pick */}
+              <section className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12.5px] font-semibold text-[#282A27]">
+                    Pick a Look
+                  </span>
+                  <span className="text-[10px] text-[#77766F]">
+                    Creator &amp; Space
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {ROOM_SETUPS.map((setup) => {
+                    const active = roomSetupId === setup.id;
+                    return (
+                      <button
+                        key={setup.id}
+                        type="button"
+                        onClick={() => applyRoomSetup(setup.id)}
+                        className={`cursor-pointer rounded-[8px] border p-2 text-left transition-colors ${
+                          active
+                            ? "border-[#34483A] bg-[#EAE6DD]/85"
+                            : "border-[#D8D2C7] bg-[#F6F3EC] hover:border-[#71816E]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-medium text-[#282A27] truncate">
+                            {setup.name}
+                          </span>
+                          {setup.id === "gaming_work" && (
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-[#C77D5B] shrink-0"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </div>
+                        <div className="mt-0.5 text-[9.5px] text-[#77766F] tabular-nums truncate">
+                          {setup.wallWidthCm}cm ·{" "}
+                          {setup.referencePriceUsd > 0
+                            ? `$${setup.referencePriceUsd.toLocaleString()}`
+                            : "Empty"}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <div className="h-px bg-[#D8D2C7]" />
+
+              {/* Wall Width & Ceiling Height */}
+              <section className="space-y-2.5">
+                <div className="text-[12.5px] font-semibold text-[#282A27]">
+                  Your Wall Size
+                </div>
+                <div className="space-y-2.5 rounded-[9px] border border-[#D8D2C7] bg-[#EAE6DD]/35 p-3">
+                  <label className="block space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-[#77766F]">Wall Width</span>
+                      <span className="font-medium text-[#282A27] tabular-nums">
+                        {wallWidthCm}cm
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={120}
+                      max={400}
+                      step={5}
+                      value={wallWidthCm}
+                      onChange={(e) => setWallWidthCm(Number(e.target.value))}
+                      aria-label="Wall Width in cm"
+                      className="w-full accent-[#34483A] cursor-pointer"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-[#77766F]">Ceiling Height</span>
+                      <span className="font-medium text-[#282A27] tabular-nums">
+                        {ceilingHeightCm}cm
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={220}
+                      max={320}
+                      step={5}
+                      value={ceilingHeightCm}
+                      onChange={(e) =>
+                        setCeilingHeightCm(Number(e.target.value))
+                      }
+                      aria-label="Ceiling Height in cm"
+                      className="w-full accent-[#34483A] cursor-pointer"
+                    />
+                  </label>
+                </div>
+              </section>
+
+              <div className="h-px bg-[#D8D2C7]" />
+
+              {/* Desk Toggle & Span */}
+              <section className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12.5px] font-semibold text-[#282A27]">
+                    Desk Station
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setHasDesk(!hasDesk)}
+                    className={`cursor-pointer px-2 py-0.5 rounded-[6px] text-[10px] font-medium border transition-colors ${
+                      hasDesk
+                        ? "border-[#34483A] bg-[#34483A]/10 text-[#34483A]"
+                        : "border-[#D8D2C7] bg-[#EAE6DD]/60 text-[#77766F]"
+                    }`}
+                  >
+                    {hasDesk ? "Desk Included" : "Wall-Only Mode"}
+                  </button>
+                </div>
+
+                {hasDesk && (
+                  <div className="space-y-2">
+                    <div>
+                      <div className="text-[10.5px] text-[#77766F] mb-1">
+                        Desk Width (cm)
+                      </div>
+                      <div className="grid grid-cols-5 gap-1">
+                        {([120, 160, 180, 210, 220] as DeskSpanCm[]).map(
+                          (len) => (
+                            <button
+                              key={len}
+                              type="button"
+                              onClick={() => setDeskLength(len)}
+                              className={`cursor-pointer py-1 rounded-[7px] text-[11px] font-medium tabular-nums border transition-colors ${
+                                deskLength === len
+                                  ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
+                                  : "bg-[#EAE6DD]/40 text-[#282A27] border-[#D8D2C7] hover:border-[#71816E]"
+                              }`}
+                            >
+                              {len}
+                            </button>
+                          )
+                        )}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between text-[10.5px] text-[#77766F] mb-1">
+                        <span>Depth (cm)</span>
+                        <span>
+                          {deskDepthCm === 76
+                            ? "Standard 76cm"
+                            : deskDepthCm < 65
+                              ? "Compact (<65cm)"
+                              : "Custom"}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {[60, 70, 76, 80].map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => setDeskDepthCm(d)}
+                            className={`cursor-pointer py-1 rounded-[7px] text-[11px] font-medium tabular-nums border transition-colors ${
+                              deskDepthCm === d
+                                ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
+                                : "bg-[#EAE6DD]/40 text-[#282A27] border-[#D8D2C7] hover:border-[#71816E]"
+                            }`}
+                          >
+                            {d}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              <div className="h-px bg-[#D8D2C7]" />
+
+              {/* Room Openings (Doors & Windows) */}
+              <section className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12.5px] font-semibold text-[#282A27]">
+                    Doors &amp; Windows
+                  </span>
+                  <span className="text-[10px] text-[#77766F] tabular-nums">
+                    {obstacles.length} placed
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {OBSTACLE_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.type}
+                      type="button"
+                      onClick={() => addObstacle(tpl.type)}
+                      className="cursor-pointer py-1.5 px-2 rounded-[7px] border border-[#D8D2C7] bg-[#EAE6DD]/40 hover:bg-[#EAE6DD] hover:border-[#71816E] text-[10.5px] font-medium text-[#282A27] flex items-center justify-center gap-1 transition-colors"
+                    >
+                      <Plus className="w-3 h-3 text-[#34483A]" />
+                      <span>{tpl.shortLabel}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {obstacles.length > 0 && (
+                  <div className="space-y-1 pt-1">
+                    {obstacles.map((obs) => (
+                      <div
+                        key={obs.id}
+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[7px] border border-[#D8D2C7] bg-[#EAE6DD]/45 text-[10.5px]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedTarget({
+                              type: "obstacle",
+                              obstacleId: obs.id,
+                            })
+                          }
+                          className="cursor-pointer min-w-0 flex-1 text-left truncate text-[#282A27] hover:underline tabular-nums"
+                        >
+                          {obs.label} · {obs.widthCm}cm ({obs.xCm >= 0 ? `+${obs.xCm}` : obs.xCm}cm)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeObstacle(obs.id)}
+                          aria-label={`Remove ${obs.label}`}
+                          className="cursor-pointer p-0.5 text-[#77766F] hover:text-[#9B2C20]"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
+          {/* STEP 2: CUSTOMIZE */}
+          {studioMode === "build" && activeStep === 2 && (
+            <div className="space-y-4">
+              {/* Read-only Selected Piece Summary */}
               {inspectorSummary && (
                 <div
                   data-testid="contextual-inspector"
-                  className="rounded-[10px] border border-[#34483A]/45 bg-[#EAE6DD]/80 p-3 space-y-2.5 transition-all duration-200"
+                  className="rounded-[10px] border border-[#34483A]/45 bg-[#EAE6DD]/80 p-3 space-y-2"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="text-[13px] font-semibold text-[#282A27] leading-snug">
+                      <h3 className="text-[12.5px] font-semibold text-[#282A27] leading-snug">
                         {inspectorSummary.name}
                       </h3>
                       <div className="text-[10.5px] text-[#77766F] mt-0.5">
                         {inspectorSummary.subLabel}
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-1 shrink-0">
-                      {selectedWallMod && (
-                        <button
-                          type="button"
-                          onClick={() => removeWallModule(selectedWallMod.id)}
-                          className="cursor-pointer p-1 rounded-[6px] bg-[#F6F3EC] border border-[#D8D2C7] text-[#77766F] hover:text-[#C77D5B]"
-                          title="Remove module"
-                          aria-label="Remove module"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      {selectedDesktopItem && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              duplicatePlacedItem(selectedDesktopItem.instanceId)
-                            }
-                            className="cursor-pointer p-1 rounded-[6px] bg-[#F6F3EC] border border-[#D8D2C7] text-[#77766F] hover:text-[#282A27]"
-                            title="Duplicate item"
-                            aria-label="Duplicate item"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              removePlacedItem(selectedDesktopItem.instanceId)
-                            }
-                            className="cursor-pointer p-1 rounded-[6px] bg-[#F6F3EC] border border-[#D8D2C7] text-[#77766F] hover:text-[#C77D5B]"
-                            title="Remove item"
-                            aria-label="Remove item"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTarget(null)}
-                        title="Exit inspector"
-                        aria-label="Exit inspector"
-                        className="cursor-pointer inline-flex items-center gap-0.5 px-2 py-0.5 rounded-[6px] bg-[#F6F3EC] border border-[#D8D2C7] text-[10px] font-medium text-[#282A27] hover:border-[#34483A]"
-                      >
-                        <X className="w-3 h-3" />
-                        Done
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTarget(null)}
+                      aria-label="Clear selection"
+                      className="cursor-pointer p-1 rounded-[6px] bg-[#F6F3EC] border border-[#D8D2C7] text-[#77766F] hover:text-[#282A27] shrink-0"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
                   </div>
 
                   {inspectorSummary.compat.status === "incompatible" && (
@@ -634,7 +941,6 @@ export function RightConfigPanel({
                     </div>
                   )}
 
-                  {/* Clean Consumer Specs */}
                   <dl className="grid grid-cols-2 gap-x-2.5 gap-y-1.5 rounded-[8px] border border-[#D8D2C7] bg-[#F6F3EC] p-2.5 text-[10px]">
                     <div>
                       <dt className="text-[#77766F]">Dimensions</dt>
@@ -669,230 +975,115 @@ export function RightConfigPanel({
                   </dl>
 
                   <p className="text-[10px] text-[#77766F]">
-                    Adjust position, column, or finish directly in the top stage bar.
+                    Drag directly in 3D to move, snap, or extend sections.
                   </p>
                 </div>
               )}
 
-              {/* Section 0: Room Space Bounds & Desk Toggle */}
+              {/* Palette & Finishes */}
               <section className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[13px] font-semibold text-[#282A27]">
-                    Room &amp; Space
+                  <span className="text-[12.5px] font-semibold text-[#282A27]">
+                    Color Palette
                   </span>
                   <button
                     type="button"
-                    onClick={() => setHasDesk(!hasDesk)}
-                    className={`cursor-pointer px-2 py-0.5 rounded-[6px] text-[10px] font-medium border transition-colors ${
-                      hasDesk
-                        ? "border-[#34483A] bg-[#34483A]/10 text-[#34483A]"
-                        : "border-[#D8D2C7] bg-[#EAE6DD]/60 text-[#77766F]"
-                    }`}
+                    onClick={() => setStudioMode("materials")}
+                    className="cursor-pointer text-[10.5px] text-[#34483A] hover:underline"
                   >
-                    {hasDesk ? "Desk Included" : "Wall-Only Mode"}
+                    Room Backdrop
                   </button>
                 </div>
 
-                <div className="space-y-2 rounded-[9px] border border-[#D8D2C7] bg-[#EAE6DD]/35 p-2.5">
-                  <label className="block space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-[#77766F]">Wall Width</span>
-                      <span className="font-medium text-[#282A27] tabular-nums">
-                        {wallWidthCm}cm
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={120}
-                      max={400}
-                      step={5}
-                      value={wallWidthCm}
-                      onChange={(e) => setWallWidthCm(Number(e.target.value))}
-                      aria-label="Wall Width in cm"
-                      className="w-full accent-[#34483A] cursor-pointer"
-                    />
-                  </label>
-
-                  <label className="block space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-[#77766F]">Ceiling Height</span>
-                      <span className="font-medium text-[#282A27] tabular-nums">
-                        {ceilingHeightCm}cm
-                      </span>
-                    </div>
-                    <input
-                      type="range"
-                      min={220}
-                      max={320}
-                      step={5}
-                      value={ceilingHeightCm}
-                      onChange={(e) => setCeilingHeightCm(Number(e.target.value))}
-                      aria-label="Ceiling Height in cm"
-                      className="w-full accent-[#34483A] cursor-pointer"
-                    />
-                  </label>
-                </div>
-              </section>
-
-              <div className="h-px bg-[#D8D2C7]" />
-
-              {/* Section 1: Desk Configuration */}
-              {hasDesk && (
-                <>
-                  <section className="space-y-2.5">
-                    <div className="flex items-center justify-between">
+                {/* 1-click Palette Presets */}
+                <div className="grid grid-cols-3 gap-1.5">
+                  {PALETTE_PRESETS.map((pal) => {
+                    const active =
+                      deskTopVariantId === pal.wood &&
+                      deskFrameVariantId === pal.metal;
+                    return (
                       <button
+                        key={pal.id}
                         type="button"
-                        onClick={() => setDeskOpen((o) => !o)}
-                        className="cursor-pointer flex items-center gap-1.5 text-left"
+                        onClick={() =>
+                          applyPalettePreset(pal.wood, pal.metal, pal.label)
+                        }
+                        className={`cursor-pointer p-1.5 rounded-[8px] border text-left transition-colors ${
+                          active
+                            ? "border-[#34483A] bg-[#EAE6DD]/85"
+                            : "border-[#D8D2C7] bg-[#F6F3EC] hover:border-[#71816E]"
+                        }`}
                       >
-                        <span className="text-[13px] font-semibold text-[#282A27]">
-                          Desk Configuration
-                        </span>
-                        {deskOpen ? (
-                          <ChevronUp className="w-4 h-4 text-[#77766F]" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4 text-[#77766F]" />
-                        )}
+                        <div className="flex items-center gap-1 mb-1">
+                          <span
+                            className="w-3.5 h-3.5 rounded-full border border-black/15"
+                            style={{ backgroundColor: pal.woodHex }}
+                          />
+                          <span
+                            className="w-3.5 h-3.5 rounded-full border border-black/15"
+                            style={{ backgroundColor: pal.metalHex }}
+                          />
+                        </div>
+                        <div className="text-[9.5px] font-medium text-[#282A27] truncate">
+                          {pal.label}
+                        </div>
                       </button>
-                    </div>
-
-                    {deskOpen && (
-                      <div className="space-y-2.5 pt-0.5">
-                        <div>
-                          <div className="text-[11px] text-[#77766F] mb-1.5">
-                            Width
-                          </div>
-                          <div className="grid grid-cols-5 gap-1">
-                            {([120, 160, 180, 210, 220] as DeskSpanCm[]).map((len) => {
-                              const active = deskLength === len;
-                              return (
-                                <button
-                                  key={len}
-                                  type="button"
-                                  onClick={() => setDeskLength(len)}
-                                  className={`cursor-pointer py-1 rounded-[7px] text-[11px] font-medium tabular-nums border transition-colors ${
-                                    active
-                                      ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
-                                      : "bg-[#EAE6DD]/40 text-[#282A27] border-[#D8D2C7] hover:border-[#71816E]"
-                                  }`}
-                                >
-                                  {len}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        <div>
-                          <div className="flex items-center justify-between text-[11px] text-[#77766F] mb-1.5">
-                            <span>Depth</span>
-                            <span className="text-[10px]">
-                              {deskDepthCm === 76
-                                ? "Standard 76cm"
-                                : deskDepthCm < 65
-                                  ? "Compact (<65cm)"
-                                  : "Custom Depth"}
-                            </span>
-                          </div>
-                          <div className="grid grid-cols-4 gap-1.5">
-                            {[60, 70, 76, 80].map((d) => {
-                              const active = deskDepthCm === d;
-                              return (
-                                <button
-                                  key={d}
-                                  type="button"
-                                  onClick={() => setDeskDepthCm(d)}
-                                  title={
-                                    d === 76
-                                      ? "Verified 76cm catalog desk depth"
-                                      : `Custom ${d}cm depth`
-                                  }
-                                  className={`cursor-pointer py-1 rounded-[7px] text-[11.5px] font-medium tabular-nums border transition-colors ${
-                                    active
-                                      ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
-                                      : "bg-[#EAE6DD]/40 text-[#282A27] border-[#D8D2C7] hover:border-[#71816E]"
-                                  }`}
-                                >
-                                  {d}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </section>
-
-                  <div className="h-px bg-[#D8D2C7]" />
-                </>
-              )}
-
-              {/* Section 2: Finish & Material */}
-              <section className="space-y-2.5">
-                <div className="text-[13px] font-semibold text-[#282A27]">
-                  Finish &amp; Material
+                    );
+                  })}
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    {WOOD_SWATCHES.map((w) => {
-                      const active = deskTopVariantId === w.id;
-                      return (
-                        <button
-                          key={w.id}
-                          type="button"
-                          title={w.enName}
-                          onClick={() => setDeskTopVariant(w.id)}
-                          className={`cursor-pointer w-6 h-6 rounded-full border border-black/15 transition-all ${
-                            active
-                              ? "ring-[1.5px] ring-offset-2 ring-offset-[#F6F3EC] ring-[#282A27]"
-                              : "opacity-85 hover:opacity-100"
-                          }`}
-                          style={{ backgroundColor: w.hex }}
-                        />
-                      );
-                    })}
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center gap-2">
+                    {WOOD_SWATCHES.map((w) => (
+                      <button
+                        key={w.id}
+                        type="button"
+                        title={w.enName}
+                        onClick={() => setDeskTopVariant(w.id)}
+                        className={`cursor-pointer w-5.5 h-5.5 rounded-full border border-black/15 transition-all ${
+                          deskTopVariantId === w.id
+                            ? "ring-[1.5px] ring-offset-2 ring-offset-[#F6F3EC] ring-[#282A27]"
+                            : "opacity-85 hover:opacity-100"
+                        }`}
+                        style={{ backgroundColor: w.hex }}
+                      />
+                    ))}
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {METAL_SWATCHES.map((m) => {
-                      const active = deskFrameVariantId === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          title={m.label}
-                          onClick={() => setDeskFrameVariant(m.id)}
-                          className={`cursor-pointer w-5 h-5 rounded-full border border-black/20 transition-all ${
-                            active
-                              ? "ring-[1.5px] ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A]"
-                              : "opacity-80 hover:opacity-100"
-                          }`}
-                          style={{ backgroundColor: m.hex }}
-                        />
-                      );
-                    })}
+                    {METAL_SWATCHES.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        title={m.label}
+                        onClick={() => setDeskFrameVariant(m.id)}
+                        className={`cursor-pointer w-5 h-5 rounded-full border border-black/20 transition-all ${
+                          deskFrameVariantId === m.id
+                            ? "ring-[1.5px] ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A]"
+                            : "opacity-80 hover:opacity-100"
+                        }`}
+                        style={{ backgroundColor: m.hex }}
+                      />
+                    ))}
                   </div>
                 </div>
 
-                {/* Selected Material Preview Card matching P1 */}
                 <button
                   type="button"
                   onClick={() => setStudioMode("materials")}
                   className="cursor-pointer w-full rounded-[9px] border border-[#D8D2C7] bg-[#EAE6DD]/65 hover:bg-[#EAE6DD] p-2.5 flex items-center gap-3 text-left transition-colors"
                 >
                   <div
-                    className="w-11 h-11 rounded-[6px] shrink-0 border border-black/10"
+                    className="w-10 h-10 rounded-[6px] shrink-0 border border-black/10"
                     style={{
                       background: `repeating-linear-gradient(92deg, ${activeWood.hex} 0px, ${activeWood.hex} 5px, ${activeWood.grainHex} 6px)`,
                     }}
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="text-[12px] font-semibold text-[#282A27] truncate">
+                    <div className="text-[11.5px] font-semibold text-[#282A27] truncate">
                       {activeWood.enName}
                     </div>
-                    <div className="text-[10.5px] leading-snug text-[#77766F] line-clamp-2">
+                    <div className="text-[10px] text-[#77766F] truncate">
                       {activeWood.note}
                     </div>
                   </div>
@@ -902,210 +1093,349 @@ export function RightConfigPanel({
 
               <div className="h-px bg-[#D8D2C7]" />
 
-              {/* Section 3: Modules & Wall Track */}
+              {/* Quick Add Modules & Section Management */}
               <section className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setModulesOpen((o) => !o)}
-                    className="cursor-pointer flex items-center gap-1.5 text-[13px] font-semibold text-[#282A27]"
-                  >
-                    <span>Modules</span>
-                    {modulesOpen ? (
-                      <ChevronUp className="w-3.5 h-3.5 text-[#77766F]" />
-                    ) : (
-                      <ChevronDown className="w-3.5 h-3.5 text-[#77766F]" />
-                    )}
-                  </button>
-
+                  <span className="text-[12.5px] font-semibold text-[#282A27]">
+                    Add Wall Modules
+                  </span>
                   <button
                     type="button"
                     onClick={() => setAdvancedTrackOpen((o) => !o)}
                     className="cursor-pointer inline-flex items-center gap-1 text-[10.5px] text-[#77766F] hover:text-[#282A27]"
                   >
                     <SlidersHorizontal className="w-3 h-3" />
-                    <span>Tracks</span>
+                    <span>Mounting</span>
                   </button>
                 </div>
 
-                {modulesOpen && (
-                  <div className="space-y-2.5">
-                    {/* 4 P1-style miniature module selector tiles */}
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {moduleTiles.map((tile) => {
-                        const catItem = catalogItemsBySku[tile.skuId];
-                        if (!catItem) return null;
-                        const variant = getVariant(
-                          catItem,
-                          tile.type === "pegboard"
-                            ? deskFrameVariantId
-                            : deskTopVariantId
-                        );
+                <div className="grid grid-cols-4 gap-1.5">
+                  {moduleTiles.map((tile) => {
+                    const catItem = catalogItemsBySku[tile.skuId];
+                    if (!catItem) return null;
+                    const variant = getVariant(
+                      catItem,
+                      tile.type === "pegboard"
+                        ? deskFrameVariantId
+                        : deskTopVariantId
+                    );
+                    return (
+                      <button
+                        key={tile.type}
+                        type="button"
+                        onClick={() => addWallModule(activeBayIndex, tile.type)}
+                        title={`Add ${tile.label} to Section ${activeBayIndex + 1}`}
+                        className={`cursor-pointer relative h-12 rounded-[8px] border p-1 flex flex-col items-center justify-center transition-colors ${
+                          tile.active
+                            ? "border-[#34483A]/55 bg-[#EAE6DD]/75"
+                            : "border-[#D8D2C7] bg-[#F6F3EC] hover:border-[#71816E]"
+                        }`}
+                      >
+                        {tile.active && (
+                          <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#C77D5B]" />
+                        )}
+                        <ProductIllustration item={catItem} variant={variant} />
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => addWallBay(60)}
+                    className="cursor-pointer flex-1 py-1 px-2 rounded-[6px] border border-[#D8D2C7] bg-[#F6F3EC] text-[10.5px] font-medium text-[#282A27] hover:border-[#34483A] inline-flex items-center justify-center gap-1"
+                  >
+                    <Plus className="w-3 h-3 text-[#34483A]" />
+                    <span>+60cm Section</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addWallBay(80)}
+                    className="cursor-pointer flex-1 py-1 px-2 rounded-[6px] border border-[#D8D2C7] bg-[#F6F3EC] text-[10.5px] font-medium text-[#282A27] hover:border-[#34483A] inline-flex items-center justify-center gap-1"
+                  >
+                    <Plus className="w-3 h-3 text-[#34483A]" />
+                    <span>+80cm Section</span>
+                  </button>
+                  {wallBays.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => removeWallBay()}
+                      title="Remove last section"
+                      className="cursor-pointer p-1 rounded-[6px] border border-[#D8D2C7] bg-[#F6F3EC] text-[#77766F] hover:text-[#9B2C20] hover:border-[#B93829]"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                {wallBays.length > 0 && (
+                  <div className="text-[10px] text-[#77766F]">
+                    Active column:{" "}
+                    <span className="font-medium text-[#282A27]">
+                      Section {activeBayIndex + 1} ({wallBays[activeBayIndex]?.widthCm ?? 80}cm)
+                    </span>{" "}
+                    · click any module or drag onto edges
+                  </div>
+                )}
+
+                {advancedTrackOpen && (
+                  <div className="rounded-[9px] border border-[#D8D2C7] bg-[#EAE6DD]/45 p-2.5 space-y-2">
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setMountMode("wall_track")}
+                        className={`cursor-pointer py-1 px-2 rounded-[6px] text-[10.5px] border ${
+                          mountMode === "wall_track"
+                            ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
+                            : "bg-[#F6F3EC] text-[#77766F] border-[#D8D2C7]"
+                        }`}
+                      >
+                        Wall Track
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMountMode("floor_tension")}
+                        className={`cursor-pointer py-1 px-2 rounded-[6px] text-[10.5px] border ${
+                          mountMode === "floor_tension"
+                            ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
+                            : "bg-[#F6F3EC] text-[#77766F] border-[#D8D2C7]"
+                        }`}
+                      >
+                        No-Drill Tension
+                      </button>
+                    </div>
+
+                    {mountMode === "wall_track" && (
+                      <div className="flex items-center gap-1">
+                        {([90, 120, 150, 180, 200] as PillarHeightCm[]).map(
+                          (h) => (
+                            <button
+                              key={h}
+                              type="button"
+                              onClick={() => setPillarHeightCm(h)}
+                              className={`cursor-pointer flex-1 py-0.5 rounded-[5px] text-[10px] tabular-nums border ${
+                                pillarHeightCm === h
+                                  ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
+                                  : "bg-[#F6F3EC] text-[#77766F] border-[#D8D2C7]"
+                              }`}
+                            >
+                              {h}
+                            </button>
+                          )
+                        )}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-3 gap-1">
+                      {SECTION_PRESETS.map((sp) => {
+                        const active =
+                          sp.bays.length === wallBays.length &&
+                          sp.bays.every(
+                            (b, idx) => b.widthCm === wallBays[idx]?.widthCm
+                          );
                         return (
                           <button
-                            key={tile.type}
+                            key={sp.id}
                             type="button"
-                            onClick={() => addWallModule(activeBayIndex, tile.type)}
-                            title={`Add ${tile.label} to Column ${activeBayIndex + 1}`}
-                            className={`cursor-pointer relative h-12 rounded-[8px] border p-1 flex flex-col items-center justify-center transition-colors ${
-                              tile.active
-                                ? "border-[#34483A]/55 bg-[#EAE6DD]/75"
-                                : "border-[#D8D2C7] bg-[#F6F3EC] hover:border-[#71816E]"
+                            onClick={() => {
+                              setWallBayLayout(sp.bays);
+                              setActiveBayIndex(0);
+                            }}
+                            className={`cursor-pointer py-1 px-1 rounded-[6px] text-[10px] border truncate ${
+                              active
+                                ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
+                                : "bg-[#F6F3EC] text-[#77766F] border-[#D8D2C7]"
                             }`}
                           >
-                            {tile.active && (
-                              <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#C77D5B]" />
-                            )}
-                            <ProductIllustration item={catItem} variant={variant} />
+                            {sp.label}
                           </button>
                         );
                       })}
                     </div>
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
 
-                    {/* Dynamic + Add Bay / Remove Bay Controls */}
-                    <div className="flex items-center gap-1.5 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => addWallBay(60)}
-                        className="cursor-pointer flex-1 py-1 px-2 rounded-[6px] border border-[#D8D2C7] bg-[#F6F3EC] text-[10.5px] font-medium text-[#282A27] hover:border-[#34483A] inline-flex items-center justify-center gap-1"
-                      >
-                        <Plus className="w-3 h-3 text-[#34483A]" />
-                        <span>+60cm Bay</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => addWallBay(80)}
-                        className="cursor-pointer flex-1 py-1 px-2 rounded-[6px] border border-[#D8D2C7] bg-[#F6F3EC] text-[10.5px] font-medium text-[#282A27] hover:border-[#34483A] inline-flex items-center justify-center gap-1"
-                      >
-                        <Plus className="w-3 h-3 text-[#34483A]" />
-                        <span>+80cm Bay</span>
-                      </button>
-                      {wallBays.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => removeWallBay()}
-                          title="Remove last bay"
-                          className="cursor-pointer p-1 rounded-[6px] border border-[#D8D2C7] bg-[#F6F3EC] text-[#77766F] hover:text-[#9B2C20] hover:border-[#B93829]"
-                        >
-                          <Minus className="w-3 h-3" />
-                        </button>
-                      )}
+          {/* STEP 3: REVIEW & BUY */}
+          {studioMode === "build" && activeStep === 3 && (
+            <div className="space-y-3.5">
+              {/* All Hardware Included Confidence Card */}
+              <div className="rounded-[10px] border border-[#34483A]/35 bg-[#34483A]/8 p-3 space-y-1.5">
+                <div className="flex items-start gap-2">
+                  <span className="w-5 h-5 rounded-full bg-[#34483A] text-[#F6F3EC] flex items-center justify-center shrink-0 mt-0.5">
+                    <Check className="w-3 h-3" />
+                  </span>
+                  <div>
+                    <div className="text-[12px] font-semibold text-[#282A27]">
+                      Your Custom Setup
                     </div>
+                    <p className="text-[11px] text-[#34483A] leading-snug mt-0.5 font-medium">
+                      All pillars, frames &amp; mounting hardware included
+                    </p>
+                  </div>
+                </div>
+              </div>
 
-                    {wallBays.length > 0 && (
-                      <div className="text-[10.5px] text-[#77766F]">
-                        Adding to{" "}
-                        <span className="font-medium text-[#282A27]">
-                          Column {activeBayIndex + 1}
-                        </span>{" "}
-                        · click a column on stage to switch
+              {/* Price & Installments Card */}
+              <div className="rounded-[10px] border border-[#D8D2C7] bg-[#EAE6DD]/45 p-3 space-y-2">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-[11px] text-[#77766F]">
+                    Complete Build ({bom.cartQuantity}{" "}
+                    {bom.cartQuantity === 1 ? "piece" : "pieces"})
+                  </span>
+                  <span className="text-[20px] font-semibold text-[#282A27] tabular-nums">
+                    ${bom.phase1TotalUsd.toLocaleString()}
+                  </span>
+                </div>
+                <div className="text-[10.5px] text-[#77766F] tabular-nums">
+                  Or 4 interest-free payments of{" "}
+                  <span className="font-medium text-[#282A27]">
+                    ${Math.max(0, Math.ceil(bom.phase1TotalUsd / 4)).toLocaleString()}
+                  </span>
+                </div>
+                {bom.phase2TotalUsd > 0 && (
+                  <div className="text-[10px] text-[#71816E] tabular-nums">
+                    +${bom.phase2TotalUsd.toLocaleString()} saved for later in Cart
+                  </div>
+                )}
+              </div>
+
+              {/* Expandable What's in the Box */}
+              <div className="rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setBoxDetailsOpen((o) => !o)}
+                  className="cursor-pointer w-full px-3 py-2.5 flex items-center justify-between text-left text-[11.5px] font-medium text-[#282A27] hover:bg-[#EAE6DD]/40"
+                >
+                  <span>What&apos;s Included ({bom.phase1Lines.length} lines)</span>
+                  {boxDetailsOpen ? (
+                    <ChevronUp className="w-3.5 h-3.5 text-[#77766F]" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 text-[#77766F]" />
+                  )}
+                </button>
+                {boxDetailsOpen && (
+                  <div className="px-3 pb-3 pt-1 border-t border-[#D8D2C7]/70 space-y-2">
+                    {bom.phase1Lines.length === 0 ? (
+                      <div className="text-[11px] text-[#77766F] py-2">
+                        Add shelves, cabinets, or a desk to build your kit.
                       </div>
+                    ) : (
+                      bom.phase1Lines.map((line) => (
+                        <div
+                          key={line.key}
+                          className="flex items-start justify-between gap-2 text-[10.5px]"
+                        >
+                          <div className="min-w-0 flex items-start gap-1.5">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0 mt-1"
+                              style={{ backgroundColor: line.colorHex }}
+                            />
+                            <div className="min-w-0">
+                              <div className="text-[#282A27] font-medium truncate">
+                                {line.name} ×{line.quantity}
+                              </div>
+                              <div className="text-[9.5px] text-[#77766F] truncate">
+                                {line.variantLabel}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="shrink-0 font-medium text-[#282A27] tabular-nums">
+                            ${line.subtotalUsd.toLocaleString()}
+                          </span>
+                        </div>
+                      ))
                     )}
 
-                    {/* Expandable Track / Pillar Controls */}
-                    {advancedTrackOpen && (
-                      <div className="rounded-[9px] border border-[#D8D2C7] bg-[#EAE6DD]/45 p-2.5 space-y-2">
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setMountMode("wall_track")}
-                            className={`cursor-pointer py-1 px-2 rounded-[6px] text-[10.5px] border ${
-                              mountMode === "wall_track"
-                                ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
-                                : "bg-[#F6F3EC] text-[#77766F] border-[#D8D2C7]"
-                            }`}
-                          >
-                            Wall Track
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setMountMode("floor_tension")}
-                            className={`cursor-pointer py-1 px-2 rounded-[6px] text-[10.5px] border ${
-                              mountMode === "floor_tension"
-                                ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
-                                : "bg-[#F6F3EC] text-[#77766F] border-[#D8D2C7]"
-                            }`}
-                          >
-                            Tension Pole
-                          </button>
-                        </div>
-
-                        {mountMode === "wall_track" && (
-                          <div className="flex items-center gap-1">
-                            {([90, 120, 150, 180, 200] as PillarHeightCm[]).map(
-                              (h) => (
-                                <button
-                                  key={h}
-                                  type="button"
-                                  onClick={() => setPillarHeightCm(h)}
-                                  className={`cursor-pointer flex-1 py-0.5 rounded-[5px] text-[10px] tabular-nums border ${
-                                    pillarHeightCm === h
-                                      ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
-                                      : "bg-[#F6F3EC] text-[#77766F] border-[#D8D2C7]"
-                                  }`}
-                                >
-                                  {h}
-                                </button>
-                              )
-                            )}
-                          </div>
-                        )}
-
-                        <div className="grid grid-cols-3 gap-1">
-                          {BAY_PRESETS.map((bp) => {
-                            const active =
-                              bp.bays.length === wallBays.length &&
-                              bp.bays.every(
-                                (b, idx) => b.widthCm === wallBays[idx]?.widthCm
-                              );
-                            return (
-                              <button
-                                key={bp.id}
-                                type="button"
-                                onClick={() => {
-                                  setWallBayLayout(bp.bays);
-                                  setActiveBayIndex(0);
-                                }}
-                                className={`cursor-pointer py-1 px-1 rounded-[6px] text-[10px] border truncate ${
-                                  active
-                                    ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
-                                    : "bg-[#F6F3EC] text-[#77766F] border-[#D8D2C7]"
-                                }`}
-                              >
-                                {bp.label.split(" · ")[1]}
-                              </button>
-                            );
-                          })}
-                        </div>
+                    {bom.lifePropLines.length > 0 && (
+                      <div className="pt-1.5 border-t border-[#D8D2C7]/60 flex items-center justify-between text-[10px] text-[#71816E]">
+                        <span>
+                          Decor Props ({bom.lifePropLines.length} reference)
+                        </span>
+                        <span>$0 Free</span>
                       </div>
                     )}
                   </div>
                 )}
-              </section>
-            </>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setBomDrawerOpen(true)}
+                className="cursor-pointer w-full py-1.5 px-3 rounded-[8px] border border-[#D8D2C7] bg-[#EAE6DD]/50 text-[11px] font-medium text-[#282A27] hover:border-[#34483A] transition-colors"
+              >
+                Edit Quantities &amp; Save for Later
+              </button>
+            </div>
           )}
         </div>
 
         {/* Primary Action Footer */}
-        <div className="p-3.5 border-t border-[#D8D2C7] bg-[#F6F3EC] shrink-0 space-y-1.5">
+        <div className="p-3.5 border-t border-[#D8D2C7] bg-[#F6F3EC] shrink-0 space-y-2">
           <div className="flex items-center justify-between text-[10.5px] text-[#77766F] tabular-nums">
             <span>
               {totalPieces} {totalPieces === 1 ? "item" : "items"} in cart
             </span>
-            <span>
-              Subtotal: ${(phase1TotalUsd ?? totalPriceUsd).toLocaleString()}
-            </span>
+            <span>Subtotal: ${effectiveSubtotal.toLocaleString()}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => setBomDrawerOpen(true)}
-            className="cursor-pointer w-full py-2.5 px-4 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[12.5px] font-medium hover:bg-[#2A3B2F] transition-colors flex items-center justify-center gap-2"
-          >
-            <span>
-              Review &amp; Buy · ${(phase1TotalUsd ?? totalPriceUsd).toLocaleString()}
-            </span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
+
+          {studioMode === "build" && activeStep === 1 && (
+            <button
+              type="button"
+              onClick={() => setActiveStep(2)}
+              className="cursor-pointer w-full py-2.5 px-4 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[12.5px] font-medium hover:bg-[#2A3B2F] transition-colors flex items-center justify-center gap-2 active:scale-[0.98]"
+            >
+              <span>Next: Customize</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {studioMode === "build" && activeStep === 2 && (
+            <button
+              type="button"
+              onClick={() => setActiveStep(3)}
+              className="cursor-pointer w-full py-2.5 px-4 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[12.5px] font-medium hover:bg-[#2A3B2F] transition-colors flex items-center justify-center gap-2 active:scale-[0.98]"
+            >
+              <span>
+                Review &amp; Buy · ${effectiveSubtotal.toLocaleString()}
+              </span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {(studioMode !== "build" || activeStep === 3) && (
+            <div className="space-y-1.5">
+              <a
+                href={bom.shopifyCartUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-disabled={bom.phase1Lines.length === 0}
+                className={`w-full py-2.5 px-4 rounded-[8px] text-[12.5px] font-medium inline-flex items-center justify-center gap-2 transition-colors active:scale-[0.98] ${
+                  bom.phase1Lines.length === 0
+                    ? "bg-[#77766F]/40 text-[#F6F3EC] pointer-events-none"
+                    : "bg-[#34483A] text-[#F6F3EC] hover:bg-[#2A3B2F]"
+                }`}
+              >
+                <ShoppingBag className="w-3.5 h-3.5 text-[#D4C1A5]" />
+                <span>
+                  Add to Cart · ${effectiveSubtotal.toLocaleString()}
+                </span>
+                <ExternalLink className="w-3 h-3 opacity-80" />
+              </a>
+
+              <button
+                type="button"
+                onClick={() => requestPosterCapture()}
+                className="cursor-pointer w-full py-1.5 px-3 rounded-[8px] border border-[#D8D2C7] bg-[#EAE6DD]/50 text-[11px] font-medium text-[#282A27] hover:border-[#34483A] inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Share2 className="w-3 h-3 text-[#34483A]" />
+                <span>Save &amp; Share Setup</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </aside>

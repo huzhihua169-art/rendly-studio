@@ -52,10 +52,10 @@ export function LeftGuidanceRail() {
         <div className="w-7 h-px bg-[#282A27]/30 my-3.5" />
 
         <div className="text-[10px] tracking-[0.14em] uppercase text-[#77766F] font-medium mb-2">
-          Starting Setups
+          Curated &amp; Creator Setups
         </div>
 
-        <div className="space-y-1.5" role="group" aria-label="Starting Room Setups">
+        <div className="space-y-1.5" role="group" aria-label="Curated and Creator Setups">
           {ROOM_SETUPS.map((setup) => {
             const active = roomSetupId === setup.id;
             return (
@@ -64,7 +64,7 @@ export function LeftGuidanceRail() {
                 type="button"
                 data-setup-id={setup.id}
                 onClick={() => applyRoomSetup(setup.id)}
-                className={`cursor-pointer w-full rounded-[9px] border px-3 py-2 text-left transition-all duration-150 ${
+                className={`cursor-pointer w-full rounded-[9px] border px-3 py-2 text-left transition-all duration-150 active:scale-[0.98] ${
                   active
                     ? "border-[#34483A] bg-[#F6F3EC] shadow-2xs"
                     : "border-[#D8D2C7]/85 bg-[#F6F3EC]/45 hover:bg-[#F6F3EC]/85 hover:border-[#71816E]"
@@ -92,7 +92,10 @@ export function LeftGuidanceRail() {
                     </span>
                   </span>
                 </div>
-                <div className="mt-0.5 text-[10.5px] text-[#77766F] truncate tabular-nums">
+                <div className="mt-0.5 text-[10px] text-[#77766F] truncate">
+                  {setup.styleTag}
+                </div>
+                <div className="mt-0.5 text-[10.5px] font-medium text-[#282A27]/80 truncate tabular-nums">
                   {setup.tagline}
                 </div>
               </button>
@@ -113,9 +116,9 @@ export function LeftGuidanceRail() {
             </span>
             <span>
               {obstacles.length > 0
-                ? `${obstacles.length} doors/windows`
+                ? `${obstacles.length} ${obstacles.length === 1 ? "door/window" : "doors/windows"}`
                 : wallBays.length > 0
-                  ? `${wallBays.length} bays`
+                  ? `${wallBays.length} ${wallBays.length === 1 ? "section" : "sections"}`
                   : "Open wall"}
             </span>
           </div>

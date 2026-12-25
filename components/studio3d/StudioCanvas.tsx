@@ -20,20 +20,22 @@ import {
   DeskAssembly3D,
   DesktopItems3D,
   RoomObstacles3D,
-  SmartSnapGuides3D,
   WallTrackSystem3D,
 } from "@/components/studio3d/DeskAndWallModules3D";
+import { BuildingController3D } from "@/components/studio3d/interaction/BuildingController3D";
+import { GhostPreview3D } from "@/components/studio3d/interaction/GhostPreview3D";
+import { SnapGuides3D } from "@/components/studio3d/interaction/SnapGuides3D";
 import { useDeskStore, type CameraPreset } from "@/store/useDeskStore";
 
 const CAMERA_PRESETS: Record<
   CameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  hero: { pos: [0.42, 1.24, 3.88], target: [0, 1.06, -0.05] },
-  front: { pos: [0, 1.2, 3.92], target: [0, 1.06, -0.05] },
+  hero: { pos: [0.48, 1.32, 4.38], target: [0, 1.16, -0.05] },
+  front: { pos: [0, 1.28, 4.38], target: [0, 1.16, -0.05] },
   top: { pos: [0, 4.05, 0.25], target: [0, 0.78, -0.05] },
   detail: { pos: [0.82, 1.38, 1.48], target: [-0.22, 1.32, -0.22] },
-  wide: { pos: [1.75, 1.56, 4.25], target: [0, 1.02, -0.08] },
+  wide: { pos: [1.85, 1.58, 4.55], target: [0, 1.12, -0.08] },
 };
 
 function prefersReducedMotion(): boolean {
@@ -41,13 +43,16 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function CameraRig() {
+function CameraRig({
+  controlsRef,
+}: {
+  controlsRef: React.RefObject<OrbitControlsImpl | null>;
+}) {
   const cameraPreset = useDeskStore((s) => s.cameraPreset);
   const cameraActionSeq = useDeskStore((s) => s.cameraActionSeq);
   const orbitTool = useDeskStore((s) => s.orbitTool);
   const zoomRequest = useDeskStore((s) => s.zoomRequest);
 
-  const controlsRef = useRef<OrbitControlsImpl>(null);
   const mountedRef = useRef(false);
   const animatingRef = useRef(false);
   const lastZoomSeqRef = useRef(0);
@@ -75,7 +80,7 @@ function CameraRig() {
     }
     animatingRef.current = true;
     invalidate();
-  }, [cameraPreset, cameraActionSeq, camera, invalidate]);
+  }, [cameraPreset, cameraActionSeq, camera, invalidate, controlsRef]);
 
   useEffect(() => {
     if (!zoomRequest || zoomRequest.seq === lastZoomSeqRef.current) return;
@@ -87,7 +92,7 @@ function CameraRig() {
     const nextDist = THREE.MathUtils.clamp(
       currentDist * zoomRequest.factor,
       1.05,
-      5.8
+      6.6
     );
     offset.setLength(nextDist);
     desiredTargetRef.current.copy(target);
@@ -102,7 +107,7 @@ function CameraRig() {
     }
     animatingRef.current = true;
     invalidate();
-  }, [zoomRequest, camera, invalidate]);
+  }, [zoomRequest, camera, invalidate, controlsRef]);
 
   useFrame((_, delta) => {
     if (!animatingRef.current || !controlsRef.current) return;
@@ -149,7 +154,7 @@ function CameraRig() {
       enableDamping
       dampingFactor={0.08}
       minDistance={1.05}
-      maxDistance={5.8}
+      maxDistance={6.6}
       minPolarAngle={0.08}
       maxPolarAngle={Math.PI * 0.495}
       minAzimuthAngle={-Math.PI * 0.45}
@@ -192,7 +197,11 @@ function SnapshotCapturer() {
   return null;
 }
 
-function RoomBackdrop3D() {
+function RoomBackdrop3D({
+  dragCommitTimestampRef,
+}: {
+  dragCommitTimestampRef: React.RefObject<number>;
+}) {
   const roomPresetId = useDeskStore((s) => s.roomPresetId);
   const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
   const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
@@ -237,6 +246,7 @@ function RoomBackdrop3D() {
     <group
       onClick={(e) => {
         e.stopPropagation();
+        if (Date.now() - dragCommitTimestampRef.current < 160) return;
         setSelectedTarget(null);
       }}
     >
@@ -480,6 +490,9 @@ function DemandInvalidator() {
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const explodedView = useDeskStore((s) => s.explodedView);
   const dragPreview = useDeskStore((s) => s.dragPreview);
+  const dragSession = useDeskStore((s) => s.dragSession);
+  const pendingDragPlacement = useDeskStore((s) => s.pendingDragPlacement);
+  const lastPlacedTarget = useDeskStore((s) => s.lastPlacedTarget);
   const showRulers = useDeskStore((s) => s.showRulers);
   const showEditGrid = useDeskStore((s) => s.showEditGrid);
   const lampOn = useDeskStore((s) => s.lampOn);
@@ -512,6 +525,9 @@ function DemandInvalidator() {
     selectedTarget,
     explodedView,
     dragPreview,
+    dragSession,
+    pendingDragPlacement,
+    lastPlacedTarget,
     showRulers,
     showEditGrid,
     lampOn,
@@ -569,6 +585,8 @@ export function StudioCanvas({
   const widthLabelRef = useRef<HTMLDivElement>(null);
   const heightLabelRef = useRef<HTMLDivElement>(null);
   const depthLabelRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const dragCommitTimestampRef = useRef<number>(0);
 
   const preset = getRoomPreset(roomPresetId);
   const bgHex = customWallHex ?? preset.wallHex;
@@ -676,12 +694,13 @@ export function StudioCanvas({
           />
 
           <MaterialsProvider>
-            <RoomBackdrop3D />
+            <RoomBackdrop3D dragCommitTimestampRef={dragCommitTimestampRef} />
             <RoomObstacles3D />
             <DeskAssembly3D />
             <WallTrackSystem3D />
             <DesktopItems3D />
-            <SmartSnapGuides3D />
+            <GhostPreview3D />
+            <SnapGuides3D />
             <CadRulers3D />
           </MaterialsProvider>
 
@@ -695,7 +714,11 @@ export function StudioCanvas({
           />
 
           <DemandInvalidator />
-          <CameraRig />
+          <CameraRig controlsRef={controlsRef} />
+          <BuildingController3D
+            controlsRef={controlsRef}
+            onDragCommitTimestamp={dragCommitTimestampRef}
+          />
           <SnapshotCapturer />
           <CadRulerProjector
             widthLabelRef={widthLabelRef}

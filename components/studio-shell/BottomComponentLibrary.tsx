@@ -33,8 +33,15 @@ function matchesBottomCategory(item: CatItem, cat: BottomCategoryId): boolean {
   }
   if (cat === "furniture") {
     if (item.isLifeProp) return false;
+    // Hide raw structural hardware (auto-calculated by system) & duplicate shelf/desk widths
+    if (item.category === "pillar" || item.category === "desk_frame") {
+      return false;
+    }
     if (item.category === "desk_top") {
       return item.sku_id === "RND-TOP-180";
+    }
+    if (item.category === "overhead_shelf") {
+      return item.sku_id === "RND-SHF-80";
     }
     return true;
   }
@@ -86,6 +93,8 @@ export function BottomComponentLibrary() {
   const placedItems = useDeskStore((s) => s.placedItems);
   const activeBayIndex = useDeskStore((s) => s.activeBayIndex);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
+  const viewDimension = useDeskStore((s) => s.viewDimension);
+  const dragSession = useDeskStore((s) => s.dragSession);
 
   const setHasDesk = useDeskStore((s) => s.setHasDesk);
   const addWallModule = useDeskStore((s) => s.addWallModule);
@@ -94,6 +103,8 @@ export function BottomComponentLibrary() {
   const addObstacle = useDeskStore((s) => s.addObstacle);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
   const setDragPreview = useDeskStore((s) => s.setDragPreview);
+  const setPendingDragPlacement = useDeskStore((s) => s.setPendingDragPlacement);
+  const commitDragSession3D = useDeskStore((s) => s.commitDragSession3D);
   const setStatusToast = useDeskStore((s) => s.setStatusToast);
 
   const filteredItems = useMemo(() => {
@@ -289,6 +300,7 @@ export function BottomComponentLibrary() {
     handleSelectOrAdd,
     handleStageDrop,
     addObstacle,
+    commitDragSession3D,
     evaluateDrop: (skuId: string, normX: number, normY: number) =>
       evaluateStageDropTarget({
         skuId,
@@ -308,6 +320,7 @@ export function BottomComponentLibrary() {
       handleSelectOrAdd,
       handleStageDrop,
       addObstacle,
+      commitDragSession3D,
       evaluateDrop: (skuId: string, normX: number, normY: number) =>
         evaluateStageDropTarget({
           skuId,
@@ -357,19 +370,32 @@ export function BottomComponentLibrary() {
       if (isDragging) {
         const rect = getStageRect();
         const overStage = isInside(ev.clientX, ev.clientY, rect);
+        const is3D = useDeskStore.getState().viewDimension === "3d";
         let snap: DragSnapEvaluation | null = null;
         if (overStage && rect) {
-          const normX = Math.max(0.02, Math.min(0.98, (ev.clientX - rect.left) / rect.width));
-          const normY = Math.max(0.08, Math.min(0.92, (ev.clientY - rect.top) / rect.height));
-          snap = dragCallbacksRef.current.evaluateDrop(payload.dragKey, normX, normY);
-          const qKey = `${Math.round(normX * 25)}:${Math.round(normY * 18)}`;
-          if (qKey !== lastPreviewKey) {
-            lastPreviewKey = qKey;
-            setDragPreview({ skuId: payload.dragKey, normX, normY });
+          if (is3D) {
+            setPendingDragPlacement({
+              skuId: payload.dragKey,
+              clientX: ev.clientX,
+              clientY: ev.clientY,
+            });
+          } else {
+            const normX = Math.max(0.02, Math.min(0.98, (ev.clientX - rect.left) / rect.width));
+            const normY = Math.max(0.08, Math.min(0.92, (ev.clientY - rect.top) / rect.height));
+            snap = dragCallbacksRef.current.evaluateDrop(payload.dragKey, normX, normY);
+            const qKey = `${Math.round(normX * 25)}:${Math.round(normY * 18)}`;
+            if (qKey !== lastPreviewKey) {
+              lastPreviewKey = qKey;
+              setDragPreview({ skuId: payload.dragKey, normX, normY });
+            }
           }
-        } else if (lastPreviewKey !== "") {
-          lastPreviewKey = "";
-          setDragPreview(null);
+        } else {
+          if (is3D) {
+            setPendingDragPlacement(null);
+          } else if (lastPreviewKey !== "") {
+            lastPreviewKey = "";
+            setDragPreview(null);
+          }
         }
         setDragState({
           dragKey: payload.dragKey,
@@ -388,29 +414,49 @@ export function BottomComponentLibrary() {
     const onUp = (ev: PointerEvent) => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
       setDragPreview(null);
+      const is3D = useDeskStore.getState().viewDimension === "3d";
       if (isDragging) {
         const rect = getStageRect();
         if (rect && isInside(ev.clientX, ev.clientY, rect)) {
-          dragCallbacksRef.current.handleStageDrop(
-            payload.dragKey,
-            ev.clientX,
-            ev.clientY,
-            rect,
-            payload.item,
-            payload.obstacle
-          );
+          if (is3D) {
+            dragCallbacksRef.current.commitDragSession3D();
+          } else {
+            dragCallbacksRef.current.handleStageDrop(
+              payload.dragKey,
+              ev.clientX,
+              ev.clientY,
+              rect,
+              payload.item,
+              payload.obstacle
+            );
+          }
         }
+        setPendingDragPlacement(null);
         setDragState(null);
-      } else if (payload.item) {
-        dragCallbacksRef.current.handleSelectOrAdd(payload.item);
-      } else if (payload.obstacle) {
-        dragCallbacksRef.current.addObstacle(payload.obstacle.type);
+      } else {
+        setPendingDragPlacement(null);
+        if (payload.item) {
+          dragCallbacksRef.current.handleSelectOrAdd(payload.item);
+        } else if (payload.obstacle) {
+          dragCallbacksRef.current.addObstacle(payload.obstacle.type);
+        }
       }
+    };
+
+    const onCancel = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onCancel);
+      setDragPreview(null);
+      setPendingDragPlacement(null);
+      setDragState(null);
     };
 
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onCancel);
   };
 
   const scrollRail = (dx: number) => {
@@ -469,47 +515,70 @@ export function BottomComponentLibrary() {
       )}
 
       {/* Drag-into-Stage Ghost Pill with Smart Snap Validation */}
-      {dragState && (
-        <div
-          className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rounded-[10px] border px-2.5 py-2 shadow-xl flex items-center gap-2 bg-[#F6F3EC] transition-colors"
-          style={{
-            left: dragState.clientX,
-            top: dragState.clientY,
-            borderColor:
-              dragState.overStage && dragState.snap
-                ? dragState.snap.valid
-                  ? "#34483A"
-                  : "#C77D5B"
-                : "#D8D2C7",
-          }}
-        >
-          <div className="w-9 h-7 flex items-center justify-center shrink-0">
-            {dragState.item && dragState.variant ? (
-              <ProductIllustration item={dragState.item} variant={dragState.variant} />
-            ) : dragState.obstacle ? (
-              <ObstacleIllustration type={dragState.obstacle.type} />
-            ) : null}
-          </div>
-          <div>
-            <div className="text-[11px] font-semibold text-[#282A27] whitespace-nowrap">
-              {dragState.title}
-            </div>
-            <div
-              className={`text-[9.5px] font-medium whitespace-nowrap ${
-                dragState.overStage && dragState.snap
-                  ? dragState.snap.valid
-                    ? "text-[#34483A]"
-                    : "text-[#C77D5B]"
-                  : "text-[#77766F]"
-              }`}
-            >
-              {dragState.overStage && dragState.snap
+      {dragState && (() => {
+        const liveValid =
+          viewDimension === "3d" && dragState.overStage && dragSession
+            ? dragSession.isValid
+            : dragState.overStage && dragState.snap
+              ? dragState.snap.valid
+              : null;
+        const liveLabel =
+          viewDimension === "3d" && dragState.overStage && dragSession
+            ? dragSession.isValid
+              ? (dragSession.targetLabel ?? "Snap to stage")
+              : "Invalid position"
+            : dragState.overStage && dragState.snap
+              ? dragState.snap.valid
                 ? dragState.snap.targetLabel
-                : "Drag onto Studio Stage"}
+                : "Invalid position"
+              : "Drag onto Studio Stage";
+
+        return (
+          <div
+            className="pointer-events-none fixed z-50 rounded-[10px] border px-2.5 py-2 shadow-xl flex items-center gap-2 bg-[#F6F3EC] transition-colors"
+            style={{
+              left: Math.min(
+                typeof window !== "undefined" ? window.innerWidth - 220 : dragState.clientX + 16,
+                dragState.clientX + 16
+              ),
+              top: Math.min(
+                typeof window !== "undefined" ? window.innerHeight - 64 : dragState.clientY + 18,
+                dragState.clientY + 18
+              ),
+              borderColor:
+                liveValid === null
+                  ? "#D8D2C7"
+                  : liveValid
+                    ? "#34483A"
+                    : "#C75B4B",
+            }}
+          >
+            <div className="w-9 h-7 flex items-center justify-center shrink-0">
+              {dragState.item && dragState.variant ? (
+                <ProductIllustration item={dragState.item} variant={dragState.variant} />
+              ) : dragState.obstacle ? (
+                <ObstacleIllustration type={dragState.obstacle.type} />
+              ) : null}
+            </div>
+            <div>
+              <div className="text-[11px] font-semibold text-[#282A27] whitespace-nowrap">
+                {dragState.title}
+              </div>
+              <div
+                className={`text-[9.5px] font-medium whitespace-nowrap ${
+                  liveValid === null
+                    ? "text-[#77766F]"
+                    : liveValid
+                      ? "text-[#34483A]"
+                      : "text-[#C75B4B]"
+                }`}
+              >
+                {liveLabel}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Category Navigation Row */}
       <div className="flex items-center justify-between gap-4">
@@ -639,18 +708,29 @@ export function BottomComponentLibrary() {
               {/* Modular Furniture & Free Decor */}
               {filteredItems.map((item) => {
                 const isMergedDeskTop = item.category === "desk_top";
+                const isMergedShelf = item.category === "overhead_shelf";
+                const activeBayW = wallBays[activeBayIndex]?.widthCm ?? 80;
+                const resolvedShelfItem = isMergedShelf
+                  ? catalogItemsBySku[activeBayW === 60 ? "RND-SHF-60" : "RND-SHF-80"] ?? item
+                  : item;
                 const resolvedDeskItem = isMergedDeskTop
                   ? catalogItemsBySku[`RND-TOP-${deskLength}`] ?? item
-                  : item;
-                const displayItem = isMergedDeskTop ? resolvedDeskItem : item;
+                  : resolvedShelfItem;
+                const displayItem = isMergedDeskTop ? resolvedDeskItem : resolvedShelfItem;
                 const variant = resolveVariant(displayItem);
                 const active = isItemActive(item);
                 const inspected = isItemInspected(item);
                 const catInfo = catalogItemsBySku[displayItem.sku_id];
-                const cardLabel = isMergedDeskTop ? "Desk Top" : item.shortName;
+                const cardLabel = isMergedDeskTop
+                  ? "Desk Top"
+                  : isMergedShelf
+                    ? "Wall Shelf"
+                    : item.shortName;
                 const cardTitle = isMergedDeskTop
                   ? "Solid Wood Desk Top (120–220cm)"
-                  : item.editorialLabel;
+                  : isMergedShelf
+                    ? "Wall Shelf (Auto-fits 60 or 80cm)"
+                    : item.editorialLabel;
 
                 return (
                   <button
@@ -675,16 +755,22 @@ export function BottomComponentLibrary() {
                           ? "Free Room Decor"
                           : isMergedDeskTop
                             ? "Custom Width 120–220cm"
-                            : "Modular System",
+                            : isMergedShelf
+                              ? "Auto-matches 60 / 80cm"
+                              : "Modular System",
                         title: cardTitle,
                         subtitle: displayItem.isOwnedPlaceholder
                           ? "$0 Free · Fits Desk & Shelves"
                           : isMergedDeskTop
-                            ? `From $295 · Currently ${deskLength}cm ($${displayItem.priceUsd})`
-                            : `$${displayItem.priceUsd} USD · Click or drag to place`,
+                            ? `From $290 · Frame auto-included ($${displayItem.priceUsd} top)`
+                            : isMergedShelf
+                              ? "From $88 · Pillars & brackets included"
+                              : `$${displayItem.priceUsd} USD · Click or drag to place`,
                         dimsText: isMergedDeskTop
                           ? `${deskLength}×${deskDepthCm}×3cm`
-                          : `${displayItem.dimensionsCm.w}×${displayItem.dimensionsCm.d}×${displayItem.dimensionsCm.h}cm`,
+                          : isMergedShelf
+                            ? "60 / 80 × 30cm"
+                            : `${displayItem.dimensionsCm.w}×${displayItem.dimensionsCm.d}×${displayItem.dimensionsCm.h}cm`,
                         item: displayItem,
                         variant,
                         leftPx: anchors.leftPx,
@@ -726,8 +812,10 @@ export function BottomComponentLibrary() {
                         {displayItem.isOwnedPlaceholder
                           ? "Free"
                           : isMergedDeskTop
-                            ? "$295+"
-                            : `$${displayItem.priceUsd}`}
+                            ? "$290+"
+                            : isMergedShelf
+                              ? "$88+"
+                              : `$${displayItem.priceUsd}`}
                       </span>
                     </div>
                   </button>

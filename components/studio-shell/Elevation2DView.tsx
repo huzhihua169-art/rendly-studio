@@ -163,7 +163,7 @@ export function Elevation2DView() {
       });
       const bayIndex = clientXToBayIndex(e.clientX);
       setWallModulePos(sess.moduleId, bayIndex, nextY);
-      setHoverSnapCm(`Bay ${bayIndex + 1} · ${nextY}cm (5cm snap)`);
+      setHoverSnapCm(`Section ${bayIndex + 1} · ${nextY}cm (5cm snap)`);
     } else if (sess.kind === "obstacle") {
       const dxCm = clientDeltaToCm(e.clientX - sess.startClientX);
       const dyCm = -clientDeltaToCm(e.clientY - sess.startClientY);

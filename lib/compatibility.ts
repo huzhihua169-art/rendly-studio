@@ -105,7 +105,7 @@ export function assessWallModuleCompatibility(params: {
     return {
       status: "incompatible",
       label: "Incompatible",
-      reason: `Assigned Bay ${mod.bayIndex + 1} does not exist in the current ${wallBays.length}-bay track layout.`,
+      reason: `Assigned Section ${mod.bayIndex + 1} does not exist in the current ${wallBays.length}-section wall layout.`,
       connectionType,
       installationMethod,
     };
@@ -115,7 +115,7 @@ export function assessWallModuleCompatibility(params: {
     return {
       status: "incompatible",
       label: "Incompatible",
-      reason: `80×40cm steel pegboard exceeds ${bay.widthCm}cm bay span.`,
+      reason: `80×40cm steel pegboard exceeds ${bay.widthCm}cm section width.`,
       connectionType,
       installationMethod,
     };
@@ -159,7 +159,7 @@ export function assessWallModuleCompatibility(params: {
     return {
       status: "incompatible",
       label: "Incompatible",
-      reason: `Overlaps adjacent module in Bay ${mod.bayIndex + 1} (needs vertical separation >= ${minGap}cm).`,
+      reason: `Overlaps adjacent module in Section ${mod.bayIndex + 1} (needs vertical separation >= ${minGap}cm).`,
       connectionType,
       installationMethod,
     };
@@ -194,7 +194,7 @@ export function assessWallModuleCompatibility(params: {
       status: "confirmed",
       label: "Confirmed",
       reason:
-        "80×40cm steel pegboard aligns with standard 80cm bay slotted uprights.",
+        "80×40cm steel pegboard aligns with standard 80cm section uprights.",
       connectionType,
       installationMethod,
     };
@@ -418,8 +418,8 @@ export function evaluateStageDropTarget(params: {
         widthCm: dims.w,
         depthCm: dims.d,
         heightCm: dims.h,
-        targetLabel: "No Bays · Click + Add Bay",
-        reason: "Add at least one 60cm/80cm track bay first.",
+        targetLabel: "No Sections · Click + Add Section",
+        reason: "Add at least one 60cm/80cm wall section first.",
       };
     }
 
@@ -458,8 +458,8 @@ export function evaluateStageDropTarget(params: {
         widthCm: 80,
         depthCm: dims.d,
         heightCm: dims.h,
-        targetLabel: `Incompatible · Bay ${bayIndex + 1} (${bay.widthCm}cm)`,
-        reason: `80×40cm pegboard exceeds Bay ${bayIndex + 1} (${bay.widthCm}cm span).`,
+        targetLabel: `Needs 80cm · Section ${bayIndex + 1} (${bay.widthCm}cm)`,
+        reason: `80×40cm pegboard needs an 80cm section (Section ${bayIndex + 1} is ${bay.widthCm}cm).`,
       };
     }
 
@@ -473,8 +473,8 @@ export function evaluateStageDropTarget(params: {
       widthCm: bay.widthCm,
       depthCm: dims.d,
       heightCm: dims.h,
-      targetLabel: `Snap to Bay ${bayIndex + 1} · ${yCm}cm`,
-      reason: `Attaches on 5cm rail increment inside Bay ${bayIndex + 1} (${bay.widthCm}cm).`,
+      targetLabel: `Snap to Section ${bayIndex + 1} · ${yCm}cm`,
+      reason: `Attaches on 5cm rail increment inside Section ${bayIndex + 1} (${bay.widthCm}cm).`,
     };
   }
 
@@ -510,7 +510,7 @@ export function evaluateStageDropTarget(params: {
       widthCm: dims.w,
       depthCm: dims.d,
       heightCm: dims.h,
-      targetLabel: `Snap to Pegboard (Bay ${pegMod.bayIndex + 1})`,
+      targetLabel: `Snap to Pegboard (Section ${pegMod.bayIndex + 1})`,
       reason: "Snaps onto steel pegboard hole matrix.",
     };
   }
@@ -555,8 +555,8 @@ export function evaluateStageDropTarget(params: {
         widthCm: dims.w,
         depthCm: dims.d,
         heightCm: dims.h,
-        targetLabel: `Snap to Bay ${bestMod.bayIndex + 1} Shelf (${surfaceY}cm)`,
-        reason: `Places ${cat?.shortName ?? "prop"} cleanly onto Bay ${bestMod.bayIndex + 1} shelf.`,
+        targetLabel: `Snap to Section ${bestMod.bayIndex + 1} Shelf (${surfaceY}cm)`,
+        reason: `Places ${cat?.shortName ?? "prop"} cleanly onto Section ${bestMod.bayIndex + 1} shelf.`,
       };
     }
   }
@@ -573,7 +573,7 @@ export function evaluateStageDropTarget(params: {
       depthCm: dims.d,
       heightCm: dims.h,
       targetLabel: "Needs a Shelf or Desk",
-      reason: "Enable a desk or add a shelf bay first to place props.",
+      reason: "Enable a desk or add a wall shelf first to place props.",
     };
   }
 

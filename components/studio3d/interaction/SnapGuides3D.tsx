@@ -1,0 +1,111 @@
+"use client";
+
+import React, { useMemo } from "react";
+import { Line } from "@react-three/drei";
+import { BACK_WALL_Z_M, DESK_HEIGHT_M, DESK_Z_M } from "@/lib/building/snapEngine3D";
+import { computeBayBoundsCm } from "@/lib/sandbox";
+import { useDeskStore } from "@/store/useDeskStore";
+
+export function SnapGuides3D() {
+  const dragSession = useDeskStore((s) => s.dragSession);
+  const wallBays = useDeskStore((s) => s.wallBays);
+  const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
+  const deskLength = useDeskStore((s) => s.deskLength);
+  const hasDesk = useDeskStore((s) => s.hasDesk);
+
+  const bounds = useMemo(() => computeBayBoundsCm(wallBays), [wallBays]);
+
+  if (!dragSession) return null;
+
+  const guideColor = dragSession.isValid ? "#34483A" : "#C75B4B";
+
+  // Pillar slot highlights for target existing section
+  const targetBay =
+    dragSession.targetKind === "wall_module" &&
+    dragSession.willAutoExtendBay === null &&
+    dragSession.snappedBayIndex !== null
+      ? bounds.bays[dragSession.snappedBayIndex]
+      : null;
+
+  const guideSpanHalfM = Math.max(
+    bounds.totalWidthCm / 200 + 0.35,
+    wallWidthCm / 200
+  );
+
+  return (
+    <group userData={{ ignoreRaycastDrag: true }}>
+      {/* Desktop 5cm alignment grid during desktop prop drag */}
+      {hasDesk &&
+        dragSession.targetKind === "placed_item" &&
+        dragSession.mountZone === "desktop" && (
+          <gridHelper
+            args={[
+              Math.max(2.4, deskLength / 100 + 0.2),
+              Math.max(16, Math.round(deskLength / 10)),
+              "#71816E",
+              "#CFC8BA",
+            ]}
+            position={[0, DESK_HEIGHT_M + 0.003, DESK_Z_M]}
+          />
+        )}
+
+      {/* Target Section Left/Right Pillar Slot Markers */}
+      {targetBay && dragSession.snappedYCm !== null && (
+        <>
+          {[targetBay.leftCm / 100, targetBay.rightCm / 100].map((px, i) => (
+            <mesh
+              key={`slot-hi-${i}`}
+              position={[
+                px,
+                (dragSession.snappedYCm ?? 150) / 100,
+                BACK_WALL_Z_M + 0.032,
+              ]}
+            >
+              <boxGeometry
+                args={[
+                  0.044,
+                  Math.max(0.16, dragSession.snappedHeightCm / 100 + 0.12),
+                  0.018,
+                ]}
+              />
+              <meshBasicMaterial
+                color={guideColor}
+                transparent
+                opacity={0.44}
+                depthWrite={false}
+              />
+            </mesh>
+          ))}
+        </>
+      )}
+
+      {/* SketchUp-style Horizontal Alignment Inference Guide Line */}
+      {dragSession.targetKind === "wall_module" &&
+        dragSession.alignmentGuideYCm != null && (
+          <group>
+            <Line
+              points={[
+                [
+                  -guideSpanHalfM,
+                  dragSession.alignmentGuideYCm / 100,
+                  BACK_WALL_Z_M + 0.045,
+                ],
+                [
+                  guideSpanHalfM,
+                  dragSession.alignmentGuideYCm / 100,
+                  BACK_WALL_Z_M + 0.045,
+                ],
+              ]}
+              color="#71816E"
+              lineWidth={1.6}
+              dashed
+              dashSize={0.045}
+              gapSize={0.025}
+              transparent
+              opacity={0.92}
+            />
+          </group>
+        )}
+    </group>
+  );
+}

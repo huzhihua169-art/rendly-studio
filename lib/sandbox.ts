@@ -200,7 +200,7 @@ export function detectRoomCollisions(params: {
         collidingObstacleIds.add(obs.id);
         collidingModuleIds.add(mod.id);
         messages.push(
-          `${obs.label} overlaps Bay ${mod.bayIndex + 1} ${mod.type.replace("_", " ")}`
+          `${obs.label} overlaps Section ${mod.bayIndex + 1} ${mod.type.replace("_", " ")}`
         );
       }
     }
@@ -250,6 +250,8 @@ export interface RoomSetupDefinition {
   id: RoomSetupId;
   name: string;
   tagline: string;
+  styleTag: string;
+  referencePriceUsd: number;
   badge: string;
   wallWidthCm: number;
   ceilingHeightCm: number;
@@ -279,9 +281,11 @@ export interface RoomSetupDefinition {
 export const ROOM_SETUPS: RoomSetupDefinition[] = [
   {
     id: "gaming_work",
-    name: "Gaming & Work Wall",
-    tagline: "180cm Desk · $1,170",
-    badge: "Popular",
+    name: "Creator Desk Wall",
+    tagline: "180cm Desk · 240cm Wall · $1,170",
+    styleTag: "Walnut & Charcoal · Creator",
+    referencePriceUsd: 1170,
+    badge: "Creator Pick",
     wallWidthCm: 240,
     ceilingHeightCm: 260,
     roomPresetId: "limewash",
@@ -309,8 +313,10 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
   },
   {
     id: "living_media",
-    name: "Living Media Wall",
-    tagline: "240cm Media & Vinyl Shelving",
+    name: "Living Vinyl Wall",
+    tagline: "240cm System · 280cm Wall · $1,394",
+    styleTag: "Birch & Walnut · Living",
+    referencePriceUsd: 1394,
     badge: "Living Room",
     wallWidthCm: 280,
     ceilingHeightCm: 260,
@@ -344,7 +350,9 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
   {
     id: "compact_studio",
     name: "Compact Studio",
-    tagline: "120cm Nook Desk + Tension Track",
+    tagline: "120cm Nook · 160cm Wall · $1,133",
+    styleTag: "Nordic Oak · Tension",
+    referencePriceUsd: 1133,
     badge: "Small Space",
     wallWidthCm: 160,
     ceilingHeightCm: 250,
@@ -371,8 +379,10 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
   },
   {
     id: "blank_wall",
-    name: "Blank Wall",
-    tagline: "Empty Architectural Bay · Build from Zero",
+    name: "Empty Wall",
+    tagline: "240cm Open Wall · Start from Zero",
+    styleTag: "Blank Canvas · Custom",
+    referencePriceUsd: 0,
     badge: "Clean Canvas",
     wallWidthCm: 240,
     ceilingHeightCm: 260,
@@ -426,6 +436,7 @@ export interface SerializedSandboxPayload {
     yc?: number;
     mz?: "desktop" | "shelf" | "pegboard" | "floor";
     wm?: string;
+    r?: number;
     p?: BuyPhase;
   }>;
   ob: Array<{

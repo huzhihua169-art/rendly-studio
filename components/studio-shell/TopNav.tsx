@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Search, Share2, ShoppingBag, Volume2, VolumeX, X } from "lucide-react";
+import { Redo2, Search, Share2, ShoppingBag, Undo2, Volume2, VolumeX, X } from "lucide-react";
 import { useDeskStore, type StudioMode } from "@/store/useDeskStore";
 
 const NAV_ITEMS: { id: StudioMode; label: string }[] = [
@@ -14,17 +14,21 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
   const studioMode = useDeskStore((s) => s.studioMode);
   const searchQuery = useDeskStore((s) => s.searchQuery);
   const soundMuted = useDeskStore((s) => s.soundMuted);
+  const canUndo = useDeskStore((s) => s.past.length > 0);
+  const canRedo = useDeskStore((s) => s.future.length > 0);
   const setStudioMode = useDeskStore((s) => s.setStudioMode);
   const setPanelOpen = useDeskStore((s) => s.setPanelOpen);
   const setSearchQuery = useDeskStore((s) => s.setSearchQuery);
   const toggleSoundMuted = useDeskStore((s) => s.toggleSoundMuted);
+  const undo = useDeskStore((s) => s.undo);
+  const redo = useDeskStore((s) => s.redo);
   const setBomDrawerOpen = useDeskStore((s) => s.setBomDrawerOpen);
   const requestPosterCapture = useDeskStore((s) => s.requestPosterCapture);
 
   const [searchOpen, setSearchOpen] = useState(false);
 
   return (
-    <header className="h-[64px] shrink-0 border-b border-[#D8D2C7] bg-[#EAE6DD] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 z-30">
+    <header className="h-[64px] shrink-0 border-b border-[#D8D2C7] bg-[#EAE6DD] px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4 z-30">
       {/* Left: Clean Rendly architectural roof wordmark */}
       <button
         type="button"
@@ -37,7 +41,7 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
         <div className="flex items-center text-[#282A27]">
           <svg
             viewBox="0 0 112 28"
-            className="h-[28px] w-auto overflow-visible"
+            className="h-[24px] sm:h-[28px] w-auto overflow-visible"
             aria-label="Rendly"
           >
             <path
@@ -66,7 +70,7 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
       {/* Center: Workflow Navigation */}
       <nav
         aria-label="Workspace Sections"
-        className="flex items-center gap-5 sm:gap-8 overflow-x-auto no-scrollbar"
+        className="min-w-0 flex items-center gap-3 sm:gap-8 overflow-x-auto no-scrollbar"
       >
         {NAV_ITEMS.map((item) => {
           const active = studioMode === item.id;
@@ -78,7 +82,7 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
                 setStudioMode(item.id);
                 setPanelOpen(true);
               }}
-              className={`cursor-pointer relative py-2 text-[13px] whitespace-nowrap transition-colors duration-200 ${
+              className={`cursor-pointer relative py-2 text-[12px] sm:text-[13px] whitespace-nowrap transition-colors duration-200 ${
                 active
                   ? "font-medium text-[#282A27]"
                   : "font-normal text-[#77766F] hover:text-[#282A27]"
@@ -93,10 +97,10 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
         })}
       </nav>
 
-      {/* Right: Search + Audio Mute + Cart (N) + Save & Share */}
-      <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+      {/* Right: Search + Undo/Redo + Audio Mute + Cart (N) + Save & Share */}
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         {searchOpen ? (
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] border border-[#D8D2C7] bg-[#F6F3EC]">
+          <div className="flex items-center gap-1.5 px-2 py-1 rounded-[8px] border border-[#D8D2C7] bg-[#F6F3EC]">
             <Search className="w-3.5 h-3.5 text-[#77766F]" />
             <input
               type="text"
@@ -104,7 +108,7 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search furniture..."
               autoFocus
-              className="w-24 sm:w-32 bg-transparent text-[12px] text-[#282A27] placeholder:text-[#77766F] focus:outline-none"
+              className="w-20 sm:w-32 bg-transparent text-[12px] text-[#282A27] placeholder:text-[#77766F] focus:outline-none"
             />
             <button
               type="button"
@@ -123,7 +127,7 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
             type="button"
             aria-label="Search items"
             onClick={() => setSearchOpen(true)}
-            className="cursor-pointer p-1.5 rounded-[7px] text-[#282A27] hover:bg-[#E4DED2] transition-colors duration-200"
+            className="hidden sm:inline-flex cursor-pointer p-1.5 rounded-[7px] text-[#282A27] hover:bg-[#E4DED2] transition-colors duration-200"
             title="Search furniture and decor"
           >
             <Search className="w-4 h-4" />
@@ -132,11 +136,41 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
 
         <button
           type="button"
+          onClick={undo}
+          disabled={!canUndo}
+          aria-label="Undo"
+          title="Undo (Ctrl+Z)"
+          className={`p-1 sm:p-1.5 rounded-[7px] transition-colors duration-150 ${
+            canUndo
+              ? "cursor-pointer text-[#282A27] hover:bg-[#E4DED2]"
+              : "cursor-not-allowed text-[#77766F]/40"
+          }`}
+        >
+          <Undo2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+        </button>
+
+        <button
+          type="button"
+          onClick={redo}
+          disabled={!canRedo}
+          aria-label="Redo"
+          title="Redo (Ctrl+Shift+Z)"
+          className={`p-1 sm:p-1.5 rounded-[7px] transition-colors duration-150 ${
+            canRedo
+              ? "cursor-pointer text-[#282A27] hover:bg-[#E4DED2]"
+              : "cursor-not-allowed text-[#77766F]/40"
+          }`}
+        >
+          <Redo2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+        </button>
+
+        <button
+          type="button"
           onClick={toggleSoundMuted}
           aria-label={soundMuted ? "Unmute snap audio" : "Mute snap audio"}
           aria-pressed={!soundMuted}
           title={soundMuted ? "Unmute Snap Audio" : "Mute Snap Audio"}
-          className={`cursor-pointer p-1.5 rounded-[7px] transition-colors duration-200 ${
+          className={`hidden sm:inline-flex cursor-pointer p-1.5 rounded-[7px] transition-colors duration-200 ${
             soundMuted
               ? "text-[#77766F] hover:bg-[#E4DED2]"
               : "text-[#34483A] hover:bg-[#E4DED2]"
@@ -149,7 +183,7 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
           )}
         </button>
 
-        <span className="h-4 w-px bg-[#D8D2C7]" aria-hidden="true" />
+        <span className="hidden sm:inline-block h-4 w-px bg-[#D8D2C7]" aria-hidden="true" />
 
         <button
           type="button"
@@ -164,10 +198,11 @@ export function TopNav({ totalPieces }: { totalPieces: number }) {
         <button
           type="button"
           onClick={() => requestPosterCapture()}
-          className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[12px] font-medium hover:bg-[#2A3B2F] transition-colors duration-200 shadow-xs active:scale-[0.98]"
+          className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[11.5px] sm:text-[12px] font-medium hover:bg-[#2A3B2F] transition-colors duration-200 shadow-xs active:scale-[0.98] whitespace-nowrap"
         >
           <Share2 className="w-3.5 h-3.5 hidden sm:inline" />
-          <span>Save &amp; Share</span>
+          <span className="sm:hidden">Share</span>
+          <span className="hidden sm:inline">Save &amp; Share</span>
         </button>
       </div>
     </header>

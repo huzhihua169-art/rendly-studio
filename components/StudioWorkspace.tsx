@@ -87,6 +87,7 @@ export function StudioWorkspace() {
   const orbitTool = useDeskStore((s) => s.orbitTool);
   const showEditGrid = useDeskStore((s) => s.showEditGrid);
   const dragPreview = useDeskStore((s) => s.dragPreview);
+  const dragSession = useDeskStore((s) => s.dragSession);
   const showRulers = useDeskStore((s) => s.showRulers);
   const lampOn = useDeskStore((s) => s.lampOn);
   const deskLength = useDeskStore((s) => s.deskLength);
@@ -112,6 +113,14 @@ export function StudioWorkspace() {
   const setLampOn = useDeskStore((s) => s.setLampOn);
   const setCustomRoomPhoto = useDeskStore((s) => s.setCustomRoomPhoto);
   const setBomDrawerOpen = useDeskStore((s) => s.setBomDrawerOpen);
+  const setPosterModalOpen = useDeskStore((s) => s.setPosterModalOpen);
+  const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
+  const setHasDesk = useDeskStore((s) => s.setHasDesk);
+  const removeWallModule = useDeskStore((s) => s.removeWallModule);
+  const removePlacedItem = useDeskStore((s) => s.removePlacedItem);
+  const removeObstacle = useDeskStore((s) => s.removeObstacle);
+  const undo = useDeskStore((s) => s.undo);
+  const redo = useDeskStore((s) => s.redo);
   const setViewDimension = useDeskStore((s) => s.setViewDimension);
   const setStatusToast = useDeskStore((s) => s.setStatusToast);
   const clearStatusToast = useDeskStore((s) => s.clearStatusToast);
@@ -174,6 +183,84 @@ export function StudioWorkspace() {
     const t = setTimeout(() => clearStatusToast(), 2600);
     return () => clearTimeout(t);
   }, [statusToast, clearStatusToast]);
+
+  // Global keyboard shortcuts (Undo / Redo / Delete / Escape)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      const state = useDeskStore.getState();
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) {
+          redo();
+        } else {
+          undo();
+        }
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+        return;
+      }
+
+      if (e.key === "Escape") {
+        if (state.dragSession) return;
+        if (state.bomDrawerOpen) {
+          setBomDrawerOpen(false);
+        } else if (state.posterModalOpen) {
+          setPosterModalOpen(false);
+        } else if (state.selectedTarget) {
+          setSelectedTarget(null);
+        }
+        return;
+      }
+
+      if (
+        (e.key === "Delete" || e.key === "Backspace") &&
+        !state.bomDrawerOpen &&
+        !state.posterModalOpen &&
+        state.selectedTarget
+      ) {
+        e.preventDefault();
+        const sel = state.selectedTarget;
+        if (sel.type === "wall_module") {
+          removeWallModule(sel.moduleId);
+        } else if (sel.type === "instance") {
+          removePlacedItem(sel.instanceId);
+        } else if (sel.type === "obstacle") {
+          removeObstacle(sel.obstacleId);
+        } else if (sel.type === "desk_top") {
+          setHasDesk(false);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    undo,
+    redo,
+    setBomDrawerOpen,
+    setPosterModalOpen,
+    setSelectedTarget,
+    removeWallModule,
+    removePlacedItem,
+    removeObstacle,
+    setHasDesk,
+  ]);
 
   const bom = useMemo(
     () =>
@@ -294,7 +381,7 @@ export function StudioWorkspace() {
           aria-label="Central Product Stage"
           data-stage-dropzone="true"
           className={`relative flex-1 min-h-[380px] lg:min-h-0 min-w-0 bg-[#EAE6DD] transition-shadow duration-200 ${
-            dragPreview ? "ring-2 ring-inset ring-[#34483A]/35" : ""
+            dragPreview || dragSession ? "ring-2 ring-inset ring-[#34483A]/30" : ""
           }`}
         >
           {viewDimension === "2d" || !webglAvailable ? (
@@ -308,36 +395,47 @@ export function StudioWorkspace() {
             />
           )}
 
-          {/* Unified Stage Top Overlay: + Add Bay + Floating Inspector (Row 1) + Single Collision Banner (Row 2) */}
+          {/* Unified Stage Top Overlay: + Add Section + Floating Inspector (Row 1) + Single Collision Banner (Row 2) */}
           {!bomDrawerOpen && !posterModalOpen && (
             <div className="pointer-events-none absolute top-3 inset-x-3 z-20 flex flex-col items-center gap-2">
               <div className="w-full flex items-start justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => addWallBay(60)}
-                  className="pointer-events-auto cursor-pointer shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[7px] border border-[#D8D2C7] bg-[#F6F3EC]/94 text-[11px] font-medium text-[#282A27] hover:border-[#34483A] shadow-2xs transition-colors"
-                  title="Add another 60cm column bay"
+                  className="pointer-events-auto cursor-pointer shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[7px] border border-[#D8D2C7] bg-[#F6F3EC]/94 text-[11px] font-medium text-[#282A27] hover:border-[#34483A] shadow-2xs transition-colors whitespace-nowrap"
+                  title="Add another 60cm wall section"
                 >
                   <Plus className="w-3 h-3 text-[#34483A]" />
-                  <span>Add Bay</span>
+                  <span>Add Section</span>
                 </button>
 
                 <div className="flex-1 flex justify-center min-w-0">
-                  <FloatingModuleInspector />
+                  {dragSession && !dragSession.isValid && dragSession.invalidReason ? (
+                    <div
+                      data-drag-invalid-alert="true"
+                      className="pointer-events-none max-w-full flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#C75B4B]/45 bg-[#FDF5F3]/96 text-[11px] font-medium text-[#A43B2C] shadow-xs"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#C75B4B]" />
+                      <span className="truncate">{dragSession.invalidReason}</span>
+                    </div>
+                  ) : (
+                    <FloatingModuleInspector />
+                  )}
                 </div>
 
-                <div className="hidden sm:block w-[78px] shrink-0" aria-hidden="true" />
+                <div className="hidden xl:block w-[94px] shrink-0" aria-hidden="true" />
               </div>
 
-              {collision.messages.length > 0 && (
-                <div
-                  data-collision-alert="true"
-                  className="pointer-events-none max-w-[92%] flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#B93829]/45 bg-[#FBF4F2]/96 text-[11px] font-medium text-[#9B2C20] shadow-xs"
-                >
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#B93829]" />
-                  <span className="truncate">{collision.messages[0]}</span>
-                </div>
-              )}
+              {!(dragSession && !dragSession.isValid && dragSession.invalidReason) &&
+                collision.messages.length > 0 && (
+                  <div
+                    data-collision-alert="true"
+                    className="pointer-events-none max-w-[92%] flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#B93829]/45 bg-[#FBF4F2]/96 text-[11px] font-medium text-[#9B2C20] shadow-xs"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#B93829]" />
+                    <span className="truncate">{collision.messages[0]}</span>
+                  </div>
+                )}
             </div>
           )}
 
