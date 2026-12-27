@@ -279,10 +279,10 @@ export function BomDrawer() {
     >
       <aside
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[420px] h-full bg-[#F6F3EC]/95 backdrop-blur-xl border-l border-[#D8D2C7]/80 shadow-[0_0_50px_rgba(30,36,31,0.14)] rounded-l-[24px] flex flex-col overflow-hidden animate-apple-drawer"
+        className="w-full max-w-none md:max-w-[420px] h-dvh md:h-full bg-[#F6F3EC]/95 backdrop-blur-xl border-0 md:border-l border-[#D8D2C7]/80 shadow-[0_0_50px_rgba(30,36,31,0.14)] rounded-none md:rounded-l-[24px] flex flex-col overflow-hidden animate-apple-drawer"
       >
         {/* Header */}
-        <div className="px-6 pt-6 pb-4 border-b border-[#D8D2C7]/75 flex items-start justify-between gap-3">
+        <div className="px-5 md:px-6 pt-[max(1.25rem,env(safe-area-inset-top))] md:pt-6 pb-4 border-b border-[#D8D2C7]/75 flex items-start justify-between gap-3 shrink-0">
           <div>
             <h2 className="text-[22px] font-semibold leading-tight tracking-[-0.02em] text-[#282A27]">
               Review &amp; Buy
@@ -300,14 +300,14 @@ export function BomDrawer() {
             type="button"
             onClick={() => setBomDrawerOpen(false)}
             aria-label="Close Review & Buy drawer"
-            className="cursor-pointer w-9 h-9 rounded-full bg-[#EAE6DD]/80 hover:bg-[#E4DED2] text-[#77766F] hover:text-[#282A27] inline-flex items-center justify-center shrink-0 transition-colors"
+            className="cursor-pointer w-10 h-10 md:w-9 md:h-9 rounded-full bg-[#EAE6DD]/80 hover:bg-[#E4DED2] text-[#77766F] hover:text-[#282A27] inline-flex items-center justify-center shrink-0 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto editorial-scroll px-5 py-4 space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y ios-scroll editorial-scroll px-4 md:px-5 py-4 space-y-3">
           {/* Hardware Included Guarantee */}
           <div className="rounded-2xl border border-[#34483A]/25 bg-[#34483A]/8 px-4 py-3 flex items-center gap-2.5 text-[12px] font-medium text-[#34483A]">
             <span className="w-5 h-5 rounded-full bg-[#34483A] text-[#F6F3EC] flex items-center justify-center shrink-0">
@@ -362,7 +362,7 @@ export function BomDrawer() {
         </div>
 
         {/* Footer Totals & Shopify Checkout */}
-        <div className="px-6 py-5 border-t border-[#D8D2C7]/75 bg-[#EAE6DD]/55 space-y-3">
+        <div className="shrink-0 px-5 md:px-6 pt-4 md:pt-5 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-5 border-t border-[#D8D2C7]/75 bg-[#EAE6DD]/55 space-y-2.5 md:space-y-3">
           <div className="flex items-baseline justify-between">
             <div>
               <div className="text-[12px] font-medium text-[#282A27]">

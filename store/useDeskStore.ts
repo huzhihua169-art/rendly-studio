@@ -30,7 +30,7 @@ import {
   realignShelfItemsToBays,
   type DragSession3D,
 } from "@/lib/building/snapEngine3D";
-import { computeSnapPosition, getSmartClickPlacement } from "@/lib/snapping";
+import { computeSnapPosition } from "@/lib/snapping";
 import {
   captureStructuralSnapshot,
   MAX_HISTORY_STEPS,
@@ -2385,66 +2385,51 @@ export const useDeskStore = create<DeskGameStoreState>()(
           skuId === "RND-HK-SMALL" ||
           skuId === "RND-BOX-ORG";
 
-        // If no desk (e.g., Living Media Wall) and a shelf exists, place onto shelf automatically
-        if (!state.hasDesk && !isPegAcc && shelfHosts.length > 0) {
-          const { bays } = computeBayBoundsCm(state.wallBays);
-          const host = shelfHosts[state.placedItems.length % shelfHosts.length];
-          const bay = bays[host.bayIndex];
-          const xCm = snap5Cm((bay?.centerCm ?? 0) + ((state.placedItems.length % 3) - 1) * 15);
-          const yCm = host.type === "drawer_cabinet" ? host.yCm + 15 : host.yCm;
-          return get().addPlacedItemAt(skuId, 50, 42, xCm, -30, {
-            yCm,
-            mountZone: "shelf",
-            wallModuleId: host.id,
-          });
-        }
+        const { bays } = computeBayBoundsCm(state.wallBays);
+        const dims = item.dimensionsCm;
+        const wCm = dims.w;
+        const dCm = dims.d;
 
-        if (!state.hasDesk && !isPegAcc && shelfHosts.length === 0) {
-          const xOff = snap5Cm(((state.placedItems.length % 5) - 2) * 35);
-          return get().addPlacedItemAt(skuId, 50, 78, xOff, 28, {
-            yCm: 0,
-            mountZone: "floor",
-            snappedTarget: `Placed ${item.shortName} on floor`,
-          });
-        }
-
+        // Pegboard accessories: snap to real pegboard hole slots without overlapping other hooks
         if (isPegAcc) {
-          // Place pegboard accessories onto a real pegboard surface (never floating on bare wall)
           const pegHosts = state.wallModules.filter((m) => m.type === "pegboard");
           if (pegHosts.length === 0) {
             playSnapSound("warn");
             set({ statusToast: "Add a Steel Pegboard first for pegboard hooks & bins" });
             return null;
           }
-          const { bays } = computeBayBoundsCm(state.wallBays);
+          const offsets = [-20, 20, -10, 10, 0, 30, -30, 25, -25, 35, -35];
+          const rowDeltas = [-5, 8, -12, 14];
           for (let attempt = 0; attempt < pegHosts.length; attempt++) {
             const host = pegHosts[(state.activeBayIndex + attempt) % pegHosts.length];
             const bay = bays[host.bayIndex];
             if (!bay) continue;
-            const offsets = [-20, 20, -10, 10, 0, 30, -30];
-            for (const off of offsets) {
-              const cx = snap5Cm(bay.centerCm + off);
-              const cy = snap5Cm(
-                Math.max(host.yCm - 15, Math.min(host.yCm + 15, host.yCm - 5))
-              );
-              const overlapsPeg = state.placedItems.some((p) => {
-                if ((p.mountZone ?? "desktop") !== "pegboard") return false;
-                if (p.wallModuleId && p.wallModuleId !== host.id) return false;
-                const pc = catalogItemsBySku[p.skuId];
-                return (
-                  Math.abs(p.xCm - cx) <
-                    ((pc?.dimensionsCm.w ?? 10) + item.dimensionsCm.w) / 2 - 2 &&
-                  Math.abs((p.yCm ?? host.yCm) - cy) <
-                    ((pc?.dimensionsCm.h ?? 10) + item.dimensionsCm.h) / 2 - 2
+            for (const dy of rowDeltas) {
+              for (const off of offsets) {
+                const cx = snap5Cm(bay.centerCm + off);
+                if (cx < bay.leftCm + 8 || cx > bay.rightCm - 8) continue;
+                const cy = snap5Cm(
+                  Math.max(host.yCm - 15, Math.min(host.yCm + 15, host.yCm + dy))
                 );
-              });
-              if (overlapsPeg) continue;
-              return get().addPlacedItemAt(skuId, 50, 40, cx, -34, {
-                yCm: cy,
-                mountZone: "pegboard",
-                wallModuleId: host.id,
-                snappedTarget: `Snapped to Pegboard (Section ${host.bayIndex + 1})`,
-              });
+                const overlapsPeg = state.placedItems.some((p) => {
+                  if ((p.mountZone ?? "desktop") !== "pegboard") return false;
+                  if (p.wallModuleId && p.wallModuleId !== host.id) return false;
+                  const pc = catalogItemsBySku[p.skuId];
+                  return (
+                    Math.abs(p.xCm - cx) <
+                      ((pc?.dimensionsCm.w ?? 10) + wCm) / 2 - 2 &&
+                    Math.abs((p.yCm ?? host.yCm) - cy) <
+                      ((pc?.dimensionsCm.h ?? 10) + dims.h) / 2 - 2
+                  );
+                });
+                if (overlapsPeg) continue;
+                return get().addPlacedItemAt(skuId, 50, 40, cx, -34, {
+                  yCm: cy,
+                  mountZone: "pegboard",
+                  wallModuleId: host.id,
+                  snappedTarget: `Snapped to Pegboard (Section ${host.bayIndex + 1})`,
+                });
+              }
             }
           }
           playSnapSound("warn");
@@ -2452,59 +2437,165 @@ export const useDeskStore = create<DeskGameStoreState>()(
           return null;
         }
 
-        const snapped = getSmartClickPlacement(
-          skuId,
-          deskSpanToLegacyWidth(state.deskLength),
-          state.placedItems
-        );
-
-        const instanceId = makeInstanceId(skuId);
-        const zIndex = state.nextZIndex + 1;
-        const halfSpan = Math.round(state.deskLength * 0.36);
-        const sameCatCount = state.placedItems.filter((p) => p.skuId === skuId).length;
-        const baseX =
-          item.category === "monitor_riser" || item.category === "monitor_display"
-            ? -10 + sameCatCount * 40
-            : item.category === "ambient_gear" || item.category === "life_prop"
-              ? skuId === "RND-LMP-WARM"
-                ? -halfSpan
-                : Math.min(halfSpan, -35 + state.placedItems.length * 25)
-              : -25 + (state.placedItems.length % 5) * 15;
-        const clampedX = snap5Cm(Math.max(-halfSpan, Math.min(halfSpan, baseX)));
-        const zCm =
-          item.category === "monitor_riser" || item.category === "monitor_display"
-            ? -15
-            : isPegAcc
-              ? -34
-              : 6;
-
-        const newItem: PlacedItem = {
-          instanceId,
-          skuId,
-          variantId: item.defaultVariantId,
-          x: snapped.x,
-          y: snapped.y,
-          xCm: clampedX,
-          zCm,
-          mountZone: isPegAcc ? "pegboard" : "desktop",
-          buyPhase: "phase_1",
-          zIndex,
-          scale: 1,
-          snappedTarget: snapped.snappedTarget,
+        // Build ordered candidate surfaces (desktop first when desk exists, else shelves first)
+        type SurfaceCand =
+          | { kind: "desktop" }
+          | { kind: "shelf"; host: WallModule }
+          | { kind: "floor" };
+        const surfaces: SurfaceCand[] = [];
+        const pushShelves = () => {
+          for (const h of shelfHosts) surfaces.push({ kind: "shelf", host: h });
         };
+        if (state.hasDesk) {
+          surfaces.push({ kind: "desktop" });
+          pushShelves();
+        } else {
+          pushShelves();
+          surfaces.push({ kind: "floor" });
+        }
 
-        playSnapSound("place");
-        set({
-          ...withHistory(state),
-          placedItems: [...state.placedItems, newItem],
-          nextZIndex: zIndex,
-          selectedTarget: { type: "instance", instanceId },
-          lastDroppedInstanceId: instanceId,
-          lastPlacedTarget: { id: instanceId, at: Date.now() },
-          statusToast: snapped.snappedTarget ?? `Placed ${item.shortName}`,
-        });
+        const isBackItem =
+          item.category === "monitor_riser" || item.category === "monitor_display";
 
-        return instanceId;
+        for (const surf of surfaces) {
+          if (surf.kind === "desktop") {
+            const maxAbsX = Math.max(0, state.deskLength / 2 - wCm / 2 - 2);
+            const minZ = -state.deskDepthCm / 2 + dCm / 2 + 2;
+            const maxZ = state.deskDepthCm / 2 - dCm / 2 - 2;
+            if (minZ > maxZ) continue;
+            const zRows = isBackItem
+              ? [Math.max(minZ, Math.min(maxZ, -15))]
+              : [-14, 2, -24, 10]
+                  .map((z) => Math.max(minZ, Math.min(maxZ, z)))
+                  .filter((z, i, arr) => arr.indexOf(z) === i);
+
+            for (let dx = 0; dx <= maxAbsX; dx += 5) {
+              for (const sign of dx === 0 ? [1] : [-1, 1]) {
+                const cx = snap5Cm(sign * dx);
+                for (const cz of zRows) {
+                  const ov = checkSurfacePropOverlapCm({
+                    candidateXCm: cx,
+                    candidateZCm: cz,
+                    candidateWidthCm: wCm,
+                    candidateDepthCm: dCm,
+                    candidateSkuId: skuId,
+                    mountZone: "desktop",
+                    placedItems: state.placedItems,
+                  });
+                  if (ov.overlaps) continue;
+                  const instanceId = makeInstanceId(skuId);
+                  const zIndex = state.nextZIndex + 1;
+                  const newItem: PlacedItem = {
+                    instanceId,
+                    skuId,
+                    variantId: item.defaultVariantId,
+                    x: 50 + (cx / Math.max(120, state.deskLength)) * 60,
+                    y: 62,
+                    xCm: cx,
+                    zCm: cz,
+                    mountZone: "desktop",
+                    buyPhase: "phase_1",
+                    zIndex,
+                    scale: 1,
+                    snappedTarget: "Placed on desktop",
+                  };
+                  playSnapSound("place");
+                  set({
+                    ...withHistory(state),
+                    placedItems: [...state.placedItems, newItem],
+                    nextZIndex: zIndex,
+                    selectedTarget: { type: "instance", instanceId },
+                    lastDroppedInstanceId: instanceId,
+                    lastPlacedTarget: { id: instanceId, at: Date.now() },
+                    statusToast: `Added ${item.shortName} · Placed on desktop`,
+                  });
+                  return instanceId;
+                }
+              }
+            }
+          } else if (surf.kind === "shelf") {
+            const host = surf.host;
+            const bay = bays[host.bayIndex];
+            if (!bay || wCm > bay.widthCm - 4) continue;
+            const minX = bay.leftCm + wCm / 2 + 1;
+            const maxX = bay.rightCm - wCm / 2 - 1;
+            if (minX > maxX) continue;
+            for (let dx = 0; dx <= bay.widthCm; dx += 5) {
+              for (const sign of dx === 0 ? [1] : [-1, 1]) {
+                const rawX = bay.centerCm + sign * dx;
+                if (rawX < minX - 4 || rawX > maxX + 4) continue;
+                const cx = snap5Cm(Math.max(minX, Math.min(maxX, rawX)));
+                const ov = checkSurfacePropOverlapCm({
+                  candidateXCm: cx,
+                  candidateZCm: -28,
+                  candidateWidthCm: wCm,
+                  candidateDepthCm: dCm,
+                  candidateSkuId: skuId,
+                  mountZone: "shelf",
+                  hostWallModuleId: host.id,
+                  placedItems: state.placedItems,
+                });
+                if (ov.overlaps) continue;
+                const instanceId = makeInstanceId(skuId);
+                const zIndex = state.nextZIndex + 1;
+                const newItem: PlacedItem = {
+                  instanceId,
+                  skuId,
+                  variantId: item.defaultVariantId,
+                  x: 50,
+                  y: 42,
+                  xCm: cx,
+                  zCm: -28,
+                  yCm: getHostSurfaceYCm(host),
+                  mountZone: "shelf",
+                  wallModuleId: host.id,
+                  buyPhase: "phase_1",
+                  zIndex,
+                  scale: 1,
+                  snappedTarget: `Snapped to Section ${host.bayIndex + 1} Shelf`,
+                };
+                playSnapSound("place");
+                set({
+                  ...withHistory(state),
+                  placedItems: [...state.placedItems, newItem],
+                  nextZIndex: zIndex,
+                  selectedTarget: { type: "instance", instanceId },
+                  lastDroppedInstanceId: instanceId,
+                  lastPlacedTarget: { id: instanceId, at: Date.now() },
+                  statusToast: `Added ${item.shortName} · Section ${host.bayIndex + 1} shelf`,
+                });
+                return instanceId;
+              }
+            }
+          } else {
+            // Floor fallback (only sensible freestanding props) along the open wall floor
+            const minX = -state.wallWidthCm / 2 + wCm / 2 + 6;
+            const maxX = state.wallWidthCm / 2 - wCm / 2 - 6;
+            if (minX > maxX) continue;
+            for (let x = minX; x <= maxX; x += 10) {
+              const cx = snap5Cm(x);
+              const ov = checkSurfacePropOverlapCm({
+                candidateXCm: cx,
+                candidateZCm: 34,
+                candidateWidthCm: wCm,
+                candidateDepthCm: dCm,
+                candidateSkuId: skuId,
+                mountZone: "floor",
+                placedItems: state.placedItems,
+              });
+              if (ov.overlaps) continue;
+              return get().addPlacedItemAt(skuId, 50, 78, cx, 34, {
+                yCm: 0,
+                mountZone: "floor",
+                snappedTarget: `Placed ${item.shortName} on floor`,
+              });
+            }
+          }
+        }
+
+        playSnapSound("warn");
+        set({ statusToast: `No free spot for ${item.shortName} — move or remove an item first` });
+        return null;
       },
 
       updatePlacedItemPosition: (instanceId, x, y, snappedTarget) =>

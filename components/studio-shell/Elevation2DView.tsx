@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
-import { Layers } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Layers, Minus, Plus } from "lucide-react";
 import { catalogItemsBySku, getVariant } from "@/lib/catalog";
 import {
   clampModuleYCm,
@@ -9,7 +9,9 @@ import {
   detectRoomCollisions,
   snap5Cm,
 } from "@/lib/sandbox";
+import { useMobileLayout } from "@/lib/useMobileLayout";
 import { useDeskStore } from "@/store/useDeskStore";
+import type { DeskSpanCm } from "@/lib/supply-chain";
 
 const FINISH_HEX: Record<string, string> = {
   walnut: "#805536",
@@ -65,10 +67,37 @@ export function Elevation2DView() {
   const setWallModulePos = useDeskStore((s) => s.setWallModulePos);
   const updateObstacle = useDeskStore((s) => s.updateObstacle);
   const setPlacedItemMount = useDeskStore((s) => s.setPlacedItemMount);
+  const setWallWidthCm = useDeskStore((s) => s.setWallWidthCm);
+  const setCeilingHeightCm = useDeskStore((s) => s.setCeilingHeightCm);
+  const setDeskLength = useDeskStore((s) => s.setDeskLength);
+  const addObstacle = useDeskStore((s) => s.addObstacle);
 
+  const { isMobile } = useMobileLayout();
   const svgRef = useRef<SVGSVGElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragSession | null>(null);
   const [hoverSnapCm, setHoverSnapCm] = useState<string | null>(null);
+  const [boxSize, setBoxSize] = useState({ w: 375, h: 460 });
+
+  useEffect(() => {
+    if (!isMobile) return;
+    const el = boxRef.current;
+    if (!el) return;
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 80) {
+        setBoxSize((prev) =>
+          Math.abs(prev.w - r.width) > 0.5 || Math.abs(prev.h - r.height) > 0.5
+            ? { w: Math.round(r.width), h: Math.max(220, Math.round(r.height)) }
+            : prev
+        );
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isMobile]);
 
   const collision = useMemo(
     () =>
@@ -89,13 +118,36 @@ export function Elevation2DView() {
   const woodFill = FINISH_HEX[deskTopVariantId] ?? "#805536";
   const metalFill = FINISH_HEX[deskFrameVariantId] ?? "#282A27";
 
-  const pxPerCm = Math.min(
-    2.1,
-    600 / Math.max(wallWidthCm, hasDesk ? deskLength : 120),
-    318 / Math.max(220, ceilingHeightCm)
-  );
-  const centerX = 360;
-  const floorY = 416;
+  // Mobile: width-driven full-bleed scale (wall spans ~95.7% of screen width, true aspect preserved).
+  // Desktop: exact original scale and layout.
+  const mobileMarginL = 16;
+  const mobileMarginR = 1;
+  const mobileMarginTop = 30;
+  const mobileMarginBottom = 40;
+  const mobileDrawW = Math.max(120, boxSize.w - mobileMarginL - mobileMarginR);
+  const pxPerCm = isMobile
+    ? Math.min(
+        mobileDrawW / Math.max(wallWidthCm, hasDesk ? deskLength : 60, 60),
+        (Math.max(boxSize.h, 360) - mobileMarginTop - mobileMarginBottom) *
+          1.22 /
+          Math.max(ceilingHeightCm, 60)
+      )
+    : Math.min(
+        2.1,
+        600 / Math.max(wallWidthCm, hasDesk ? deskLength : 120),
+        318 / Math.max(220, ceilingHeightCm)
+      );
+  const mobileWallPxH = ceilingHeightCm * pxPerCm;
+  const centerX = isMobile
+    ? mobileMarginL + (boxSize.w - mobileMarginL - mobileMarginR) / 2
+    : 360;
+  const floorY = isMobile
+    ? mobileMarginTop + mobileWallPxH
+    : 416;
+  const vbW = isMobile ? boxSize.w : 720;
+  const vbH = isMobile
+    ? Math.max(boxSize.h, floorY + mobileMarginBottom)
+    : 455;
   const wallPxW = wallWidthCm * pxPerCm;
   const wallLeft = centerX - wallPxW / 2;
   const wallTopY = floorY - ceilingHeightCm * pxPerCm;
@@ -132,7 +184,7 @@ export function Elevation2DView() {
     const svg = svgRef.current;
     if (!svg) return deltaPx / pxPerCm;
     const rect = svg.getBoundingClientRect();
-    const scaleX = 720 / Math.max(1, rect.width);
+    const scaleX = vbW / Math.max(1, rect.width);
     return (deltaPx * scaleX) / pxPerCm;
   };
 
@@ -140,7 +192,7 @@ export function Elevation2DView() {
     const svg = svgRef.current;
     if (!svg || bays.length === 0) return 0;
     const rect = svg.getBoundingClientRect();
-    const svgX = ((clientX - rect.left) / Math.max(1, rect.width)) * 720;
+    const svgX = ((clientX - rect.left) / Math.max(1, rect.width)) * vbW;
     const cmFromCenter = (svgX - centerX) / pxPerCm;
     let bestIdx = 0;
     let bestDist = Infinity;
@@ -186,55 +238,19 @@ export function Elevation2DView() {
     setHoverSnapCm(null);
   };
 
-  return (
-    <div
-      onClick={() => setSelectedTarget(null)}
-      className="w-full h-full flex flex-col items-center justify-center bg-[#EAE6DD] px-3 sm:px-6 pt-20 pb-40 overflow-y-auto"
-    >
-      <div className="w-full max-w-[780px] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] p-4 sm:p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8D2C7] pb-2.5 mb-2.5">
-          <div>
-            <div className="text-[10px] tracking-[0.14em] uppercase text-[#77766F]">
-              2D Room Blueprint · Drag items or click a column
-            </div>
-            <div className="text-[13.5px] font-medium text-[#282A27] tabular-nums">
-              {wallWidthCm}×{ceilingHeightCm}cm Wall
-              {hasDesk ? ` · ${deskLength}×${deskDepthCm}cm Desk` : " · Wall-Only Layout"}
-              {wallBays.length > 0
-                ? ` · ${wallBays.map((b) => `${b.widthCm}cm`).join("+")} Columns`
-                : " · Open Wall"}
-            </div>
-          </div>
+  const stepDeskSize = (dir: 1 | -1) => {
+    const sizes: DeskSpanCm[] = [120, 160, 180, 210, 220];
+    const idx = sizes.indexOf(deskLength as DeskSpanCm);
+    const safeIdx = idx === -1 ? 2 : idx;
+    const next = sizes[Math.max(0, Math.min(sizes.length - 1, safeIdx + dir))];
+    setDeskLength(next);
+  };
 
-          <div className="flex items-center gap-2">
-            {hoverSnapCm && (
-              <span className="px-2 py-0.5 rounded-[5px] bg-[#34483A] text-[#F6F3EC] text-[10.5px] tabular-nums">
-                {hoverSnapCm}
-              </span>
-            )}
-            <span className="text-[11px] text-[#77766F] tabular-nums inline-flex items-center gap-1">
-              <Layers className="w-3.5 h-3.5 text-[#34483A]" />
-              {wallBays.length === 0
-                ? "No Wall Track"
-                : mountMode === "floor_tension"
-                  ? `${totalWidthCm}cm W · ${ceilingHeightCm}cm Tension Uprights`
-                  : `${totalWidthCm}cm W · ${pillarHeightCm}cm Wall Uprights`}
-            </span>
-          </div>
-        </div>
-
-        <svg
-          ref={svgRef}
-          viewBox="0 0 720 455"
-          className="w-full h-auto touch-none select-none"
-          role="img"
-          aria-label="Interactive 2D Architectural Elevation"
-          onPointerMove={handlePointerMove}
-          onPointerUp={endDrag}
-          onPointerLeave={endDrag}
-        >
+  const blueprintContent = (
+    <>
           {/* Room boundary elevation wall */}
           <rect
+            data-elevation-wall-rect="true"
             x={wallLeft}
             y={wallTopY}
             width={wallPxW}
@@ -257,20 +273,62 @@ export function Elevation2DView() {
           />
           <text
             x={centerX}
-            y={Math.max(18, wallTopY - 35)}
+            y={Math.max(16, wallTopY - 34)}
             textAnchor="middle"
             fill="#77766F"
             fontSize="10"
             fontFamily="var(--font-poppins), sans-serif"
           >
-            Room Wall: {wallWidthCm}cm W × {ceilingHeightCm}cm H
+            {isMobile
+              ? `${wallWidthCm} cm`
+              : `Room Wall: ${wallWidthCm}cm W × ${ceilingHeightCm}cm H`}
           </text>
+
+          {/* Mobile vertical ceiling-height ruler on the left edge */}
+          {isMobile && (
+            <g aria-label="Ceiling height ruler">
+              <line
+                x1={wallLeft - 5}
+                y1={wallTopY}
+                x2={wallLeft - 5}
+                y2={floorY}
+                stroke="#9B968B"
+                strokeWidth="0.9"
+              />
+              <line x1={wallLeft - 8} y1={wallTopY} x2={wallLeft - 2} y2={wallTopY} stroke="#9B968B" strokeWidth="0.9" />
+              <line x1={wallLeft - 8} y1={floorY} x2={wallLeft - 2} y2={floorY} stroke="#9B968B" strokeWidth="0.9" />
+              {[0.25, 0.5, 0.75].map((f) => (
+                <line
+                  key={f}
+                  x1={wallLeft - 7}
+                  y1={wallTopY + (floorY - wallTopY) * f}
+                  x2={wallLeft - 3}
+                  y2={wallTopY + (floorY - wallTopY) * f}
+                  stroke="#BDB5A5"
+                  strokeWidth="0.8"
+                />
+              ))}
+              <text
+                transform={`rotate(-90 ${wallLeft - 10} ${(wallTopY + floorY) / 2})`}
+                x={wallLeft - 10}
+                y={(wallTopY + floorY) / 2}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fill="#77766F"
+                fontSize="9.5"
+                fontWeight="500"
+                fontFamily="var(--font-poppins), sans-serif"
+              >
+                {ceilingHeightCm}cm
+              </text>
+            </g>
+          )}
 
           {/* Floor line */}
           <line
-            x1="36"
+            x1={isMobile ? Math.max(2, wallLeft - 8) : 36}
             y1={floorY}
-            x2="684"
+            x2={isMobile ? Math.min(vbW - 1, wallLeft + wallPxW + 6) : 684}
             y2={floorY}
             stroke="#282A27"
             strokeWidth="1.2"
@@ -428,11 +486,13 @@ export function Elevation2DView() {
                     y={trackTopY + 13}
                     textAnchor="middle"
                     fill={isActiveBay ? "#34483A" : "#77766F"}
-                    fontSize="8.5"
+                    fontSize={isMobile ? "9.5" : "8.5"}
                     fontWeight={isActiveBay ? "600" : "400"}
                     fontFamily="var(--font-poppins), sans-serif"
                   >
-                    Col {bi + 1} · {bay.widthCm}cm
+                    {isMobile
+                      ? `S${bi + 1} · ${bay.widthCm}cm`
+                      : `Col ${bi + 1} · ${bay.widthCm}cm`}
                   </text>
                 </g>
               );
@@ -807,6 +867,221 @@ export function Elevation2DView() {
               />
             );
           })}
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <div
+        onClick={() => setSelectedTarget(null)}
+        className="w-full h-full flex flex-col bg-[#EAE6DD] overflow-hidden pt-[max(4rem,calc(env(safe-area-inset-top)+3.75rem))] pb-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.75rem))]"
+      >
+        {/* My Room Dimensions Quick Bar (thumb-friendly wall/ceiling/desk + openings) */}
+        <div
+          data-my-room-dimensions="true"
+          onClick={(e) => e.stopPropagation()}
+          className="mx-2 mb-2 shrink-0 rounded-2xl apple-glass px-2.5 py-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold tracking-[0.05em] uppercase text-[#77766F] whitespace-nowrap">
+              My Room Dimensions
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-room-add="door"
+                onClick={() => addObstacle("door")}
+                className="cursor-pointer h-8 px-2.5 rounded-full bg-[#EAE6DD] border border-[#D8D2C7] text-[11px] font-medium text-[#282A27] inline-flex items-center gap-0.5 active:scale-95"
+              >
+                <Plus className="w-3 h-3 text-[#34483A]" />
+                <span>Door</span>
+              </button>
+              <button
+                type="button"
+                data-room-add="window"
+                onClick={() => addObstacle("window")}
+                className="cursor-pointer h-8 px-2.5 rounded-full bg-[#EAE6DD] border border-[#D8D2C7] text-[11px] font-medium text-[#282A27] inline-flex items-center gap-0.5 active:scale-95"
+              >
+                <Plus className="w-3 h-3 text-[#34483A]" />
+                <span>Window</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+            {/* Wall Width */}
+            <div>
+              <div className="mb-0.5 text-[9.5px] font-medium text-[#77766F] text-center">
+                Wall Width
+              </div>
+              <div className="h-10 rounded-full bg-[#EAE6DD]/85 border border-[#D8D2C7]/80 flex items-center px-0.5">
+                <button
+                  type="button"
+                  data-room-dim="wall-minus"
+                  disabled={wallWidthCm <= Math.max(120, totalWidthCm)}
+                  onClick={() => setWallWidthCm(wallWidthCm - 10)}
+                  aria-label="Decrease wall width"
+                  className="cursor-pointer disabled:opacity-35 w-8 h-8 rounded-full inline-flex items-center justify-center text-[#282A27]"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className="flex-1 text-center text-[11px] font-semibold tabular-nums text-[#282A27]">
+                  {wallWidthCm}
+                </span>
+                <button
+                  type="button"
+                  data-room-dim="wall-plus"
+                  onClick={() => setWallWidthCm(wallWidthCm + 10)}
+                  aria-label="Increase wall width"
+                  className="cursor-pointer w-8 h-8 rounded-full inline-flex items-center justify-center text-[#282A27]"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Ceiling Height */}
+            <div>
+              <div className="mb-0.5 text-[9.5px] font-medium text-[#77766F] text-center">
+                Ceiling
+              </div>
+              <div className="h-10 rounded-full bg-[#EAE6DD]/85 border border-[#D8D2C7]/80 flex items-center px-0.5">
+                <button
+                  type="button"
+                  data-room-dim="ceiling-minus"
+                  disabled={ceilingHeightCm <= 220}
+                  onClick={() => setCeilingHeightCm(ceilingHeightCm - 10)}
+                  aria-label="Decrease ceiling height"
+                  className="cursor-pointer disabled:opacity-35 w-8 h-8 rounded-full inline-flex items-center justify-center text-[#282A27]"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className="flex-1 text-center text-[11px] font-semibold tabular-nums text-[#282A27]">
+                  {ceilingHeightCm}
+                </span>
+                <button
+                  type="button"
+                  data-room-dim="ceiling-plus"
+                  disabled={ceilingHeightCm >= 320}
+                  onClick={() => setCeilingHeightCm(ceilingHeightCm + 10)}
+                  aria-label="Increase ceiling height"
+                  className="cursor-pointer disabled:opacity-35 w-8 h-8 rounded-full inline-flex items-center justify-center text-[#282A27]"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Desk Width */}
+            <div>
+              <div className="mb-0.5 text-[9.5px] font-medium text-[#77766F] text-center">
+                Desk Width
+              </div>
+              <div className="h-10 rounded-full bg-[#EAE6DD]/85 border border-[#D8D2C7]/80 flex items-center px-0.5">
+                <button
+                  type="button"
+                  data-room-dim="desk-minus"
+                  onClick={() => stepDeskSize(-1)}
+                  aria-label="Decrease desk width"
+                  className="cursor-pointer w-8 h-8 rounded-full inline-flex items-center justify-center text-[#282A27]"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className="flex-1 text-center text-[11px] font-semibold tabular-nums text-[#282A27]">
+                  {deskLength}
+                </span>
+                <button
+                  type="button"
+                  data-room-dim="desk-plus"
+                  onClick={() => stepDeskSize(1)}
+                  aria-label="Increase desk width"
+                  className="cursor-pointer w-8 h-8 rounded-full inline-flex items-center justify-center text-[#282A27]"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Full-bleed 2D elevation filling screen width */}
+        <div
+          ref={boxRef}
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedTarget(null);
+          }}
+          className="ios-scroll flex-1 min-h-0 w-full overflow-x-hidden overflow-y-auto touch-pan-y"
+        >
+          <svg
+            ref={svgRef}
+            data-elevation-svg="true"
+            viewBox={`0 0 ${vbW} ${vbH}`}
+            width={vbW}
+            height={vbH}
+            className="block max-w-none select-none touch-none"
+            role="img"
+            aria-label="Interactive 2D Architectural Elevation"
+            onPointerMove={handlePointerMove}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onPointerLeave={endDrag}
+          >
+            {blueprintContent}
+          </svg>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      onClick={() => setSelectedTarget(null)}
+      className="w-full h-full flex flex-col items-center justify-center bg-[#EAE6DD] px-3 sm:px-6 pt-20 pb-40 overflow-y-auto"
+    >
+      <div className="w-full max-w-[780px] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8D2C7] pb-2.5 mb-2.5">
+          <div>
+            <div className="text-[10px] tracking-[0.14em] uppercase text-[#77766F]">
+              2D Room Blueprint · Drag items or click a column
+            </div>
+            <div className="text-[13.5px] font-medium text-[#282A27] tabular-nums">
+              {wallWidthCm}×{ceilingHeightCm}cm Wall
+              {hasDesk ? ` · ${deskLength}×${deskDepthCm}cm Desk` : " · Wall-Only Layout"}
+              {wallBays.length > 0
+                ? ` · ${wallBays.map((b) => `${b.widthCm}cm`).join("+")} Columns`
+                : " · Open Wall"}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {hoverSnapCm && (
+              <span className="px-2 py-0.5 rounded-[5px] bg-[#34483A] text-[#F6F3EC] text-[10.5px] tabular-nums">
+                {hoverSnapCm}
+              </span>
+            )}
+            <span className="text-[11px] text-[#77766F] tabular-nums inline-flex items-center gap-1">
+              <Layers className="w-3.5 h-3.5 text-[#34483A]" />
+              {wallBays.length === 0
+                ? "No Wall Track"
+                : mountMode === "floor_tension"
+                  ? `${totalWidthCm}cm W · ${ceilingHeightCm}cm Tension Uprights`
+                  : `${totalWidthCm}cm W · ${pillarHeightCm}cm Wall Uprights`}
+            </span>
+          </div>
+        </div>
+
+        <svg
+          ref={svgRef}
+          viewBox="0 0 720 455"
+          className="w-full h-auto touch-none select-none"
+          role="img"
+          aria-label="Interactive 2D Architectural Elevation"
+          onPointerMove={handlePointerMove}
+          onPointerUp={endDrag}
+          onPointerLeave={endDrag}
+        >
+          {blueprintContent}
         </svg>
       </div>
     </div>

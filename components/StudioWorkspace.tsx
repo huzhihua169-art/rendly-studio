@@ -15,7 +15,9 @@ import { TopRightIsland } from "@/components/studio-shell/TopRightIsland";
 import { Elevation2DView } from "@/components/studio-shell/Elevation2DView";
 import { BottomComponentLibrary } from "@/components/studio-shell/BottomComponentLibrary";
 import { FloatingModuleInspector } from "@/components/studio-shell/FloatingModuleInspector";
+import { MobileBottomSheet } from "@/components/studio-shell/MobileBottomSheet";
 import { OnboardingModal } from "@/components/studio-shell/OnboardingModal";
+import { useMobileLayout } from "@/lib/useMobileLayout";
 import { detectRoomCollisions, ROOM_SETUPS } from "@/lib/sandbox";
 import { buildingDragState } from "@/lib/building/snapEngine3D";
 import { computeBomSummary, useDeskStore } from "@/store/useDeskStore";
@@ -122,8 +124,15 @@ export function StudioWorkspace() {
   const applyRoomSetup = useDeskStore((s) => s.applyRoomSetup);
   const hydrateFromQuery = useDeskStore((s) => s.hydrateFromQuery);
 
-  const [dockCollapsed, setDockCollapsed] = useState(false);
+  const { isMobile } = useMobileLayout();
+  // Default tray state is derived: collapsed on mobile (<768px), expanded on desktop unless user toggles.
+  const [dockOverride, setDockOverride] = useState<boolean | null>(null);
+  const dockCollapsed = dockOverride ?? isMobile;
+  const handleToggleDock = useCallback(() => {
+    setDockOverride((prev) => !(prev ?? isMobile));
+  }, [isMobile]);
   const [hintDismissed, setHintDismissed] = useState(false);
+  const selectedTarget = useDeskStore((s) => s.selectedTarget);
 
   const threeReadyRef = useRef(false);
   const hydratedQueryRef = useRef(false);
@@ -358,7 +367,7 @@ export function StudioWorkspace() {
   return (
     <div
       data-studio-root="true"
-      className="fixed inset-0 w-screen h-screen overflow-hidden bg-[#EAE6DD] text-[#282A27] select-none"
+      className="fixed inset-0 w-full h-dvh overflow-hidden bg-[#EAE6DD] text-[#282A27] select-none"
     >
       {/* 100% Full-Screen Spatial Stage (3D Room or Instant 2D Fallback) */}
       <section
@@ -384,15 +393,15 @@ export function StudioWorkspace() {
 
       {/* Island 1 (Top-Left) & Island 2 (Top-Right) */}
       {!onboardingOpen && (
-        <div className="pointer-events-none fixed top-4 inset-x-3 sm:inset-x-5 z-30 flex items-center justify-between gap-2">
+        <div className="pointer-events-none fixed safe-top-islands z-30 flex items-center justify-between gap-2">
           <TopLeftIsland />
           <TopRightIsland phase1TotalUsd={bom.phase1TotalUsd} />
         </div>
       )}
 
-      {/* Contextual Single-Line On-Select Pill + Single Clean Warning Pill */}
+      {/* Contextual Single-Line On-Select Pill (desktop) + Single Clean Warning Pill (all viewports) */}
       {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && (
-        <div className="pointer-events-none fixed top-[68px] lg:top-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 max-w-[calc(100vw-24px)] lg:max-w-[calc(100vw-580px)]">
+        <div className="pointer-events-none fixed top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] md:top-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 max-w-[calc(100vw-24px)] md:max-w-[calc(100vw-580px)]">
           {activeErrorMsg ? (
             <div
               data-collision-alert="true"
@@ -405,29 +414,40 @@ export function StudioWorkspace() {
               <span className="truncate">{activeErrorMsg}</span>
             </div>
           ) : (
-            <FloatingModuleInspector />
+            !isMobile && <FloatingModuleInspector />
           )}
         </div>
       )}
 
-      {/* Subtle Toast Notification (only transient feedback, fades cleanly) */}
-      {statusToast && !onboardingOpen && !bomDrawerOpen && !posterModalOpen && (
-        <div
-          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-[#34483A]/92 backdrop-blur-md text-[#F6F3EC] text-[11.5px] font-medium shadow-[0_8px_22px_rgba(30,36,31,0.16)] whitespace-nowrap animate-apple-pop max-w-[calc(100vw-24px)] truncate ${
-            dockCollapsed
-              ? "bottom-[116px] lg:bottom-[76px]"
-              : "bottom-[208px] lg:bottom-[178px]"
-          }`}
-        >
-          {statusToast}
-        </div>
+      {/* Mobile Bottom-Thumb Control Sheet (never blocks 3D room above) */}
+      {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && (
+        <MobileBottomSheet />
       )}
 
-      {/* First-Visit Interaction Hint (fades out after first pointer move/touch) */}
+      {/* Subtle Toast Notification (only transient feedback, fades cleanly) */}
+      {statusToast &&
+        !onboardingOpen &&
+        !bomDrawerOpen &&
+        !posterModalOpen &&
+        !(isMobile && activeErrorMsg) && (
+          <div
+            className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-[#34483A]/92 backdrop-blur-md text-[#F6F3EC] text-[11.5px] font-medium shadow-[0_8px_22px_rgba(30,36,31,0.16)] whitespace-nowrap animate-apple-pop max-w-[calc(100vw-24px)] truncate ${
+              isMobile
+                ? "top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] z-40"
+                : dockCollapsed
+                  ? "bottom-[116px] md:bottom-[76px]"
+                  : "bottom-[208px] md:bottom-[178px]"
+            }`}
+          >
+            {statusToast}
+          </div>
+        )}
+
+      {/* First-Visit Interaction Hint (desktop only, fades out after first pointer move) */}
       {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && !hintDismissed && !statusToast && (
         <div
           data-interaction-hint="true"
-          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-10 px-4 py-1 rounded-full bg-[#F6F3EC]/72 backdrop-blur-sm text-[11px] font-medium text-[#77766F] whitespace-nowrap transition-opacity duration-500 apple-ease hidden sm:block ${
+          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-10 px-4 py-1 rounded-full bg-[#F6F3EC]/72 backdrop-blur-sm text-[11px] font-medium text-[#77766F] whitespace-nowrap transition-opacity duration-500 apple-ease hidden md:block ${
             dockCollapsed ? "bottom-[76px]" : "bottom-[176px]"
           }`}
         >
@@ -437,19 +457,25 @@ export function StudioWorkspace() {
 
       {/* Island 3 (Bottom-Center Floating Tray: Furniture / Decor (Free) / Room) */}
       {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && (
-        <div className="pointer-events-none fixed bottom-4 inset-x-0 z-20 flex justify-center px-3">
+        <div className="pointer-events-none fixed bottom-safe-tray inset-x-0 z-20 flex justify-center px-3">
           <BottomComponentLibrary
             collapsed={dockCollapsed}
-            onToggleCollapse={() => setDockCollapsed((c) => !c)}
+            onToggleCollapse={handleToggleDock}
           />
         </div>
       )}
 
-      {/* Bottom-Right Minimal Corner Utility (ONLY Reset View + 2D / 3D) */}
+      {/* Corner Utility (Reset View + 2D / 3D): non-conflicting spot above bottom bar */}
       {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && (
         <div
-          className={`pointer-events-auto fixed right-3 sm:right-5 z-20 apple-glass rounded-full p-1 flex items-center gap-0.5 transition-[bottom] duration-[240ms] apple-ease ${
-            dockCollapsed ? "bottom-[72px] lg:bottom-4" : "bottom-[164px] lg:bottom-4"
+          className={`pointer-events-auto fixed right-3 md:right-5 z-20 apple-glass rounded-full p-1 flex items-center gap-0.5 transition-[bottom] duration-[240ms] apple-ease ${
+            isMobile
+              ? selectedTarget || !dockCollapsed
+                ? "hidden"
+                : "bottom-mobile-utility"
+              : dockCollapsed
+                ? "bottom-[72px] md:bottom-4"
+                : "bottom-[164px] md:bottom-4"
           }`}
         >
           <button
@@ -457,10 +483,10 @@ export function StudioWorkspace() {
             onClick={resetCameraView}
             title="Reset View"
             aria-label="Reset View"
-            className="cursor-pointer h-8 px-3 rounded-full text-[11.5px] font-medium text-[#282A27] hover:bg-[#E4DED2]/80 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+            className="cursor-pointer h-8 px-2.5 md:px-3 rounded-full text-[11.5px] font-medium text-[#282A27] hover:bg-[#E4DED2]/80 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5 text-[#77766F]" />
-            <span className="hidden sm:inline">Reset</span>
+            <span>Reset</span>
           </button>
 
           <button
@@ -468,7 +494,7 @@ export function StudioWorkspace() {
             data-toggle-view-dim="true"
             onClick={toggleViewDimension}
             aria-label={viewDimension === "2d" ? "Switch to 3D" : "Switch to 2D"}
-            className={`cursor-pointer h-8 px-3.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+            className={`cursor-pointer h-8 px-3 md:px-3.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
               viewDimension === "2d"
                 ? "bg-[#34483A] text-[#F6F3EC]"
                 : "text-[#282A27] hover:bg-[#E4DED2]/80"

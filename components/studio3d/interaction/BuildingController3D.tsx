@@ -12,6 +12,7 @@ import {
   type SnapEngineInputState,
 } from "@/lib/building/snapEngine3D";
 import { useDeskStore } from "@/store/useDeskStore";
+import { isMobileTouchDevice } from "@/lib/useMobileLayout";
 
 export interface DraggableTargetMeta {
   kind: "wall_module" | "obstacle" | "placed_item" | "pegboard_accessory" | "desk";
@@ -312,6 +313,10 @@ export function BuildingController3D({
         return;
       }
 
+      // Mobile / coarse touch: never start direct module drag on the 3D canvas.
+      // Single finger purely orbits, two fingers pinch-zoom via OrbitControls; taps select via effect #4.
+      if (isMobileTouchDevice()) return;
+
       // Clean up any stale prior drag session safely (prevents stuck pointer locks)
       if (activeMeta) {
         cleanupListeners();
@@ -442,6 +447,141 @@ export function BuildingController3D({
       window.removeEventListener("blur", onBlur);
     };
   }, [controlsRef, invalidate, onDragCommitTimestamp]);
+
+  // 4. Mobile / coarse-pointer single-tap raycast selection (tolerant to ~12px finger wobble).
+  // Runs independently of OrbitControls so thumb taps always select or deselect cleanly,
+  // while swipes orbit the room and two-finger pinches only zoom.
+  useEffect(() => {
+    const dom = gl.domElement;
+    const activePointers = new Set<number>();
+    let tapStart: {
+      id: number;
+      x: number;
+      y: number;
+      t: number;
+      multi: boolean;
+    } | null = null;
+
+    const onPointerDown = (ev: PointerEvent) => {
+      if (!isMobileTouchDevice()) return;
+      activePointers.add(ev.pointerId);
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+      tapStart = {
+        id: ev.pointerId,
+        x: ev.clientX,
+        y: ev.clientY,
+        t: performance.now(),
+        multi: activePointers.size > 1,
+      };
+    };
+
+    const onPointerUp = (ev: PointerEvent) => {
+      const start = tapStart;
+      const hadMulti = activePointers.size > 1 || Boolean(start?.multi);
+      activePointers.delete(ev.pointerId);
+
+      if (!start || start.id !== ev.pointerId) return;
+      tapStart = null;
+
+      if (!isMobileTouchDevice()) return;
+      if (hadMulti) return;
+      const elapsed = performance.now() - start.t;
+      const dist = Math.hypot(ev.clientX - start.x, ev.clientY - start.y);
+      if (elapsed > 550 || dist > 12) return;
+
+      // Ignore taps on HTML overlays (islands, bottom bar, bottom sheet, modals)
+      if (ev.target !== dom) return;
+
+      const st = useDeskStore.getState();
+      if (st.bomDrawerOpen || st.posterModalOpen || st.onboardingOpen) return;
+      if (st.viewDimension !== "3d") return;
+
+      const rect = dom.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const ndc = new THREE.Vector2(
+        ((ev.clientX - rect.left) / rect.width) * 2 - 1,
+        -((ev.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      camera.updateMatrixWorld();
+      const rectW = rect.width;
+      const rectH = rect.height;
+      const raycastMetaAt = (px: number, py: number): DraggableTargetMeta | null => {
+        raycasterRef.current.setFromCamera(new THREE.Vector2(px, py), camera);
+        const hits = raycasterRef.current.intersectObjects(scene.children, true);
+        for (const hit of hits) {
+          if (!hit.object.visible || shouldIgnoreHit(hit.object)) continue;
+          return findDragTargetMeta(hit.object);
+        }
+        return null;
+      };
+
+      // Direct hit first; if it landed on bare background, try thumb-sized neighborhood
+      // offsets so slim 2.4cm shelf boards are easy to tap with a finger on phones.
+      let meta: DraggableTargetMeta | null = raycastMetaAt(ndc.x, ndc.y);
+      if (!meta) {
+        const pxToNdcX = 2 / rectW;
+        const pxToNdcY = 2 / rectH;
+        const offsets: Array<[number, number]> = [
+          [0, -9], [0, 9], [0, -14], [0, 14],
+          [-10, -7], [10, -7], [-10, 7], [10, 7],
+          [0, -20], [0, 20], [-16, 0], [16, 0],
+        ];
+        for (const [dx, dy] of offsets) {
+          const found = raycastMetaAt(ndc.x + dx * pxToNdcX, ndc.y - dy * pxToNdcY);
+          if (found) {
+            meta = found;
+            break;
+          }
+        }
+      }
+
+      // Mark tap timestamp so R3F's trailing click event does not toggle/deselect again
+      const now = Date.now();
+      buildingDragState.lastDragEndAt = now;
+      onDragCommitTimestamp.current = now;
+
+      if (!meta) {
+        if (st.selectedTarget) {
+          st.setSelectedTarget(null);
+          invalidate();
+        }
+        return;
+      }
+
+      if (meta.kind === "wall_module") {
+        const mod = st.wallModules.find((m) => m.id === meta!.id);
+        if (mod) st.setActiveBayIndex(mod.bayIndex);
+        st.setSelectedTarget({ type: "wall_module", moduleId: meta.id });
+      } else if (meta.kind === "obstacle") {
+        st.setSelectedTarget({ type: "obstacle", obstacleId: meta.id });
+      } else if (meta.kind === "desk") {
+        st.setSelectedTarget({
+          type: meta.id === "desk_frame" ? "desk_frame" : "desk_top",
+        });
+      } else {
+        st.setSelectedTarget({ type: "instance", instanceId: meta.id });
+      }
+      playSnapSound("snap");
+      invalidate();
+    };
+
+    const resetPointers = () => {
+      activePointers.clear();
+      tapStart = null;
+    };
+
+    dom.addEventListener("pointerdown", onPointerDown, { capture: true });
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("blur", resetPointers);
+
+    return () => {
+      dom.removeEventListener("pointerdown", onPointerDown, { capture: true });
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("blur", resetPointers);
+    };
+  }, [gl, camera, scene, invalidate, onDragCommitTimestamp]);
 
   return null;
 }

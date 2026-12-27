@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -24,6 +24,13 @@ export const metadata: Metadata = {
   title: "Rendly Studio — Modular Workspace Configurator",
   description:
     "Warm Architectural Studio · Design your ideal modular space, piece by piece.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#EAE6DD",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

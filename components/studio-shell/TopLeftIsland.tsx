@@ -37,8 +37,11 @@ export function TopLeftIsland() {
   }, [menuOpen]);
 
   return (
-    <div ref={rootRef} className="relative pointer-events-auto shrink-0">
-      <div className="apple-glass rounded-full h-11 pl-3 sm:pl-4 pr-1.5 sm:pr-2 flex items-center gap-1.5 sm:gap-3">
+    <div
+      ref={rootRef}
+      className="relative pointer-events-auto min-w-0 flex-1 md:flex-none md:shrink-0"
+    >
+      <div className="apple-glass rounded-full h-11 pl-2.5 md:pl-4 pr-1.5 md:pr-2 flex items-center gap-1.5 md:gap-3 min-w-0 max-w-full">
         <button
           type="button"
           onClick={resetCameraView}
@@ -48,7 +51,7 @@ export function TopLeftIsland() {
         >
           <svg
             viewBox="0 0 92 28"
-            className="h-[22px] sm:h-[24px] w-auto overflow-visible"
+            className="h-[20px] md:h-[24px] w-auto overflow-visible shrink-0"
             aria-label="rendly"
           >
             <path
@@ -79,9 +82,9 @@ export function TopLeftIsland() {
           aria-expanded={menuOpen}
           aria-haspopup="menu"
           onClick={() => setMenuOpen((o) => !o)}
-          className="cursor-pointer h-8 pl-2.5 sm:pl-3.5 pr-2 sm:pr-3 rounded-full bg-[#E4DED2]/75 hover:bg-[#E4DED2] text-[#282A27] text-[11.5px] sm:text-[12px] font-medium inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap transition-colors duration-200 apple-ease active:scale-[0.98]"
+          className="cursor-pointer min-w-0 flex-1 md:flex-none md:max-w-none h-8 pl-2 md:pl-3.5 pr-1.5 md:pr-3 rounded-full bg-[#E4DED2]/75 hover:bg-[#E4DED2] text-[#282A27] text-[11px] md:text-[12px] font-medium inline-flex items-center gap-1 md:gap-1.5 transition-colors duration-200 apple-ease active:scale-[0.98]"
         >
-          <span className="max-w-[92px] sm:max-w-none truncate">
+          <span className="min-w-0 flex-1 md:flex-none truncate">
             {currentSetup.name}
           </span>
           <ChevronDown
@@ -96,7 +99,7 @@ export function TopLeftIsland() {
         <div
           role="menu"
           aria-label="Switch space preset"
-          className="apple-glass animate-apple-pop absolute left-0 top-[calc(100%+10px)] w-[290px] rounded-2xl p-2 z-40"
+          className="ios-scroll apple-glass animate-apple-pop absolute left-0 top-[calc(100%+10px)] w-[280px] md:w-[290px] max-w-[calc(100vw-1.5rem)] max-h-[70dvh] overflow-y-auto overscroll-contain rounded-2xl p-2 z-40"
         >
           <div className="px-3 py-1.5 text-[10.5px] font-medium tracking-[0.12em] uppercase text-[#77766F]">
             Spaces

@@ -13,6 +13,7 @@ import {
   ProductIllustration,
 } from "@/components/ProductIllustration";
 import { useDeskStore } from "@/store/useDeskStore";
+import { isMobileTouchDevice, useMobileLayout } from "@/lib/useMobileLayout";
 import type { CatalogItem as CatItem, ProductVariant } from "@/types/catalog";
 
 type BottomCategoryId = "furniture" | "decor" | "room";
@@ -65,6 +66,7 @@ export function BottomComponentLibrary({
   const [activeCat, setActiveCat] = useState<BottomCategoryId>("furniture");
   const [dragState, setDragState] = useState<DragState | null>(null);
   const railRef = useRef<HTMLDivElement>(null);
+  const { isMobile, isTouchUi } = useMobileLayout();
 
   const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
   const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
@@ -184,6 +186,20 @@ export function BottomComponentLibrary({
       return;
     }
     quickAddPlacedItem(item.sku_id);
+  };
+
+  // Mobile / touch one-tap placement: smart auto-snap + clear toast, fold tray back so user sees result
+  const handleMobileTapAdd = (payload: { item?: CatItem; obstacle?: ObstacleTemplate }) => {
+    if (payload.obstacle) {
+      addObstacle(payload.obstacle.type);
+    } else if (payload.item) {
+      handleSelectOrAdd(payload.item);
+    }
+    const st = useDeskStore.getState();
+    if (st.selectedTarget) st.setSelectedTarget(null);
+    setDragPreview(null);
+    setPendingDragPlacement(null);
+    if (!collapsed) onToggleCollapse();
   };
 
   const handleStageDrop = (
@@ -311,6 +327,7 @@ export function BottomComponentLibrary({
       obstacle?: ObstacleTemplate;
     }
   ) => {
+    if (isMobileTouchDevice()) return;
     if (e.button !== 0) return;
     e.stopPropagation();
     const startX = e.clientX;
@@ -452,7 +469,7 @@ export function BottomComponentLibrary({
   return (
     <section
       aria-label="Floating Component Tray"
-      className="pointer-events-auto relative flex flex-col items-center max-w-[calc(100vw-24px)]"
+      className="pointer-events-auto relative flex flex-col items-center w-full md:w-auto max-w-[calc(100vw-24px)]"
     >
       {/* Drag-into-Stage Ghost Pill */}
       {dragState && (() => {
@@ -529,22 +546,23 @@ export function BottomComponentLibrary({
 
       {/* Main Frosted Glass Floating Tray */}
       <div
+        data-mobile-tray-state={collapsed ? "collapsed" : "expanded"}
         className={`apple-glass transition-all duration-[240ms] apple-ease overflow-hidden ${
           collapsed
-            ? "rounded-full px-2 py-1.5"
-            : "rounded-2xl w-[min(888px,calc(100vw-24px))]"
+            ? "rounded-full px-1.5 md:px-2 py-1.5 max-w-full"
+            : "rounded-[22px] md:rounded-2xl w-full md:w-[min(888px,calc(100vw-24px))] max-h-[44dvh] md:max-h-none flex flex-col"
         }`}
       >
         {/* Tab Row + Collapse Handle */}
         <div
-          className={`flex items-center justify-between gap-2 ${
-            collapsed ? "" : "px-3 pt-2.5 pb-1.5"
+          className={`flex items-center justify-between gap-1.5 md:gap-2 shrink-0 ${
+            collapsed ? "" : "px-2.5 md:px-3 pt-2.5 pb-1.5"
           }`}
         >
           <div
             role="tablist"
             aria-label="Library tabs"
-            className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+            className="flex items-center gap-0.5 md:gap-1 overflow-x-auto no-scrollbar"
           >
             {CATEGORY_TABS.map((tab) => {
               const active = !collapsed && activeCat === tab.id;
@@ -556,16 +574,29 @@ export function BottomComponentLibrary({
                   type="button"
                   data-library-tab={tab.id}
                   onClick={() => {
-                    setActiveCat(tab.id);
-                    if (collapsed) onToggleCollapse();
+                    if (collapsed) {
+                      setActiveCat(tab.id);
+                      onToggleCollapse();
+                    } else if (isMobile && activeCat === tab.id) {
+                      onToggleCollapse();
+                    } else {
+                      setActiveCat(tab.id);
+                    }
                   }}
-                  className={`cursor-pointer h-8 px-4 rounded-full text-[12px] font-medium whitespace-nowrap transition-all duration-200 apple-ease ${
+                  className={`cursor-pointer h-9 md:h-8 px-3.5 md:px-4 rounded-full text-[12px] font-medium whitespace-nowrap transition-all duration-200 apple-ease ${
                     active
                       ? "bg-[#34483A] text-[#F6F3EC] shadow-[0_3px_10px_rgba(52,72,58,0.2)]"
                       : "text-[#77766F] hover:text-[#282A27] hover:bg-[#E4DED2]/70"
                   }`}
                 >
-                  {tab.label}
+                  {tab.id === "decor" ? (
+                    <>
+                      <span className="md:hidden">Decor</span>
+                      <span className="hidden md:inline">Decor (Free)</span>
+                    </>
+                  ) : (
+                    tab.label
+                  )}
                 </button>
               );
             })}
@@ -589,11 +620,11 @@ export function BottomComponentLibrary({
 
         {/* Tray Body */}
         {!collapsed && (
-          <div className="px-3 pb-3 pt-1">
+          <div className="px-2.5 md:px-3 pb-3 pt-1 overflow-y-auto ios-scroll overscroll-contain touch-pan-y min-h-0">
             {activeCat === "room" ? (
-              <div className="flex items-center gap-3 overflow-x-auto no-scrollbar py-1">
+              <div className="flex flex-col md:flex-row md:items-center gap-2.5 md:gap-3 md:overflow-x-auto no-scrollbar py-1">
                 {/* Wall width slider */}
-                <div className="shrink-0 w-[176px] rounded-xl border border-[#D8D2C7]/75 bg-[#EAE6DD]/45 px-3 py-2 space-y-1">
+                <div className="shrink-0 w-full md:w-[176px] rounded-xl border border-[#D8D2C7]/75 bg-[#EAE6DD]/45 px-3 py-2 space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-[#77766F] font-medium">
                       Wall Width
@@ -615,7 +646,7 @@ export function BottomComponentLibrary({
                 </div>
 
                 {/* Quick Room Toggles (Desk, Mounting, Ceiling) */}
-                <div className="shrink-0 flex flex-col gap-1.5">
+                <div className="shrink-0 flex flex-wrap md:flex-col items-center md:items-start gap-1.5">
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -660,8 +691,8 @@ export function BottomComponentLibrary({
                   </div>
                 </div>
 
-                {/* Draggable Openings (Door, Window, Bay Window, Outlet) */}
-                <div className="flex items-center gap-2 shrink-0">
+                {/* Openings (Door, Window, Bay Window, Outlet): 4-up grid on mobile, row on desktop */}
+                <div className="grid grid-cols-4 gap-2 md:flex md:items-center shrink-0 w-full md:w-auto">
                   {OBSTACLE_TEMPLATES.map((obs) => {
                     const active = obstacles.some((o) => o.type === obs.type);
                     return (
@@ -677,7 +708,12 @@ export function BottomComponentLibrary({
                             obstacle: obs,
                           })
                         }
-                        className={`group cursor-grab active:cursor-grabbing relative shrink-0 w-[108px] h-[72px] rounded-xl border px-2 py-1.5 flex flex-col items-center justify-between transition-all duration-150 select-none ${
+                        onClick={() => {
+                          if (isMobileTouchDevice()) {
+                            handleMobileTapAdd({ obstacle: obs });
+                          }
+                        }}
+                        className={`group ${isTouchUi ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} relative w-full md:w-[108px] md:shrink-0 h-[68px] md:h-[72px] rounded-xl border px-1.5 md:px-2 py-1.5 flex flex-col items-center justify-between transition-all duration-150 select-none ${
                           active
                             ? "border-[#34483A]/60 bg-[#EAE6DD]/90"
                             : "border-[#D8D2C7]/80 bg-[#F6F3EC]/70 hover:bg-[#EAE6DD]/80 hover:border-[#71816E]"
@@ -703,7 +739,7 @@ export function BottomComponentLibrary({
             ) : (
               <div
                 ref={railRef}
-                className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5"
+                className="flex items-center gap-2 overflow-x-auto touch-pan-x no-scrollbar py-0.5"
               >
                 {filteredItems.map((item) => {
                   const isMergedDeskTop = item.category === "desk_top";
@@ -741,12 +777,17 @@ export function BottomComponentLibrary({
                           variant,
                         })
                       }
+                      onClick={() => {
+                        if (isMobileTouchDevice()) {
+                          handleMobileTapAdd({ item });
+                        }
+                      }}
                       title={
                         displayItem.isOwnedPlaceholder
                           ? `${cardLabel} · Free Decor`
                           : `${cardLabel} · $${displayItem.priceUsd}`
                       }
-                      className={`group cursor-grab active:cursor-grabbing relative shrink-0 w-[134px] h-[76px] rounded-xl border px-2.5 py-1.5 flex flex-col items-center justify-between transition-all duration-150 select-none ${
+                      className={`group ${isTouchUi ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} relative shrink-0 w-[134px] h-[76px] rounded-xl border px-2.5 py-1.5 flex flex-col items-center justify-between transition-all duration-150 select-none ${
                         inspected
                           ? "border-[#34483A] ring-[1.5px] ring-[#34483A] bg-[#EAE6DD]"
                           : active

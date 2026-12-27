@@ -26,6 +26,7 @@ import { BuildingController3D } from "@/components/studio3d/interaction/Building
 import { GhostPreview3D } from "@/components/studio3d/interaction/GhostPreview3D";
 import { SnapGuides3D } from "@/components/studio3d/interaction/SnapGuides3D";
 import { useDeskStore, type CameraPreset } from "@/store/useDeskStore";
+import { useMobileLayout } from "@/lib/useMobileLayout";
 
 const CAMERA_PRESETS: Record<
   CameraPreset,
@@ -43,6 +44,11 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+const TOUCH_ONE_TWO = {
+  ONE: THREE.TOUCH.ROTATE,
+  TWO: THREE.TOUCH.DOLLY_PAN,
+};
+
 function CameraRig({
   controlsRef,
 }: {
@@ -52,20 +58,139 @@ function CameraRig({
   const cameraActionSeq = useDeskStore((s) => s.cameraActionSeq);
   const orbitTool = useDeskStore((s) => s.orbitTool);
   const zoomRequest = useDeskStore((s) => s.zoomRequest);
+  const roomSetupId = useDeskStore((s) => s.roomSetupId);
+  const wallBays = useDeskStore((s) => s.wallBays);
+  const hasDesk = useDeskStore((s) => s.hasDesk);
+  const deskLength = useDeskStore((s) => s.deskLength);
+  const { isTouchUi } = useMobileLayout();
 
   const mountedRef = useRef(false);
   const animatingRef = useRef(false);
   const lastZoomSeqRef = useRef(0);
-  const desiredPosRef = useRef(new THREE.Vector3(...CAMERA_PRESETS.hero.pos));
-  const desiredTargetRef = useRef(
-    new THREE.Vector3(...CAMERA_PRESETS.hero.target)
-  );
-  const { camera, invalidate } = useThree();
+  const { camera, invalidate, size } = useThree();
+
+  const aspect = size.width / Math.max(1, size.height);
+  const adaptPortrait = isTouchUi || aspect < 1;
+  const aspectBucket = adaptPortrait ? Math.round(aspect * 25) / 25 : 0;
+  const totalBayM = wallBays.reduce((a, b) => a + b.widthCm, 0) / 100;
+
+  const viewCfg = useMemo(() => {
+    const cfg = CAMERA_PRESETS[cameraPreset];
+    if (!adaptPortrait) {
+      return {
+        pos: cfg.pos,
+        target: cfg.target,
+        rotateSpeed: 1,
+        zoomSpeed: 1,
+        dampingFactor: 0.08,
+        minDistance: 1.05,
+        maxDistance: 6.6,
+        minPolarAngle: 0.08,
+        maxPolarAngle: Math.PI * 0.495,
+        minAzimuthAngle: -Math.PI * 0.45,
+        maxAzimuthAngle: Math.PI * 0.45,
+        enablePan: true,
+        minLimit: 1.05,
+        maxLimit: 6.6,
+      };
+    }
+
+    // Mobile / portrait framing: pull hero camera back so full shelf track and desk stay inside frame
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(35 / 2));
+    const subjectSpanM = Math.max(totalBayM, hasDesk ? deskLength / 100 : 0, 1.6);
+    const minLimit = Math.max(1.8, Math.min(3.0, subjectSpanM * 0.92));
+
+    if (
+      cameraPreset === "hero" ||
+      cameraPreset === "front" ||
+      cameraPreset === "wide"
+    ) {
+      const targetY = cameraPreset === "hero" ? 1.08 : cfg.target[1];
+      const target: [number, number, number] = [
+        cameraPreset === "hero" ? 0 : cfg.target[0],
+        targetY,
+        cfg.target[2],
+      ];
+      const spanNeed = subjectSpanM + 0.25;
+      const dHoriz = spanNeed / 0.95 / (2 * tanHalf * Math.max(0.3, aspect));
+      const dVert = 2.5 / 0.56 / (2 * tanHalf);
+      let dist = Math.max(4.42, dHoriz, dVert);
+      if (cameraPreset === "wide") dist *= 1.12;
+
+      const baseOffset = new THREE.Vector3(
+        cfg.pos[0] - cfg.target[0],
+        cfg.pos[1] - cfg.target[1],
+        cfg.pos[2] - cfg.target[2]
+      ).normalize();
+      const posVec = new THREE.Vector3(...target).add(
+        baseOffset.multiplyScalar(dist)
+      );
+      return {
+        pos: [posVec.x, posVec.y, posVec.z] as [number, number, number],
+        target,
+        rotateSpeed: 0.45,
+        zoomSpeed: 0.65,
+        dampingFactor: 0.1,
+        minDistance: minLimit,
+        maxDistance: Math.min(14, Math.max(7.2, dist * 1.3)),
+        minPolarAngle: 0.4,
+        maxPolarAngle: Math.PI * 0.47,
+        minAzimuthAngle: -Math.PI * 0.34,
+        maxAzimuthAngle: Math.PI * 0.34,
+        enablePan: false,
+        minLimit,
+        maxLimit: Math.min(14, Math.max(7.2, dist * 1.3)),
+      };
+    }
+
+    // Top and Detail presets: gently pull back on narrow portrait viewports
+    const target: [number, number, number] = [...cfg.target];
+    const baseOffset = new THREE.Vector3(
+      cfg.pos[0] - cfg.target[0],
+      cfg.pos[1] - cfg.target[1],
+      cfg.pos[2] - cfg.target[2]
+    );
+    const baseDist = baseOffset.length();
+    const scale =
+      cameraPreset === "top"
+        ? Math.max(1, (subjectSpanM + 0.4) / (2 * tanHalf * Math.max(0.3, aspect)) / baseDist / 0.95)
+        : aspect < 0.8
+          ? 1.2
+          : 1.05;
+    const posVec = new THREE.Vector3(...target).add(baseOffset.multiplyScalar(scale));
+    return {
+      pos: [posVec.x, posVec.y, posVec.z] as [number, number, number],
+      target,
+      rotateSpeed: 0.45,
+      zoomSpeed: 0.65,
+      dampingFactor: 0.1,
+      minDistance: minLimit,
+      maxDistance: Math.max(7.2, baseDist * scale * 1.4),
+      minPolarAngle: cameraPreset === "top" ? 0.08 : 0.4,
+      maxPolarAngle: Math.PI * 0.47,
+      minAzimuthAngle: -Math.PI * 0.34,
+      maxAzimuthAngle: Math.PI * 0.34,
+      enablePan: false,
+      minLimit,
+      maxLimit: Math.max(7.2, baseDist * scale * 1.4),
+    };
+  }, [
+    cameraPreset,
+    adaptPortrait,
+    aspect,
+    totalBayM,
+    hasDesk,
+    deskLength,
+  ]);
+
+  const desiredPosRef = useRef(new THREE.Vector3(...viewCfg.pos));
+  const desiredTargetRef = useRef(new THREE.Vector3(...viewCfg.target));
+
+  const { pos: cfgPos, target: cfgTarget, minLimit, maxLimit } = viewCfg;
 
   useEffect(() => {
-    const cfg = CAMERA_PRESETS[cameraPreset];
-    desiredPosRef.current.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
-    desiredTargetRef.current.set(cfg.target[0], cfg.target[1], cfg.target[2]);
+    desiredPosRef.current.set(...cfgPos);
+    desiredTargetRef.current.set(...cfgTarget);
 
     if (!mountedRef.current || prefersReducedMotion()) {
       mountedRef.current = true;
@@ -80,7 +205,17 @@ function CameraRig({
     }
     animatingRef.current = true;
     invalidate();
-  }, [cameraPreset, cameraActionSeq, camera, invalidate, controlsRef]);
+  }, [
+    cameraPreset,
+    cameraActionSeq,
+    cfgPos,
+    cfgTarget,
+    aspectBucket,
+    roomSetupId,
+    camera,
+    invalidate,
+    controlsRef,
+  ]);
 
   useEffect(() => {
     if (!zoomRequest || zoomRequest.seq === lastZoomSeqRef.current) return;
@@ -91,8 +226,8 @@ function CameraRig({
     const currentDist = offset.length();
     const nextDist = THREE.MathUtils.clamp(
       currentDist * zoomRequest.factor,
-      1.05,
-      6.6
+      minLimit,
+      maxLimit
     );
     offset.setLength(nextDist);
     desiredTargetRef.current.copy(target);
@@ -107,7 +242,7 @@ function CameraRig({
     }
     animatingRef.current = true;
     invalidate();
-  }, [zoomRequest, camera, invalidate, controlsRef]);
+  }, [zoomRequest, camera, invalidate, controlsRef, minLimit, maxLimit]);
 
   useFrame((_, delta) => {
     if (!animatingRef.current || !controlsRef.current) return;
@@ -149,16 +284,20 @@ function CameraRig({
     <OrbitControls
       ref={controlsRef}
       makeDefault
-      target={CAMERA_PRESETS.hero.target}
+      target={viewCfg.target}
       mouseButtons={mouseButtons}
+      touches={isTouchUi ? TOUCH_ONE_TWO : undefined}
+      enablePan={viewCfg.enablePan}
+      rotateSpeed={viewCfg.rotateSpeed}
+      zoomSpeed={viewCfg.zoomSpeed}
       enableDamping
-      dampingFactor={0.08}
-      minDistance={1.05}
-      maxDistance={6.6}
-      minPolarAngle={0.08}
-      maxPolarAngle={Math.PI * 0.495}
-      minAzimuthAngle={-Math.PI * 0.45}
-      maxAzimuthAngle={Math.PI * 0.45}
+      dampingFactor={viewCfg.dampingFactor}
+      minDistance={viewCfg.minDistance}
+      maxDistance={viewCfg.maxDistance}
+      minPolarAngle={viewCfg.minPolarAngle}
+      maxPolarAngle={viewCfg.maxPolarAngle}
+      minAzimuthAngle={viewCfg.minAzimuthAngle}
+      maxAzimuthAngle={viewCfg.maxAzimuthAngle}
       onStart={() => {
         animatingRef.current = false;
       }}
@@ -620,8 +759,14 @@ export function StudioCanvas({
       ),
     [deskLength, deskDepthCm, deskOffsetXCm, wallBays, pillarHeightCm, mountMode, hasDesk, wallWidthCm, ceilingHeightCm]
   );
+  const { isMobile } = useMobileLayout();
   const rulersVisible =
-    showRulers && !posterModalOpen && !bomDrawerOpen && !onboardingOpen && !selectedTarget;
+    showRulers &&
+    !isMobile &&
+    !posterModalOpen &&
+    !bomDrawerOpen &&
+    !onboardingOpen &&
+    !selectedTarget;
 
   return (
     <div className="relative w-full h-full">
@@ -721,7 +866,7 @@ export function StudioCanvas({
             <DesktopItems3D />
             <GhostPreview3D />
             <SnapGuides3D />
-            <CadRulers3D />
+            {!isMobile && <CadRulers3D />}
           </MaterialsProvider>
 
           <ContactShadows

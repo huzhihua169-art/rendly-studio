@@ -225,7 +225,8 @@ export function checkSurfacePropOverlapCm(params: {
     const oFront = other.zCm + od / 2 - marginCm;
 
     const xOverlap = cLeft < oRight && cRight > oLeft;
-    const zOverlap = cBack < oFront && cFront > oBack;
+    const zOverlap =
+      mountZone === "shelf" ? true : cBack < oFront && cFront > oBack;
     if (xOverlap && zOverlap) {
       return {
         overlaps: true,

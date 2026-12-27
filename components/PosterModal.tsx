@@ -162,11 +162,11 @@ export function PosterModal() {
       aria-modal="true"
       aria-label="Save and Share Setup"
       onClick={() => setPosterModalOpen(false)}
-      className="fixed inset-0 z-50 bg-[#24211E]/45 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
+      className="ios-scroll fixed inset-0 z-50 bg-[#24211E]/45 backdrop-blur-sm flex items-start sm:items-center justify-center overflow-y-auto overscroll-contain touch-pan-y p-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[880px] max-h-[92vh] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] shadow-2xl flex flex-col overflow-hidden"
+        className="my-auto w-full max-w-[880px] max-h-[92dvh] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] shadow-2xl flex flex-col overflow-hidden"
       >
         {/* Modal Toolbar */}
         <div className="px-6 py-3.5 border-b border-[#D8D2C7] flex flex-wrap items-center justify-between gap-3">
