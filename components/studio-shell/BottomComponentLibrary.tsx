@@ -14,6 +14,8 @@ import {
 } from "@/components/ProductIllustration";
 import { useDeskStore } from "@/store/useDeskStore";
 import { isMobileTouchDevice, useMobileLayout } from "@/lib/useMobileLayout";
+import { formatLength, REFERENCE_DESK_WIDTHS } from "@/lib/units";
+import { useLocaleStore } from "@/store/useLocaleStore";
 import type { CatalogItem as CatItem, ProductVariant } from "@/types/catalog";
 
 type BottomCategoryId = "furniture" | "decor" | "room";
@@ -29,17 +31,15 @@ function matchesBottomCategory(item: CatItem, cat: BottomCategoryId): boolean {
     return Boolean(item.isLifeProp);
   }
   if (cat === "furniture") {
-    if (item.isLifeProp) return false;
-    if (item.category === "pillar" || item.category === "desk_frame") {
-      return false;
-    }
-    if (item.category === "desk_top") {
-      return item.sku_id === "RND-TOP-180";
-    }
-    if (item.category === "overhead_shelf") {
-      return item.sku_id === "RND-SHF-80";
-    }
-    return true;
+    // Low-SKU focus: wall modular shelving system only (shelves, pegboard, hooks, bin).
+    // Desks are free $0 Reference Desks toggled under Room & Desk.
+    return (
+      item.sku_id === "RND-SHF-80" ||
+      item.sku_id === "RND-PEG-8040" ||
+      item.sku_id === "RND-HOK-01" ||
+      item.sku_id === "RND-HK-SMALL" ||
+      item.sku_id === "RND-BOX-ORG"
+    );
   }
   return false;
 }
@@ -67,6 +67,8 @@ export function BottomComponentLibrary({
   const [dragState, setDragState] = useState<DragState | null>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const { isMobile, isTouchUi } = useMobileLayout();
+  const unit = useLocaleStore((s) => s.unit);
+  const locale = useLocaleStore((s) => s.locale);
 
   const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
   const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
@@ -89,6 +91,7 @@ export function BottomComponentLibrary({
   const setCeilingHeightCm = useDeskStore((s) => s.setCeilingHeightCm);
   const setMountMode = useDeskStore((s) => s.setMountMode);
   const setHasDesk = useDeskStore((s) => s.setHasDesk);
+  const setDeskLength = useDeskStore((s) => s.setDeskLength);
   const addWallModule = useDeskStore((s) => s.addWallModule);
   const addPlacedItemAt = useDeskStore((s) => s.addPlacedItemAt);
   const quickAddPlacedItem = useDeskStore((s) => s.quickAddPlacedItem);
@@ -188,15 +191,15 @@ export function BottomComponentLibrary({
     quickAddPlacedItem(item.sku_id);
   };
 
-  // Mobile / touch one-tap placement: smart auto-snap + clear toast, fold tray back so user sees result
+  // Mobile / touch card tap: enter Tap-to-Place with glowing "+" spots (Room openings stay 1-tap)
   const handleMobileTapAdd = (payload: { item?: CatItem; obstacle?: ObstacleTemplate }) => {
     if (payload.obstacle) {
       addObstacle(payload.obstacle.type);
+      const st = useDeskStore.getState();
+      if (st.selectedTarget) st.setSelectedTarget(null);
     } else if (payload.item) {
-      handleSelectOrAdd(payload.item);
+      useDeskStore.getState().startTapToPlace(payload.item.sku_id);
     }
-    const st = useDeskStore.getState();
-    if (st.selectedTarget) st.setSelectedTarget(null);
     setDragPreview(null);
     setPendingDragPlacement(null);
     if (!collapsed) onToggleCollapse();
@@ -591,11 +594,13 @@ export function BottomComponentLibrary({
                 >
                   {tab.id === "decor" ? (
                     <>
-                      <span className="md:hidden">Decor</span>
-                      <span className="hidden md:inline">Decor (Free)</span>
+                      <span className="md:hidden">{locale === "zh" ? "摆件" : "Decor"}</span>
+                      <span className="hidden md:inline">{locale === "zh" ? "免费摆件" : "Decor (Free)"}</span>
                     </>
+                  ) : tab.id === "furniture" ? (
+                    locale === "zh" ? "墙面模块" : "Wall Modules"
                   ) : (
-                    tab.label
+                    locale === "zh" ? "参考桌与墙面" : "Room & Desk"
                   )}
                 </button>
               );
@@ -623,14 +628,61 @@ export function BottomComponentLibrary({
           <div className="px-2.5 md:px-3 pb-3 pt-1 overflow-y-auto ios-scroll overscroll-contain touch-pan-y min-h-0">
             {activeCat === "room" ? (
               <div className="flex flex-col md:flex-row md:items-center gap-2.5 md:gap-3 md:overflow-x-auto no-scrollbar py-1">
+                {/* $0 Reference Desk Width Selector (customer-owned desk, scale only) */}
+                <div className="shrink-0 w-full md:w-auto rounded-xl border border-[#D8D2C7]/75 bg-[#EAE6DD]/45 px-3 py-2 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="text-[#282A27] font-medium">
+                      {locale === "zh" ? "参考桌面" : "Ref Desk"}
+                    </span>
+                    <span className="font-medium text-[#71816E] tabular-nums">
+                      $0
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1 tabular-nums">
+                    {REFERENCE_DESK_WIDTHS.map((opt) => {
+                      const active = hasDesk && deskLength === opt.cm;
+                      return (
+                        <button
+                          key={opt.cm}
+                          type="button"
+                          data-ref-desk-width={opt.cm}
+                          onClick={() => {
+                            if (!hasDesk) setHasDesk(true);
+                            setDeskLength(opt.cm);
+                          }}
+                          className={`cursor-pointer h-6 px-2.5 rounded-full text-[10.5px] font-medium whitespace-nowrap transition-colors ${
+                            active
+                              ? "bg-[#34483A] text-[#F6F3EC]"
+                              : "bg-[#F6F3EC]/85 text-[#282A27] hover:bg-[#E4DED2]"
+                          }`}
+                        >
+                          {unit === "in" ? opt.labelIn : `${opt.cm}cm`}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      data-ref-desk-width="off"
+                      onClick={() => setHasDesk(false)}
+                      className={`cursor-pointer h-6 px-2 rounded-full text-[10.5px] font-medium whitespace-nowrap transition-colors ${
+                        !hasDesk
+                          ? "bg-[#282A27] text-[#F6F3EC]"
+                          : "bg-[#F6F3EC]/85 text-[#77766F] hover:text-[#282A27]"
+                      }`}
+                    >
+                      {locale === "zh" ? "隐藏" : "Off"}
+                    </button>
+                  </div>
+                </div>
+
                 {/* Wall width slider */}
-                <div className="shrink-0 w-full md:w-[176px] rounded-xl border border-[#D8D2C7]/75 bg-[#EAE6DD]/45 px-3 py-2 space-y-1">
+                <div className="shrink-0 w-full md:w-[152px] rounded-xl border border-[#D8D2C7]/75 bg-[#EAE6DD]/45 px-3 py-2 space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-[#77766F] font-medium">
-                      Wall Width
+                      {locale === "zh" ? "墙面宽度" : "Wall Width"}
                     </span>
                     <span className="font-semibold text-[#282A27] tabular-nums">
-                      {wallWidthCm}cm
+                      {formatLength(wallWidthCm, unit, { compact: true })}
                     </span>
                   </div>
                   <input
@@ -640,39 +692,32 @@ export function BottomComponentLibrary({
                     step={5}
                     value={wallWidthCm}
                     onChange={(e) => setWallWidthCm(Number(e.target.value))}
-                    aria-label="Wall width in cm"
+                    aria-label="Wall width"
                     className="w-full accent-[#34483A] cursor-pointer"
                   />
                 </div>
 
-                {/* Quick Room Toggles (Desk, Mounting, Ceiling) */}
+                {/* Quick Room Toggles (Mounting, Ceiling) */}
                 <div className="shrink-0 flex flex-wrap md:flex-col items-center md:items-start gap-1.5">
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setHasDesk(!hasDesk)}
-                      className={`cursor-pointer h-7 px-3 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
-                        hasDesk
-                          ? "bg-[#34483A] text-[#F6F3EC]"
-                          : "bg-[#EAE6DD]/80 text-[#77766F] hover:text-[#282A27]"
-                      }`}
-                    >
-                      {hasDesk ? "Desk On" : "Wall-Only"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setMountMode(
-                          mountMode === "wall_track"
-                            ? "floor_tension"
-                            : "wall_track"
-                        )
-                      }
-                      className="cursor-pointer h-7 px-3 rounded-full bg-[#EAE6DD]/80 hover:bg-[#E4DED2] text-[#282A27] text-[11px] font-medium whitespace-nowrap transition-colors"
-                    >
-                      {mountMode === "floor_tension" ? "Tension" : "Wall Rail"}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMountMode(
+                        mountMode === "wall_track"
+                          ? "floor_tension"
+                          : "wall_track"
+                      )
+                    }
+                    className="cursor-pointer h-7 px-3 rounded-full bg-[#34483A] text-[#F6F3EC] text-[11px] font-medium whitespace-nowrap transition-colors hover:bg-[#2A3B2F]"
+                  >
+                    {mountMode === "floor_tension"
+                      ? locale === "zh"
+                        ? "顶天立地免打孔"
+                        : "Tension Poles"
+                      : locale === "zh"
+                        ? "壁挂轨道"
+                        : "Wall Rail"}
+                  </button>
                   <div className="flex items-center gap-1 tabular-nums">
                     {[240, 260, 280].map((ch) => (
                       <button
@@ -685,7 +730,7 @@ export function BottomComponentLibrary({
                             : "bg-[#EAE6DD]/70 text-[#77766F] hover:text-[#282A27]"
                         }`}
                       >
-                        {ch}cm
+                        {formatLength(ch, unit, { compact: true })}
                       </button>
                     ))}
                   </div>
@@ -779,7 +824,7 @@ export function BottomComponentLibrary({
                       }
                       onClick={() => {
                         if (isMobileTouchDevice()) {
-                          handleMobileTapAdd({ item });
+                          handleMobileTapAdd({ item: displayItem });
                         }
                       }}
                       title={

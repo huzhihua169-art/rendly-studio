@@ -22,7 +22,7 @@ export interface WallBaySpec {
 
 export type MountMode = "wall_track" | "floor_tension";
 export type PillarHeightCm = 90 | 120 | 150 | 180 | 200;
-export type DeskSpanCm = 120 | 160 | 180 | 210 | 220;
+export type DeskSpanCm = 120 | 140 | 160 | 180 | 210 | 220;
 
 export interface AiRecommendationOption {
   id: string;

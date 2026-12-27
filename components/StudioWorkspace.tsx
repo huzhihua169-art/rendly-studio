@@ -9,7 +9,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import dynamic from "next/dynamic";
-import { AlertTriangle, Box, RotateCcw, Square } from "lucide-react";
+import { AlertTriangle, Box, Plus, RotateCcw, Square } from "lucide-react";
 import { TopLeftIsland } from "@/components/studio-shell/TopLeftIsland";
 import { TopRightIsland } from "@/components/studio-shell/TopRightIsland";
 import { Elevation2DView } from "@/components/studio-shell/Elevation2DView";
@@ -18,6 +18,9 @@ import { FloatingModuleInspector } from "@/components/studio-shell/FloatingModul
 import { MobileBottomSheet } from "@/components/studio-shell/MobileBottomSheet";
 import { OnboardingModal } from "@/components/studio-shell/OnboardingModal";
 import { useMobileLayout } from "@/lib/useMobileLayout";
+import { formatLength } from "@/lib/units";
+import { useLocaleStore } from "@/store/useLocaleStore";
+import { catalogItemsBySku } from "@/lib/catalog";
 import { detectRoomCollisions, ROOM_SETUPS } from "@/lib/sandbox";
 import { buildingDragState } from "@/lib/building/snapEngine3D";
 import { computeBomSummary, useDeskStore } from "@/store/useDeskStore";
@@ -50,13 +53,23 @@ function detectWebGLSupport(): boolean {
 }
 
 const PRESET_ALIASES: Record<string, RoomSetupId> = {
-  gaming_work: "gaming_work",
-  creator: "gaming_work",
-  living_media: "living_media",
-  living: "living_media",
-  vinyl: "living_media",
-  compact_studio: "compact_studio",
-  compact: "compact_studio",
+  minimal_work: "minimal_work",
+  minimalist: "minimal_work",
+  gaming_audio: "gaming_audio",
+  gaming: "gaming_audio",
+  audio: "gaming_audio",
+  renter_study: "renter_study",
+  renter: "renter_study",
+  study: "renter_study",
+  creator_pegboard: "creator_pegboard",
+  pegboard: "creator_pegboard",
+  gaming_work: "minimal_work",
+  creator: "creator_pegboard",
+  living_media: "creator_pegboard",
+  living: "creator_pegboard",
+  vinyl: "creator_pegboard",
+  compact_studio: "renter_study",
+  compact: "renter_study",
   blank_wall: "blank_wall",
   empty: "blank_wall",
 };
@@ -106,6 +119,8 @@ export function StudioWorkspace() {
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
   const onboardingOpen = useDeskStore((s) => s.onboardingOpen);
   const statusToast = useDeskStore((s) => s.statusToast);
+  const tapToPlaceSku = useDeskStore((s) => s.tapToPlaceSku);
+  const cancelTapToPlace = useDeskStore((s) => s.cancelTapToPlace);
 
   const resetCameraView = useDeskStore((s) => s.resetCameraView);
   const setBomDrawerOpen = useDeskStore((s) => s.setBomDrawerOpen);
@@ -125,6 +140,8 @@ export function StudioWorkspace() {
   const hydrateFromQuery = useDeskStore((s) => s.hydrateFromQuery);
 
   const { isMobile } = useMobileLayout();
+  const unit = useLocaleStore((s) => s.unit);
+  const locale = useLocaleStore((s) => s.locale);
   // Default tray state is derived: collapsed on mobile (<768px), expanded on desktop unless user toggles.
   const [dockOverride, setDockOverride] = useState<boolean | null>(null);
   const dockCollapsed = dockOverride ?? isMobile;
@@ -262,7 +279,9 @@ export function StudioWorkspace() {
         ) {
           return;
         }
-        if (state.onboardingOpen) {
+        if (state.tapToPlaceSku) {
+          state.cancelTapToPlace();
+        } else if (state.onboardingOpen) {
           setOnboardingOpen(false);
         } else if (state.bomDrawerOpen) {
           setBomDrawerOpen(false);
@@ -399,10 +418,43 @@ export function StudioWorkspace() {
         </div>
       )}
 
-      {/* Contextual Single-Line On-Select Pill (desktop) + Single Clean Warning Pill (all viewports) */}
+      {/* Contextual Single-Line On-Select Pill (desktop) + Tap-to-Place Prompt + Warning Pill */}
       {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && (
-        <div className="pointer-events-none fixed top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] md:top-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 max-w-[calc(100vw-24px)] md:max-w-[calc(100vw-580px)]">
-          {activeErrorMsg ? (
+        <div
+          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[calc(100vw-24px)] md:max-w-[calc(100vw-580px)] ${
+            tapToPlaceSku
+              ? "top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] z-40"
+              : "top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] md:top-4 z-20"
+          }`}
+        >
+          {tapToPlaceSku ? (
+            <div
+              data-tap-place-pill="true"
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              className="pointer-events-auto animate-apple-pop min-h-[44px] pl-3.5 pr-1.5 rounded-full border border-[#B7CDB9]/85 bg-[#F6F3EC]/95 backdrop-blur-md shadow-[0_8px_26px_rgba(47,74,55,0.14)] inline-flex items-center gap-2.5 max-w-full"
+            >
+              <span className="w-5 h-5 rounded-full bg-[#3F664B] text-[#F6F3EC] inline-flex items-center justify-center shrink-0">
+                <Plus className="w-3.5 h-3.5" />
+              </span>
+              <span className="text-[12.5px] font-medium text-[#282A27] truncate">
+                Tap a + spot to place{" "}
+                <span className="font-semibold text-[#2F4A37]">
+                  {tapToPlaceSku.startsWith("RND-SHF-")
+                    ? "Wall Shelf"
+                    : catalogItemsBySku[tapToPlaceSku]?.shortName ?? "item"}
+                </span>
+              </span>
+              <button
+                type="button"
+                data-tap-place-cancel="true"
+                onClick={() => cancelTapToPlace()}
+                className="cursor-pointer h-9 px-3.5 rounded-full bg-[#EAE6DD] hover:bg-[#E4DED2] text-[#282A27] text-[12px] font-semibold shrink-0 transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : activeErrorMsg ? (
             <div
               data-collision-alert="true"
               data-drag-invalid-alert={
@@ -426,6 +478,7 @@ export function StudioWorkspace() {
 
       {/* Subtle Toast Notification (only transient feedback, fades cleanly) */}
       {statusToast &&
+        !tapToPlaceSku &&
         !onboardingOpen &&
         !bomDrawerOpen &&
         !posterModalOpen &&
@@ -462,6 +515,23 @@ export function StudioWorkspace() {
             collapsed={dockCollapsed}
             onToggleCollapse={handleToggleDock}
           />
+        </div>
+      )}
+
+      {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && (
+        <div
+          className={`pointer-events-auto fixed left-3 md:left-5 z-20 apple-glass rounded-full px-3 h-9 hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-[#77766F] transition-[bottom] duration-[240ms] apple-ease ${
+            dockCollapsed ? "bottom-[72px] md:bottom-4" : "bottom-[164px] md:bottom-4"
+          }`}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-[#34483A]" aria-hidden="true" />
+          <span>
+            {hasDesk
+              ? `${locale === "zh" ? "参考桌面" : "Ref Desk"} · ${formatLength(deskLength, unit, { compact: true })} · $0`
+              : locale === "zh"
+                ? "纯墙面模式"
+                : "Wall Only"}
+          </span>
         </div>
       )}
 

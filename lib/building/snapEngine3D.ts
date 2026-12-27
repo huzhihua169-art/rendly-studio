@@ -102,7 +102,7 @@ export interface DragEvaluationContext {
   state: SnapEngineInputState;
 }
 
-function getWallModuleTypeFromSku(skuId: string): WallModuleType | null {
+export function getWallModuleTypeFromSku(skuId: string): WallModuleType | null {
   const cat = catalogItemsBySku[skuId];
   if (!cat) return null;
   if (cat.category === "overhead_shelf") return "shelf";
@@ -112,7 +112,7 @@ function getWallModuleTypeFromSku(skuId: string): WallModuleType | null {
   return null;
 }
 
-function isPegboardAccessorySku(skuId: string): boolean {
+export function isPegboardAccessorySku(skuId: string): boolean {
   return (
     skuId === "RND-HOK-01" ||
     skuId === "RND-HK-SMALL" ||
@@ -1369,7 +1369,11 @@ export function evaluateRayDrag3D(ctx: DragEvaluationContext): DragSession3D {
   }
 
   const cat = catalogItemsBySku[ctx.sourceSkuId];
-  if (cat?.category === "desk_top" || cat?.category === "desk_frame") {
+  if (
+    ctx.sourceSkuId.startsWith("RND-TOP-") ||
+    cat?.category === "desk_top" ||
+    cat?.category === "desk_frame"
+  ) {
     return evaluateDeskBaseDrag(ctx);
   }
 

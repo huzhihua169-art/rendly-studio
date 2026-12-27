@@ -10,7 +10,9 @@ import {
   getVariant,
 } from "@/lib/catalog";
 import { ROOM_SETUPS } from "@/lib/sandbox";
+import { formatLength } from "@/lib/units";
 import { computeBomSummary, useDeskStore } from "@/store/useDeskStore";
+import { useLocaleStore } from "@/store/useLocaleStore";
 import { ProductIllustration } from "@/components/ProductIllustration";
 
 function PosterArrow() {
@@ -59,6 +61,7 @@ export function PosterModal() {
   const placedItems = useDeskStore((s) => s.placedItems);
   const posterSnapshotDataUrl = useDeskStore((s) => s.posterSnapshotDataUrl);
   const leadEmail = useDeskStore((s) => s.leadEmail);
+  const unit = useLocaleStore((s) => s.unit);
 
   const setPosterModalOpen = useDeskStore((s) => s.setPosterModalOpen);
   const getShareConfigToken = useDeskStore((s) => s.getShareConfigToken);
@@ -75,8 +78,8 @@ export function PosterModal() {
   const shareUrl = useMemo(() => {
     if (!posterModalOpen) return "";
     const token = getShareConfigToken();
-    if (typeof window === "undefined") return `?cfg=${token}`;
-    return `${window.location.origin}${window.location.pathname}?cfg=${token}`;
+    if (typeof window === "undefined") return `/studio?cfg=${token}`;
+    return `${window.location.origin}/studio?cfg=${token}`;
   }, [posterModalOpen, getShareConfigToken]);
 
   if (!posterModalOpen) return null;
@@ -283,11 +286,11 @@ export function PosterModal() {
 
               <div className="text-right">
                 <div className="font-handwriting text-[20px] leading-none text-[#6E4B35] tabular-nums">
-                  {wallWidthCm}×{ceilingHeightCm}cm Architectural Wall
+                  {formatLength(wallWidthCm, unit, { compact: true })}×{formatLength(ceilingHeightCm, unit, { compact: true })} Wall
                 </div>
                 <div className="mt-1 text-[10.5px] tracking-[0.12em] uppercase text-[#7A746C] tabular-nums">
-                  {hasDesk ? `${deskLength} CM DESK · ` : "WALL SYSTEM · "}
-                  {bom.cartQuantity} ITEMS · ${bom.phase1TotalUsd.toLocaleString()}
+                  {hasDesk ? `$0 REF DESK ${formatLength(deskLength, unit, { compact: true })} · ` : "WALL SYSTEM · "}
+                  ${bom.phase1TotalUsd.toLocaleString()}
                 </div>
               </div>
             </div>

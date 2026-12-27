@@ -11,8 +11,12 @@ import {
   type DragSession3D,
   type SnapEngineInputState,
 } from "@/lib/building/snapEngine3D";
-import { useDeskStore } from "@/store/useDeskStore";
+import { computePlacementSpots } from "@/lib/building/placementSpots";
+import { useDeskStore, type SelectedTarget } from "@/store/useDeskStore";
 import { isMobileTouchDevice } from "@/lib/useMobileLayout";
+
+/** Vertical thumb-visibility offset (px) for touch drag raycasting. */
+export const TOUCH_DRAG_FINGER_OFFSET_PX = 50;
 
 export interface DraggableTargetMeta {
   kind: "wall_module" | "obstacle" | "placed_item" | "pegboard_accessory" | "desk";
@@ -49,6 +53,32 @@ function shouldIgnoreHit(obj: THREE.Object3D | null): boolean {
   return false;
 }
 
+function isMetaSelected(
+  meta: DraggableTargetMeta,
+  target: SelectedTarget
+): boolean {
+  if (!target) return false;
+  if (meta.kind === "wall_module") {
+    return target.type === "wall_module" && target.moduleId === meta.id;
+  }
+  if (meta.kind === "obstacle") {
+    return target.type === "obstacle" && target.obstacleId === meta.id;
+  }
+  if (meta.kind === "desk") {
+    return target.type === "desk_top" || target.type === "desk_frame";
+  }
+  return target.type === "instance" && target.instanceId === meta.id;
+}
+
+function isOverUiControl(target: EventTarget | null): boolean {
+  if (typeof Element === "undefined" || !(target instanceof Element)) return false;
+  return Boolean(
+    target.closest(
+      "[data-mobile-bottom-sheet], [data-tap-place-pill], .safe-top-islands, [data-floating-inspector]"
+    )
+  );
+}
+
 function getSnapStateSnapshot(): SnapEngineInputState {
   const s = useDeskStore.getState();
   return {
@@ -81,48 +111,60 @@ export function BuildingController3D({
 
   const cancelExistingDragRef = useRef<() => void>(() => {});
 
-  const computeSessionAt = useCallback((
-    clientX: number,
-    clientY: number,
-    mode: "placing_new" | "dragging_existing",
-    sourceSkuId: string,
-    draggingTargetId?: string,
-    grabOffsetXCm?: number
-  ): { session: DragSession3D | null; insideStage: boolean } => {
-    const rect = gl.domElement.getBoundingClientRect();
-    const insideStage =
-      rect.width > 0 &&
-      rect.height > 0 &&
-      clientX >= rect.left &&
-      clientX <= rect.right &&
-      clientY >= rect.top &&
-      clientY <= rect.bottom;
+  const computeSessionAt = useCallback(
+    (
+      clientX: number,
+      clientY: number,
+      mode: "placing_new" | "dragging_existing",
+      sourceSkuId: string,
+      draggingTargetId?: string,
+      grabOffsetXCm?: number,
+      pointerType?: string
+    ): { session: DragSession3D | null; insideStage: boolean } => {
+      const rect = gl.domElement.getBoundingClientRect();
+      // Stage bounds always follow the real finger so dragging near the top edge
+      // never falsely cancels even with the upward finger-offset ray.
+      const insideStage =
+        rect.width > 0 &&
+        rect.height > 0 &&
+        clientX >= rect.left &&
+        clientX <= rect.right &&
+        clientY >= rect.top &&
+        clientY <= rect.bottom;
 
-    if (!insideStage) {
-      return { session: null, insideStage: false };
-    }
+      if (!insideStage) {
+        return { session: null, insideStage: false };
+      }
 
-    const ndc = new THREE.Vector2(
-      ((clientX - rect.left) / rect.width) * 2 - 1,
-      -((clientY - rect.top) / rect.height) * 2 + 1
-    );
-    camera.updateMatrixWorld();
-    raycasterRef.current.setFromCamera(ndc, camera);
+      // Touch drags lift the ghost/snap preview ~50px above the thumb so the
+      // preview block, slot markers and alignment guides are never covered.
+      const offsetY =
+        pointerType === "touch" ? TOUCH_DRAG_FINGER_OFFSET_PX : 0;
+      const effectiveClientY = Math.max(rect.top - 40, clientY - offsetY);
 
-    return {
-      session: evaluateRayDrag3D({
-        ray: raycasterRef.current.ray,
-        mode,
-        sourceSkuId,
-        draggingTargetId,
-        grabOffsetXCm,
-        state: getSnapStateSnapshot(),
-      }),
-      insideStage: true,
-    };
-  }, [camera, gl]);
+      const ndc = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((effectiveClientY - rect.top) / rect.height) * 2 + 1
+      );
+      camera.updateMatrixWorld();
+      raycasterRef.current.setFromCamera(ndc, camera);
 
-  // 1. Handle dragging new item from BottomComponentLibrary over 3D Canvas
+      return {
+        session: evaluateRayDrag3D({
+          ray: raycasterRef.current.ray,
+          mode,
+          sourceSkuId,
+          draggingTargetId,
+          grabOffsetXCm,
+          state: getSnapStateSnapshot(),
+        }),
+        insideStage: true,
+      };
+    },
+    [camera, gl]
+  );
+
+  // 1. Handle dragging new item from BottomComponentLibrary over 3D Canvas (desktop mouse path)
   useEffect(() => {
     let lastPlacement = useDeskStore.getState().pendingDragPlacement;
     let lastLibrarySlotKey = "";
@@ -136,10 +178,7 @@ export function BuildingController3D({
       if (!placement) {
         buildingDragState.draggingFromLibrary = false;
         lastLibrarySlotKey = "";
-        if (
-          controlsRef.current &&
-          !buildingDragState.draggingExisting
-        ) {
+        if (controlsRef.current && !buildingDragState.draggingExisting) {
           controlsRef.current.enabled = true;
         }
         if (useDeskStore.getState().dragSession?.mode === "placing_new") {
@@ -176,12 +215,15 @@ export function BuildingController3D({
     });
   }, [controlsRef, setDragSession, invalidate, computeSessionAt]);
 
-  // 2. Handle direct dragging of existing 3D modules, props, and obstacles
+  // 2. Direct dragging: desktop = press any object; touch = press an ALREADY-SELECTED object
   useEffect(() => {
     const dom = gl.domElement;
     const controlsAtMount = controlsRef.current;
 
     let activeMeta: DraggableTargetMeta | null = null;
+    let activePointerId: number | null = null;
+    let activePointerType = "mouse";
+    let touchSession = false;
     let startX = 0;
     let startY = 0;
     let grabOffsetXCm = 0;
@@ -190,71 +232,89 @@ export function BuildingController3D({
     let lastExistingSlotKey = "";
     let lastExistingTickAt = 0;
 
+    const restoreCameraControls = (force: boolean) => {
+      if (controlsRef.current) {
+        if (force || !buildingDragState.draggingFromLibrary) {
+          controlsRef.current.enabled = true;
+        }
+      }
+    };
+
     const cleanupListeners = () => {
       window.removeEventListener("pointermove", onWindowPointerMove);
       window.removeEventListener("pointerup", onWindowPointerUp);
       window.removeEventListener("pointercancel", onWindowCancel);
+      window.removeEventListener("pointerdown", onWindowExtraPointerDown, true);
       window.removeEventListener("keydown", onKeyDown);
     };
 
     const unlockCameraAndClear = (cancelOnly: boolean) => {
-      if (!activeMeta && !hasMovedBeyondThreshold) {
-        cleanupListeners();
-        if (controlsRef.current && !buildingDragState.draggingFromLibrary) {
-          controlsRef.current.enabled = true;
-        }
-        return;
-      }
-
+      const hadMeta = Boolean(activeMeta);
+      const wasTouch = touchSession;
       const wasDragging = hasMovedBeyondThreshold;
-      buildingDragState.draggingExisting = false;
+
       cleanupListeners();
+      buildingDragState.draggingExisting = false;
+      activeMeta = null;
+      hasMovedBeyondThreshold = false;
+      lastOutsideStage = false;
+      lastExistingSlotKey = "";
+      activePointerId = null;
+      activePointerType = "mouse";
+      touchSession = false;
+      grabOffsetXCm = 0;
 
-      if (controlsRef.current && !buildingDragState.draggingFromLibrary) {
-        controlsRef.current.enabled = true;
-      }
+      // Force-restore OrbitControls on every touch release/cancel path
+      restoreCameraControls(wasTouch);
 
-      if (wasDragging) {
+      if (wasDragging || (hadMeta && wasTouch)) {
         const now = Date.now();
         buildingDragState.lastDragEndAt = now;
         onDragCommitTimestamp.current = now;
+      }
+
+      if (wasDragging) {
         if (cancelOnly) {
           setDragSession(null);
         } else {
           commitDragSession3D();
         }
-        invalidate();
-      } else if (cancelOnly) {
+      } else if (useDeskStore.getState().dragSession) {
         setDragSession(null);
       }
 
-      activeMeta = null;
-      hasMovedBeyondThreshold = false;
-      lastOutsideStage = false;
-      lastExistingSlotKey = "";
+      invalidate();
     };
 
     cancelExistingDragRef.current = () => unlockCameraAndClear(true);
 
-    const onWindowPointerMove = (ev: PointerEvent) => {
+    function onWindowPointerMove(ev: PointerEvent) {
       if (!activeMeta) return;
+      if (activePointerId !== null && ev.pointerId !== activePointerId) return;
+
       const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
       if (!hasMovedBeyondThreshold) {
-        if (dist < 5) return;
+        const threshold = touchSession ? 6 : 5;
+        if (dist < threshold) return;
         hasMovedBeyondThreshold = true;
+        buildingDragState.draggingExisting = true;
+        if (controlsRef.current) controlsRef.current.enabled = false;
       }
+
+      const overUi = touchSession && isOverUiControl(ev.target);
       const { session, insideStage } = computeSessionAt(
         ev.clientX,
         ev.clientY,
         "dragging_existing",
         activeMeta.skuId,
         activeMeta.id,
-        grabOffsetXCm
+        grabOffsetXCm,
+        activePointerType
       );
-      lastOutsideStage = !insideStage;
+      const effectiveInside = insideStage && !overUi;
+      lastOutsideStage = !effectiveInside;
 
-      if (!insideStage) {
-        // Outside stage: hide ghost so release outside clearly cancels instead of committing stale spot
+      if (!effectiveInside) {
         if (useDeskStore.getState().dragSession) {
           setDragSession(null);
           invalidate();
@@ -265,7 +325,7 @@ export function BuildingController3D({
       if (session) {
         setDragSession(session);
         if (session.isValid) {
-          const key = `${session.targetKind}:${session.snappedBayIndex}:${session.snappedYCm}:${session.snappedXCm}:${session.willAutoExtendBay}:${session.willWidenBayIndex}`;
+          const key = `${session.targetKind}:${session.snappedBayIndex}:${session.snappedYCm}:${session.snappedXCm}:${session.willAutoExtendBay}:${session.willWidenBayIndex}:${session.mountZone}`;
           const now = Date.now();
           if (key !== lastExistingSlotKey && now - lastExistingTickAt > 85) {
             lastExistingSlotKey = key;
@@ -275,9 +335,10 @@ export function BuildingController3D({
         }
         invalidate();
       }
-    };
+    }
 
-    const onWindowPointerUp = (ev: PointerEvent) => {
+    function onWindowPointerUp(ev: PointerEvent) {
+      if (activePointerId !== null && ev.pointerId !== activePointerId) return;
       let commit = hasMovedBeyondThreshold && !lastOutsideStage;
       if (commit) {
         const rect = dom.getBoundingClientRect();
@@ -285,21 +346,38 @@ export function BuildingController3D({
           ev.clientX >= rect.left &&
           ev.clientX <= rect.right &&
           ev.clientY >= rect.top &&
-          ev.clientY <= rect.bottom;
+          ev.clientY <= rect.bottom &&
+          !(touchSession && isOverUiControl(ev.target));
         commit = insideNow;
       }
       unlockCameraAndClear(!commit);
-    };
+    }
 
-    const onWindowCancel = () => {
+    function onWindowCancel(ev: PointerEvent) {
+      if (
+        activePointerId !== null &&
+        ev.pointerId !== undefined &&
+        ev.pointerId !== activePointerId
+      ) {
+        return;
+      }
       unlockCameraAndClear(true);
-    };
+    }
 
-    const onKeyDown = (ev: KeyboardEvent) => {
+    function onWindowExtraPointerDown(ev: PointerEvent) {
+      if (!activeMeta) return;
+      if (ev.pointerId !== activePointerId) {
+        // A second finger joined: cancel module drag immediately and hand gestures
+        // back to OrbitControls so multi-touch pinch/rotate never moves furniture.
+        unlockCameraAndClear(true);
+      }
+    }
+
+    function onKeyDown(ev: KeyboardEvent) {
       if (ev.key === "Escape") {
         unlockCameraAndClear(true);
       }
-    };
+    }
 
     const onDomPointerDown = (ev: PointerEvent) => {
       if (ev.button !== 0) return;
@@ -313,19 +391,13 @@ export function BuildingController3D({
         return;
       }
 
-      // Mobile / coarse touch: never start direct module drag on the 3D canvas.
-      // Single finger purely orbits, two fingers pinch-zoom via OrbitControls; taps select via effect #4.
-      if (isMobileTouchDevice()) return;
+      // In Tap-to-Place mode, touching the stage never drags furniture;
+      // swipes orbit and taps hit the glowing "+" spots (effect #4).
+      if (storeState.tapToPlaceSku) return;
 
-      // Clean up any stale prior drag session safely (prevents stuck pointer locks)
+      // Clean up any stale prior drag session safely
       if (activeMeta) {
-        cleanupListeners();
-        activeMeta = null;
-        hasMovedBeyondThreshold = false;
-        buildingDragState.draggingExisting = false;
-        if (controlsRef.current && !buildingDragState.draggingFromLibrary) {
-          controlsRef.current.enabled = true;
-        }
+        unlockCameraAndClear(true);
       }
 
       const rect = dom.getBoundingClientRect();
@@ -348,15 +420,64 @@ export function BuildingController3D({
         break;
       }
 
-      if (!matchedMeta) return;
+      const touchLike =
+        isMobileTouchDevice() ||
+        ev.pointerType === "touch" ||
+        ev.pointerType === "pen";
 
-      // Lock OrbitControls immediately so dragging a module never rotates the room
+      if (touchLike) {
+        // If press landed on bare wall/window gap right beside a slim selected board,
+        // forgive up to ~20px so thumbs reliably grab the ALREADY-SELECTED item.
+        if (!matchedMeta && storeState.selectedTarget) {
+          const pxNdcX = 2 / rect.width;
+          const pxNdcY = 2 / rect.height;
+          const offsets: Array<[number, number]> = [
+            [0, -10], [0, 10], [0, -16], [0, 16],
+            [-12, -8], [12, -8], [-12, 8], [12, 8],
+            [-20, 0], [20, 0], [0, -22], [0, 22],
+          ];
+          for (const [dx, dy] of offsets) {
+            const probeNdc = new THREE.Vector2(
+              ndc.x + dx * pxNdcX,
+              ndc.y - dy * pxNdcY
+            );
+            raycasterRef.current.setFromCamera(probeNdc, camera);
+            const probeHits = raycasterRef.current.intersectObjects(
+              scene.children,
+              true
+            );
+            for (const ph of probeHits) {
+              if (!ph.object.visible || shouldIgnoreHit(ph.object)) continue;
+              const pm = findDragTargetMeta(ph.object);
+              if (pm && isMetaSelected(pm, storeState.selectedTarget)) {
+                matchedMeta = pm;
+                matchedPointX = ph.point.x;
+              }
+              break;
+            }
+            if (matchedMeta) break;
+          }
+        }
+
+        // Unselected object or bare wall/floor: 100% hand gesture -> OrbitControls.
+        // Only pressing the ALREADY-SELECTED object can start a module drag.
+        if (!matchedMeta) return;
+        if (!isMetaSelected(matchedMeta, storeState.selectedTarget)) return;
+      } else {
+        if (!matchedMeta) return;
+      }
+
+      // Lock OrbitControls at press-start on the selected object so initial finger
+      // travel cannot rotate the camera before threshold detection.
       if (controlsRef.current) {
         controlsRef.current.enabled = false;
       }
       buildingDragState.draggingExisting = true;
 
       activeMeta = matchedMeta;
+      activePointerId = ev.pointerId;
+      touchSession = touchLike;
+      activePointerType = touchLike ? "touch" : ev.pointerType || "mouse";
       grabOffsetXCm =
         matchedMeta.kind === "desk"
           ? matchedPointX * 100 - storeState.deskOffsetXCm
@@ -369,6 +490,7 @@ export function BuildingController3D({
       window.addEventListener("pointermove", onWindowPointerMove);
       window.addEventListener("pointerup", onWindowPointerUp);
       window.addEventListener("pointercancel", onWindowCancel);
+      window.addEventListener("pointerdown", onWindowExtraPointerDown, true);
       window.addEventListener("keydown", onKeyDown);
     };
 
@@ -401,22 +523,17 @@ export function BuildingController3D({
     onDragCommitTimestamp,
   ]);
 
-  // 3. Global Escape & window blur safety net for placing_new sessions
+  // 3. Global Escape & window blur safety net for placing_new + Tap-to-Place sessions
   useEffect(() => {
     const cancelPlacingNew = () => {
       const st = useDeskStore.getState();
-      if (
-        st.pendingDragPlacement ||
-        st.dragSession?.mode === "placing_new"
-      ) {
+      if (st.pendingDragPlacement || st.dragSession?.mode === "placing_new") {
         const now = Date.now();
         buildingDragState.lastDragEndAt = now;
         onDragCommitTimestamp.current = now;
         st.setPendingDragPlacement(null);
         st.setDragSession(null);
-        if (controlsRef.current) {
-          controlsRef.current.enabled = true;
-        }
+        if (controlsRef.current) controlsRef.current.enabled = true;
         invalidate();
         return true;
       }
@@ -430,6 +547,14 @@ export function BuildingController3D({
         cancelExistingDragRef.current();
       } else if (cancelPlacingNew()) {
         ev.preventDefault();
+      } else {
+        const st = useDeskStore.getState();
+        if (st.tapToPlaceSku) {
+          ev.preventDefault();
+          st.cancelTapToPlace();
+          if (controlsRef.current) controlsRef.current.enabled = true;
+          invalidate();
+        }
       }
     };
 
@@ -448,9 +573,7 @@ export function BuildingController3D({
     };
   }, [controlsRef, invalidate, onDragCommitTimestamp]);
 
-  // 4. Mobile / coarse-pointer single-tap raycast selection (tolerant to ~12px finger wobble).
-  // Runs independently of OrbitControls so thumb taps always select or deselect cleanly,
-  // while swipes orbit the room and two-finger pinches only zoom.
+  // 4. Mobile / coarse-pointer tap: pick "+" spot in Tap-to-Place mode, else select object
   useEffect(() => {
     const dom = gl.domElement;
     const activePointers = new Set<number>();
@@ -498,11 +621,46 @@ export function BuildingController3D({
 
       const rect = dom.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
+
+      camera.updateMatrixWorld();
+
+      // Tap-to-Place mode: screen-space proximity to glowing "+" spots (48px thumb target)
+      if (st.tapToPlaceSku) {
+        const now = Date.now();
+        buildingDragState.lastDragEndAt = now;
+        onDragCommitTimestamp.current = now;
+
+        const spots = computePlacementSpots(
+          st.tapToPlaceSku,
+          getSnapStateSnapshot()
+        );
+        let best: (typeof spots)[number] | null = null;
+        let bestScreenDist = Infinity;
+        const tmpV = new THREE.Vector3();
+
+        for (const spot of spots) {
+          tmpV.set(...spot.position).project(camera);
+          if (tmpV.z > 1 || tmpV.z < -1) continue;
+          const sx = rect.left + (tmpV.x * 0.5 + 0.5) * rect.width;
+          const sy = rect.top + (-tmpV.y * 0.5 + 0.5) * rect.height;
+          const d = Math.hypot(ev.clientX - sx, ev.clientY - sy);
+          if (d <= 48 && d < bestScreenDist) {
+            bestScreenDist = d;
+            best = spot;
+          }
+        }
+
+        if (best) {
+          st.placeFromTapSpot(best.session);
+          invalidate();
+        }
+        return;
+      }
+
       const ndc = new THREE.Vector2(
         ((ev.clientX - rect.left) / rect.width) * 2 - 1,
         -((ev.clientY - rect.top) / rect.height) * 2 + 1
       );
-      camera.updateMatrixWorld();
       const rectW = rect.width;
       const rectH = rect.height;
       const raycastMetaAt = (px: number, py: number): DraggableTargetMeta | null => {
@@ -535,7 +693,6 @@ export function BuildingController3D({
         }
       }
 
-      // Mark tap timestamp so R3F's trailing click event does not toggle/deselect again
       const now = Date.now();
       buildingDragState.lastDragEndAt = now;
       onDragCommitTimestamp.current = now;

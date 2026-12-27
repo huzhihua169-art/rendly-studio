@@ -25,7 +25,10 @@ import {
 import { BuildingController3D } from "@/components/studio3d/interaction/BuildingController3D";
 import { GhostPreview3D } from "@/components/studio3d/interaction/GhostPreview3D";
 import { SnapGuides3D } from "@/components/studio3d/interaction/SnapGuides3D";
+import { PlacementSpots3D } from "@/components/studio3d/interaction/PlacementSpots3D";
 import { useDeskStore, type CameraPreset } from "@/store/useDeskStore";
+import { useLocaleStore } from "@/store/useLocaleStore";
+import { formatLength } from "@/lib/units";
 import { useMobileLayout } from "@/lib/useMobileLayout";
 
 const CAMERA_PRESETS: Record<
@@ -760,6 +763,7 @@ export function StudioCanvas({
     [deskLength, deskDepthCm, deskOffsetXCm, wallBays, pillarHeightCm, mountMode, hasDesk, wallWidthCm, ceilingHeightCm]
   );
   const { isMobile } = useMobileLayout();
+  const unit = useLocaleStore((s) => s.unit);
   const rulersVisible =
     showRulers &&
     !isMobile &&
@@ -866,6 +870,7 @@ export function StudioCanvas({
             <DesktopItems3D />
             <GhostPreview3D />
             <SnapGuides3D />
+            <PlacementSpots3D />
             {!isMobile && <CadRulers3D />}
           </MaterialsProvider>
 
@@ -904,7 +909,7 @@ export function StudioCanvas({
             style={{ display: "none" }}
             className="absolute top-0 left-0 px-2 py-0.5 rounded-[4px] bg-[#EAE6DD]/92 text-[#282A27] text-[11px] font-medium whitespace-nowrap tabular-nums"
           >
-            {anchors.overallWidthCm}cm
+            {formatLength(anchors.overallWidthCm, unit, { compact: true })}
           </div>
 
           <div
@@ -912,7 +917,7 @@ export function StudioCanvas({
             style={{ display: "none" }}
             className="absolute top-0 left-0 px-1.5 py-0.5 rounded-[4px] bg-[#EAE6DD]/92 text-[#282A27] text-[11px] font-medium whitespace-nowrap tabular-nums"
           >
-            {anchors.overallHeightCm}cm
+            {formatLength(anchors.overallHeightCm, unit, { compact: true })}
           </div>
 
           <div
@@ -920,7 +925,7 @@ export function StudioCanvas({
             style={{ display: "none" }}
             className="absolute top-0 left-0 px-1.5 py-0.5 rounded-[4px] bg-[#EAE6DD]/92 text-[#805536] text-[10.5px] font-medium whitespace-nowrap tabular-nums"
           >
-            {deskDepthCm}cm
+            {formatLength(deskDepthCm, unit, { compact: true })}
           </div>
         </div>
       )}

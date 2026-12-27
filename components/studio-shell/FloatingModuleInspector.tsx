@@ -4,6 +4,8 @@ import React from "react";
 import { ArrowLeft, ArrowRight, Copy, RotateCw, Trash2, X } from "lucide-react";
 import { catalogItemsBySku } from "@/lib/catalog";
 import { useDeskStore } from "@/store/useDeskStore";
+import { useLocaleStore } from "@/store/useLocaleStore";
+import { formatLength, REFERENCE_DESK_WIDTHS } from "@/lib/units";
 import type { DeskSpanCm } from "@/lib/supply-chain";
 import type { MetalFinishId, WoodFinishId } from "@/types/catalog";
 
@@ -21,6 +23,8 @@ const MODULE_FINISH_SWATCHES: Array<{
 ];
 
 export function FloatingModuleInspector() {
+  const unit = useLocaleStore((s) => s.unit);
+  const locale = useLocaleStore((s) => s.locale);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
@@ -128,7 +132,7 @@ export function FloatingModuleInspector() {
                     : "bg-[#EAE6DD]/80 text-[#77766F] hover:text-[#282A27]"
                 }`}
               >
-                {w}cm
+                {formatLength(w, unit, { compact: true })}
               </button>
             ))}
           </div>
@@ -340,22 +344,26 @@ export function FloatingModuleInspector() {
       className={pillCls}
     >
       <span className="font-semibold text-[#282A27] shrink-0">
-        {hasDesk ? `${deskLength}cm Desk` : "Desk"}
+        {hasDesk
+          ? `${locale === "zh" ? "参考桌面" : "Ref Desk"} · ${formatLength(deskLength, unit, { compact: true })} ($0)`
+          : locale === "zh"
+            ? "参考桌面"
+            : "Ref Desk"}
       </span>
 
-      <div className="hidden md:flex items-center gap-1 shrink-0 tabular-nums" role="group" aria-label="Desk width">
-        {([120, 160, 180, 220] as DeskSpanCm[]).map((w) => (
+      <div className="hidden md:flex items-center gap-1 shrink-0 tabular-nums" role="group" aria-label="Reference desk width">
+        {REFERENCE_DESK_WIDTHS.map((opt) => (
           <button
-            key={w}
+            key={opt.cm}
             type="button"
-            onClick={() => setDeskLength(w)}
+            onClick={() => setDeskLength(opt.cm as DeskSpanCm)}
             className={`cursor-pointer h-6 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
-              deskLength === w
+              deskLength === opt.cm
                 ? "bg-[#34483A] text-[#F6F3EC]"
                 : "bg-[#EAE6DD]/80 text-[#77766F] hover:text-[#282A27]"
             }`}
           >
-            {w}
+            {unit === "in" ? opt.labelIn : `${opt.cm}cm`}
           </button>
         ))}
       </div>

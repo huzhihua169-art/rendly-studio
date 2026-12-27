@@ -236,13 +236,6 @@ export function DeskAssembly3D() {
   const targetWidth = deskLength / 100;
   const targetDepth = deskDepthCm / 100;
   const depthM = targetDepth;
-  const woodBoxMats = useMemo(
-    () =>
-      isGhost
-        ? [ghostMat, ghostMat, ghostMat, ghostMat, ghostMat, ghostMat]
-        : mats.woodMultiBox[woodFinish],
-    [isGhost, ghostMat, mats.woodMultiBox, woodFinish]
-  );
   const frameMat = isGhost
     ? ghostMat
     : metalFinish === "brushed_silver"
@@ -340,9 +333,14 @@ export function DeskAssembly3D() {
           setSelectedTarget({ type: "desk_top" });
         }}
       >
-        <mesh castShadow={!isGhost} receiveShadow={!isGhost} material={woodBoxMats}>
-          <boxGeometry args={[1, DESK_TOP_THICK, 1]} />
-        </mesh>
+        <RoundedBox
+          args={[1, DESK_TOP_THICK, 1]}
+          radius={0.0045}
+          smoothness={2}
+          castShadow={!isGhost}
+          receiveShadow={!isGhost}
+          material={isGhost ? ghostMat : mats.woodFace[woodFinish]}
+        />
         <SelectedWireframe
           visible={isTopSelected || collision.deskColliding}
           size={[1.004, DESK_TOP_THICK + 0.006, 1.004]}
@@ -509,10 +507,34 @@ export function DeskAssembly3D() {
         <boxGeometry args={[1, 0.05, 0.04]} />
       </mesh>
 
-      {isFrameSelected && !posterModalOpen && !bomDrawerOpen && (
-        <Html position={[0, 0.38, depthM / 2]} center zIndexRange={[10, 0]}>
-          <div className="pointer-events-none px-2.5 py-1 rounded-[6px] bg-[#282A27] text-[#F6F3EC] text-[10.5px] whitespace-nowrap shadow-md">
-            Steel Desk Frame · {metalFinish === "matte_black" ? "Matte Black" : "Brushed Aluminum"}
+      {(isTopSelected || isFrameSelected) && !posterModalOpen && !bomDrawerOpen && (
+        <Html position={[0, isTopSelected ? DESK_HEIGHT + 0.22 : 0.42, depthM / 2 + 0.02]} center zIndexRange={[10, 0]}>
+          <div className="pointer-events-none flex items-center gap-2 rounded-full border border-[#D8D2C7]/85 bg-[#F6F3EC]/94 backdrop-blur-md px-2.5 py-1.5 shadow-[0_8px_22px_rgba(30,36,31,0.14)] whitespace-nowrap">
+            <span className="text-[10.5px] font-medium text-[#282A27]">
+              $0 Reference Desk
+            </span>
+            {isTopSelected && (
+              <div className="flex items-center gap-1 pl-1 border-l border-[#D8D2C7]">
+                {(["walnut", "birch", "oak"] as WoodFinishId[]).map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    aria-label={`Reference desk wood ${w}`}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      useDeskStore.getState().setDeskTopVariant(w);
+                    }}
+                    className={`cursor-pointer pointer-events-auto w-4 h-4 rounded-full border border-black/20 transition-transform hover:scale-110 ${
+                      woodFinish === w ? "ring-2 ring-offset-1 ring-[#34483A]" : ""
+                    }`}
+                    style={{
+                      backgroundColor:
+                        w === "walnut" ? "#805536" : w === "birch" ? "#D4C1A5" : "#C7A47C",
+                    }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </Html>
       )}
@@ -851,9 +873,63 @@ function WallModuleMesh3D({
         userData={dragUserData}
         onClick={handleClick}
       >
-        <mesh position={[0, 0, shelfZ]} castShadow={!isGhost} receiveShadow={!isGhost} material={woodBoxMats}>
-          <boxGeometry args={[innerW, 0.024, shelfD]} />
-        </mesh>
+        <RoundedBox
+          position={[0, 0, shelfZ]}
+          args={[innerW, 0.024, shelfD]}
+          radius={0.0032}
+          smoothness={2}
+          castShadow={!isGhost}
+          receiveShadow={!isGhost}
+          material={
+            isGhost
+              ? ghostMat
+              : mod.finishId === "matte_black"
+                ? mats.matteBlack
+                : mod.finishId === "brushed_silver"
+                  ? mats.brushedSilver
+                  : mod.finishId === "warm_white"
+                    ? mats.warmWhite
+                    : mod.finishId === "birch"
+                      ? mats.woodFace.birch
+                      : mod.finishId === "oak"
+                        ? mats.woodFace.oak
+                        : mod.finishId === "walnut"
+                          ? mats.woodFace.walnut
+                          : mats.woodFace[woodFinish]
+          }
+        />
+
+        {isSelected && (
+          <Html position={[0, 0.24, shelfZ + shelfD / 2]} center zIndexRange={[12, 0]}>
+            <div className="pointer-events-none flex items-center gap-1.5 rounded-full border border-[#D8D2C7]/85 bg-[#F6F3EC]/94 backdrop-blur-md px-2.5 py-1.5 shadow-[0_8px_22px_rgba(30,36,31,0.16)]">
+              {(
+                [
+                  { id: "walnut", hex: "#805536", label: "Walnut" },
+                  { id: "birch", hex: "#D4C1A5", label: "Birch" },
+                  { id: "oak", hex: "#C7A47C", label: "Oak" },
+                  { id: "matte_black", hex: "#282A27", label: "Matte Black" },
+                ] as const
+              ).map((sw) => (
+                <button
+                  key={sw.id}
+                  type="button"
+                  data-inline-swatch={sw.id}
+                  aria-label={`Set shelf finish ${sw.label}`}
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    useDeskStore.getState().updateWallModuleFinish(mod.id, sw.id);
+                  }}
+                  className={`cursor-pointer pointer-events-auto w-5 h-5 rounded-full border border-black/18 transition-transform hover:scale-110 ${
+                    (mod.finishId ?? woodFinish) === sw.id
+                      ? "ring-2 ring-offset-1 ring-[#34483A] scale-105"
+                      : ""
+                  }`}
+                  style={{ backgroundColor: sw.hex }}
+                />
+              ))}
+            </div>
+          </Html>
+        )}
 
         {/* Warm 2700K under-shelf concealed aluminum LED channel + ultra-soft wall bounce wash (zero pointLight hotspot) */}
         {!isGhost && (
@@ -1100,6 +1176,36 @@ function WallModuleMesh3D({
         color={isColliding ? "#B93829" : "#34483A"}
         opacity={isColliding ? 0.92 : 0.78}
       />
+      {isSelected && (
+        <Html position={[0, pegH / 2 + 0.22, pegZ + 0.03]} center zIndexRange={[12, 0]}>
+          <div className="pointer-events-none flex items-center gap-1.5 rounded-full border border-[#D8D2C7]/85 bg-[#F6F3EC]/94 backdrop-blur-md px-2.5 py-1.5 shadow-[0_8px_22px_rgba(30,36,31,0.16)]">
+            {(
+              [
+                { id: "matte_black", hex: "#282A27", label: "Matte Black" },
+                { id: "brushed_silver", hex: "#C9CDD1", label: "Brushed Silver" },
+                { id: "warm_white", hex: "#F2ECE1", label: "Warm Ivory" },
+              ] as const
+            ).map((sw) => (
+              <button
+                key={sw.id}
+                type="button"
+                data-inline-swatch={sw.id}
+                aria-label={`Set pegboard finish ${sw.label}`}
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  useDeskStore.getState().updateWallModuleFinish(mod.id, sw.id);
+                }}
+                className={`cursor-pointer pointer-events-auto w-5 h-5 rounded-full border border-black/18 transition-transform hover:scale-110 ${
+                  (mod.finishId ?? "brushed_silver") === sw.id
+                    ? "ring-2 ring-offset-1 ring-[#34483A] scale-105"
+                    : ""
+                }`}
+                style={{ backgroundColor: sw.hex }}
+              />
+            ))}
+          </div>
+        </Html>
+      )}
     </group>
   );
 }
@@ -1491,13 +1597,6 @@ function DesktopSingleItem3D({
     item.variantId === "birch" || item.variantId === "oak" || item.variantId === "walnut"
       ? item.variantId
       : "walnut";
-  const woodMats = useMemo(
-    () =>
-      isGhost
-        ? [ghostMat, ghostMat, ghostMat, ghostMat, ghostMat, ghostMat]
-        : mats.woodMultiBox[woodFinish],
-    [isGhost, ghostMat, mats.woodMultiBox, woodFinish]
-  );
 
   if (!hasDesk && !isShelfMounted && !isPegAcc && !isFloorMounted) {
     return null;
@@ -1542,9 +1641,15 @@ function DesktopSingleItem3D({
       const riserH = 0.1;
       return (
         <group position={[xM, surfaceY, zM]} onClick={onClick}>
-          <mesh position={[0, riserH - 0.011, 0]} castShadow={!isGhost} receiveShadow={!isGhost} material={woodMats}>
-            <boxGeometry args={[1.18, 0.022, 0.24]} />
-          </mesh>
+          <RoundedBox
+            position={[0, riserH - 0.011, 0]}
+            args={[1.18, 0.022, 0.24]}
+            radius={0.003}
+            smoothness={2}
+            castShadow={!isGhost}
+            receiveShadow={!isGhost}
+            material={isGhost ? ghostMat : mats.woodFace[woodFinish]}
+          />
           {[-0.5, 0.5].map((lx, i) => (
             <mesh key={i} position={[lx, (riserH - 0.022) / 2, 0]} castShadow={!isGhost} material={isGhost ? ghostMat : mats.matteBlack}>
               <boxGeometry args={[0.024, riserH - 0.022, 0.21]} />
@@ -2071,7 +2176,7 @@ export function computeCadAnchors(
     hasDesk,
     widthAnchor: [0, widthY + 0.02, rulerZ] as const,
     heightAnchor: [heightX - 0.02, overallHeightM / 2, rulerZ] as const,
-    depthAnchor: [depthX + 0.03, 0.05, DESK_Z] as const,
+    depthAnchor: [depthX + 0.03, 0.72, DESK_Z] as const,
   };
 }
 

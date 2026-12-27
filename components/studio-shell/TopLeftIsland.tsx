@@ -1,16 +1,22 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Check, ChevronDown, Share2, Sparkles } from "lucide-react";
+import { RendlyLogo } from "@/components/marketing/RendlyLogo";
+import { getCopy } from "@/lib/i18n";
 import { ROOM_SETUPS } from "@/lib/sandbox";
+import { formatMonthlyUsd } from "@/lib/units";
 import { useDeskStore } from "@/store/useDeskStore";
+import { useLocaleStore } from "@/store/useLocaleStore";
 
 export function TopLeftIsland() {
   const roomSetupId = useDeskStore((s) => s.roomSetupId);
   const applyRoomSetup = useDeskStore((s) => s.applyRoomSetup);
   const setOnboardingOpen = useDeskStore((s) => s.setOnboardingOpen);
   const requestPosterCapture = useDeskStore((s) => s.requestPosterCapture);
-  const resetCameraView = useDeskStore((s) => s.resetCameraView);
+  const locale = useLocaleStore((s) => s.locale);
+  const t = getCopy(locale);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -42,39 +48,14 @@ export function TopLeftIsland() {
       className="relative pointer-events-auto min-w-0 flex-1 md:flex-none md:shrink-0"
     >
       <div className="apple-glass rounded-full h-11 pl-2.5 md:pl-4 pr-1.5 md:pr-2 flex items-center gap-1.5 md:gap-3 min-w-0 max-w-full">
-        <button
-          type="button"
-          onClick={resetCameraView}
-          aria-label="Rendly Studio"
-          title="Reset camera view"
-          className="cursor-pointer flex items-center text-[#282A27] shrink-0 active:scale-[0.97] transition-transform"
+        <Link
+          href="/"
+          aria-label="Back to Rendly home"
+          title={locale === "zh" ? "返回品牌主页" : "Back to home"}
+          className="flex items-center text-[#282A27] shrink-0 active:scale-[0.97] transition-all hover:opacity-75"
         >
-          <svg
-            viewBox="0 0 92 28"
-            className="h-[20px] md:h-[24px] w-auto overflow-visible shrink-0"
-            aria-label="rendly"
-          >
-            <path
-              d="M2 10 L12 2.5 L22 10"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <text
-              x="2"
-              y="22"
-              fill="currentColor"
-              fontSize="20"
-              fontWeight="500"
-              letterSpacing="-0.03em"
-              fontFamily="var(--font-poppins), sans-serif"
-            >
-              rendly
-            </text>
-          </svg>
-        </button>
+          <RendlyLogo className="h-[20px] md:h-[23px]" />
+        </Link>
 
         <button
           type="button"
@@ -99,14 +80,15 @@ export function TopLeftIsland() {
         <div
           role="menu"
           aria-label="Switch space preset"
-          className="ios-scroll apple-glass animate-apple-pop absolute left-0 top-[calc(100%+10px)] w-[280px] md:w-[290px] max-w-[calc(100vw-1.5rem)] max-h-[70dvh] overflow-y-auto overscroll-contain rounded-2xl p-2 z-40"
+          className="ios-scroll apple-glass animate-apple-pop absolute left-0 top-[calc(100%+10px)] w-[288px] md:w-[300px] max-w-[calc(100vw-1.5rem)] max-h-[70dvh] overflow-y-auto overscroll-contain rounded-2xl p-2 z-40"
         >
           <div className="px-3 py-1.5 text-[10.5px] font-medium tracking-[0.12em] uppercase text-[#77766F]">
-            Spaces
+            {locale === "zh" ? "预设墙面方案" : "Wall Setups"}
           </div>
           <div className="space-y-1">
             {ROOM_SETUPS.map((setup) => {
               const active = setup.id === roomSetupId;
+              const mo = formatMonthlyUsd(setup.referencePriceUsd);
               return (
                 <button
                   key={setup.id}
@@ -128,7 +110,7 @@ export function TopLeftIsland() {
                       <span className="text-[12.5px] font-medium truncate">
                         {setup.name}
                       </span>
-                      {setup.id === "gaming_work" && !active && (
+                      {setup.id === "minimal_work" && !active && (
                         <span
                           className="w-1.5 h-1.5 rounded-full bg-[#C77D5B] shrink-0"
                           aria-hidden="true"
@@ -142,8 +124,10 @@ export function TopLeftIsland() {
                     >
                       {setup.styleTag} ·{" "}
                       {setup.referencePriceUsd > 0
-                        ? `$${setup.referencePriceUsd.toLocaleString()}`
-                        : "Start from $0"}
+                        ? `$${setup.referencePriceUsd} · $${mo}${t.setups.moSuffix}`
+                        : locale === "zh"
+                          ? "从零开始"
+                          : "Start from $0"}
                     </div>
                   </div>
                   {active && (
@@ -167,7 +151,7 @@ export function TopLeftIsland() {
               className="cursor-pointer w-full rounded-xl px-3 py-2 text-left text-[12px] font-medium text-[#282A27] hover:bg-[#E4DED2]/75 flex items-center gap-2 transition-colors"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#34483A]" />
-              <span>Quick Setup Guide</span>
+              <span>{locale === "zh" ? "重新引导选择" : "Quick Setup Guide"}</span>
             </button>
             <button
               role="menuitem"
@@ -179,7 +163,7 @@ export function TopLeftIsland() {
               className="cursor-pointer w-full rounded-xl px-3 py-2 text-left text-[12px] font-medium text-[#282A27] hover:bg-[#E4DED2]/75 flex items-center gap-2 transition-colors"
             >
               <Share2 className="w-3.5 h-3.5 text-[#34483A]" />
-              <span>Save &amp; Share Setup</span>
+              <span>{locale === "zh" ? "保存与分享海报" : "Save & Share Moodboard"}</span>
             </button>
           </div>
         </div>

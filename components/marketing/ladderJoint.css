@@ -1,0 +1,320 @@
+/* Scoped styles for the interactive isometric Ladder Joint anatomy section.
+ * Warm Architectural palette matching docs/visual-target.png.
+ * Engineering spec card (.rn-spec-card) and pricing table are intentionally removed.
+ */
+
+.rn-iso-scope {
+  --anatomy-page: #eae6dd;
+  --anatomy-card: #f6f3ec;
+  --anatomy-paper: #f6f3ec;
+  --anatomy-face: #ede8de;
+  --anatomy-top: #e8e9ec;
+  --anatomy-text: #4c4b45;
+  --anatomy-strong: #282a27;
+  --anatomy-muted: #77766f;
+  --anatomy-shade-0: #9da2a8;
+  --anatomy-shade-1: #b4b9bf;
+  --anatomy-shade-2: #c9cdd1;
+  --anatomy-shade-3: #d7dbe0;
+  --anatomy-lit-top: #f2f4f0;
+  --anatomy-lit-shade: #dce3dc;
+  --anatomy-hi: #282a27;
+  --anatomy-mid: #6e6d66;
+  --anatomy-lo: #a6a095;
+  --anatomy-faint: #d8d2c7;
+  --anatomy-lit: #34483a;
+  --anatomy-halo: #6a6458;
+  --anatomy-halo-opacity: 0.2;
+  --anatomy-dot: #282a27;
+  --anatomy-red: #c77d5b;
+  --anatomy-green: #34483a;
+  --anatomy-blue: #71816e;
+  --anatomy-weight: 0.6px;
+  --anatomy-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --rn-forest: #34483a;
+  --rn-moss: #71816e;
+  --rn-terracotta: #c77d5b;
+  --rn-surface-2: #e4ded2;
+  --rn-border: #d8d2c7;
+  font-variant-numeric: tabular-nums;
+}
+
+.rn-iso-scope .iso-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.rn-iso-scope .iso-svg path,
+.rn-iso-scope .iso-svg circle {
+  vector-effect: non-scaling-stroke;
+}
+
+.rn-iso-scope .iso-fill {
+  fill: var(--anatomy-paper);
+  stroke: none;
+}
+
+.rn-iso-scope .iso-solid[data-lit] > .iso-fill {
+  fill: var(--anatomy-face);
+}
+
+.rn-iso-scope .iso-shade,
+.rn-iso-scope .iso-top {
+  stroke: none;
+}
+
+.rn-iso-scope .iso-shade[data-shade="0"] {
+  fill: var(--anatomy-shade-0);
+}
+.rn-iso-scope .iso-shade[data-shade="1"] {
+  fill: var(--anatomy-shade-1);
+}
+.rn-iso-scope .iso-shade[data-shade="2"] {
+  fill: var(--anatomy-shade-2);
+}
+.rn-iso-scope .iso-shade[data-shade="3"] {
+  fill: var(--anatomy-shade-3);
+}
+.rn-iso-scope .iso-top {
+  fill: var(--anatomy-top);
+}
+.rn-iso-scope .iso-solid[data-lit] > .iso-top {
+  fill: var(--anatomy-lit-top);
+}
+.rn-iso-scope .iso-solid[data-lit] > .iso-shade {
+  fill: var(--anatomy-lit-shade);
+}
+
+.rn-iso-scope .iso-solid[data-seamless] > .iso-shade,
+.rn-iso-scope .iso-solid[data-seamless] > .iso-top {
+  stroke-width: 0.4;
+  stroke-linejoin: round;
+}
+.rn-iso-scope .iso-solid[data-seamless] > .iso-shade[data-shade="0"] {
+  stroke: var(--anatomy-shade-0);
+}
+.rn-iso-scope .iso-solid[data-seamless] > .iso-shade[data-shade="1"] {
+  stroke: var(--anatomy-shade-1);
+}
+.rn-iso-scope .iso-solid[data-seamless] > .iso-shade[data-shade="2"] {
+  stroke: var(--anatomy-shade-2);
+}
+.rn-iso-scope .iso-solid[data-seamless] > .iso-shade[data-shade="3"] {
+  stroke: var(--anatomy-shade-3);
+}
+.rn-iso-scope .iso-solid[data-seamless] > .iso-top {
+  stroke: var(--anatomy-top);
+}
+
+.rn-iso-scope .iso-halo {
+  fill: var(--anatomy-halo);
+  stroke: none;
+  filter: blur(9px);
+  opacity: var(--anatomy-halo-opacity);
+  transform: translateY(3px);
+}
+
+.rn-iso-scope .iso-line {
+  fill: none;
+  stroke: var(--anatomy-lo);
+  stroke-width: var(--anatomy-weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rn-iso-scope .iso-line[data-tone="hi"] {
+  stroke: var(--anatomy-hi);
+}
+.rn-iso-scope .iso-line[data-tone="mid"] {
+  stroke: var(--anatomy-mid);
+}
+.rn-iso-scope .iso-line[data-tone="lo"] {
+  stroke: var(--anatomy-lo);
+}
+.rn-iso-scope .iso-line[data-tone="faint"] {
+  stroke: var(--anatomy-faint);
+}
+.rn-iso-scope .iso-line[data-tone="lit"] {
+  stroke: var(--anatomy-lit);
+}
+.rn-iso-scope .iso-line[data-tone="red"] {
+  stroke: var(--anatomy-red);
+}
+.rn-iso-scope .iso-line[data-tone="green"] {
+  stroke: var(--anatomy-green);
+}
+.rn-iso-scope .iso-line[data-tone="blue"] {
+  stroke: var(--anatomy-blue);
+}
+.rn-iso-scope .iso-line[data-dotted] {
+  stroke-dasharray: 0.01 3.5;
+  stroke-width: 1;
+}
+.rn-iso-scope .iso-line[data-dashed] {
+  stroke-dasharray: 3 3;
+}
+
+.rn-iso-scope .iso-wire-end {
+  fill: var(--anatomy-paper);
+  stroke: var(--anatomy-lo);
+  stroke-width: var(--anatomy-weight);
+}
+.rn-iso-scope .iso-dots circle {
+  fill: var(--anatomy-dot);
+  stroke: none;
+  opacity: 0.32;
+}
+.rn-iso-scope .iso-dots[data-tone="hi"] circle {
+  opacity: 0.85;
+}
+.rn-iso-scope .iso-dots[data-tone="mid"] circle {
+  opacity: 0.45;
+}
+.rn-iso-scope .iso-face-text {
+  fill: var(--anatomy-mid);
+  font-family: var(--font-poppins), "Poppins", ui-sans-serif, sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.rn-iso-scope .rn-front .it {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+  transition: opacity 220ms var(--anatomy-ease);
+}
+
+/* Material tokens — Default Finish: Birch + Brushed Silver */
+.rn-iso-scope .it[data-mat="plinth"] {
+  --anatomy-top: #ebe6db;
+  --anatomy-shade-3: #e3ddd0;
+  --anatomy-shade-2: #d8d1c2;
+  --anatomy-shade-1: #c9c1b0;
+  --anatomy-shade-0: #b2a996;
+  --anatomy-hi: #66635b;
+  --anatomy-mid: #8e897f;
+  --anatomy-lo: #b8b2a5;
+  --anatomy-faint: #cfc9bc;
+}
+
+.rn-iso-scope .it[data-mat="silver"] {
+  --anatomy-top: #e8ebef;
+  --anatomy-shade-3: #d9dde2;
+  --anatomy-shade-2: #c9cdd1;
+  --anatomy-shade-1: #b1b6bd;
+  --anatomy-shade-0: #8f959d;
+  --anatomy-hi: #3a3f46;
+  --anatomy-mid: #686e75;
+  --anatomy-lo: #9298a0;
+  --anatomy-faint: #afb5bc;
+}
+
+.rn-iso-scope .it[data-mat="black"] {
+  --anatomy-top: #4b4e49;
+  --anatomy-shade-3: #3d403b;
+  --anatomy-shade-2: #30332f;
+  --anatomy-shade-1: #252724;
+  --anatomy-shade-0: #1b1d1a;
+  --anatomy-hi: #6e726b;
+  --anatomy-mid: #555952;
+  --anatomy-lo: #42453f;
+  --anatomy-faint: #585c55;
+  --anatomy-dot: #c2c5bd;
+}
+
+.rn-iso-scope .it[data-mat="birch"] {
+  --anatomy-top: #e7d9c3;
+  --anatomy-shade-3: #dcc9ac;
+  --anatomy-shade-2: #d4c1a5;
+  --anatomy-shade-1: #c1a884;
+  --anatomy-shade-0: #a28865;
+  --anatomy-hi: #6a5238;
+  --anatomy-mid: #8f7454;
+  --anatomy-lo: #a98e6a;
+  --anatomy-faint: #8f7252;
+}
+
+.rn-iso-scope .it[data-mat="brass"] {
+  --anatomy-top: #e4cb96;
+  --anatomy-shade-3: #d4b578;
+  --anatomy-shade-2: #c29f5e;
+  --anatomy-shade-1: #a48245;
+  --anatomy-shade-0: #7f6230;
+  --anatomy-hi: #634920;
+  --anatomy-mid: #896b36;
+  --anatomy-lo: #a7894f;
+  --anatomy-faint: #92743c;
+}
+
+.rn-iso-scope .it[data-mat="forest"] {
+  --anatomy-top: #4f6957;
+  --anatomy-shade-3: #415848;
+  --anatomy-shade-2: #34483a;
+  --anatomy-shade-1: #28382d;
+  --anatomy-shade-0: #1d2921;
+  --anatomy-hi: #71816e;
+  --anatomy-mid: #536658;
+  --anatomy-lo: #3e5043;
+  --anatomy-faint: #5e7263;
+}
+
+/* Alternate Finish: Walnut + Matte Black */
+.rn-iso-scope[data-finish="walnut-black"] .it[data-mat="silver"] {
+  --anatomy-top: #494c47;
+  --anatomy-shade-3: #3b3e3a;
+  --anatomy-shade-2: #2e312d;
+  --anatomy-shade-1: #232522;
+  --anatomy-shade-0: #181a17;
+  --anatomy-hi: #6a6e67;
+  --anatomy-mid: #525650;
+  --anatomy-lo: #3e413b;
+  --anatomy-faint: #575b54;
+}
+
+.rn-iso-scope[data-finish="walnut-black"] .it[data-mat="black"] {
+  --anatomy-top: #e5e8ec;
+  --anatomy-shade-3: #d6dae0;
+  --anatomy-shade-2: #c9cdd1;
+  --anatomy-shade-1: #aeb3ba;
+  --anatomy-shade-0: #8c929a;
+  --anatomy-hi: #3a3f46;
+  --anatomy-mid: #676d74;
+  --anatomy-lo: #91979e;
+  --anatomy-faint: #aeb4bc;
+  --anatomy-dot: #3a3f46;
+}
+
+.rn-iso-scope[data-finish="walnut-black"] .it[data-mat="birch"] {
+  --anatomy-top: #9d6f4e;
+  --anatomy-shade-3: #8d6141;
+  --anatomy-shade-2: #805536;
+  --anatomy-shade-1: #6b452a;
+  --anatomy-shade-0: #52331d;
+  --anatomy-hi: #422715;
+  --anatomy-mid: #654026;
+  --anatomy-lo: #7a5032;
+  --anatomy-faint: #5a3820;
+}
+
+.rn-iso-scope .rn-stage[data-focus] .it:not([data-on]) {
+  opacity: 0.28;
+}
+
+.rn-iso-scope .rn-stage[data-focus] .it[data-piece="stand"]:not([data-on]) {
+  opacity: 0.48;
+}
+
+.rn-iso-scope .it[data-on] .iso-edge {
+  stroke: var(--rn-forest);
+  stroke-width: 1.05px;
+}
+
+.rn-iso-scope .it[data-on] .iso-face-text {
+  fill: var(--rn-forest);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rn-iso-scope *,
+  .rn-iso-scope .rn-front .it {
+    transition: none !important;
+  }
+}

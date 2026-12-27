@@ -24,9 +24,11 @@ import {
   needs80cmSection,
 } from "@/lib/compatibility";
 import {
+  buildingDragState,
   checkSurfacePropOverlapCm,
   compactEmptyWallBays,
   findAvailableModuleYInBay,
+  isPegboardAccessorySku,
   realignShelfItemsToBays,
   type DragSession3D,
 } from "@/lib/building/snapEngine3D";
@@ -116,6 +118,10 @@ interface DeskGameStoreState {
   isZooming: boolean;
   soundMuted: boolean;
   leadEmail: string;
+  leadModalIntent: "reserve_first_batch" | "save_email_design" | null;
+  setLeadModalIntent: (
+    intent: "reserve_first_batch" | "save_email_design" | null
+  ) => void;
 
   roomSetupId: RoomSetupId;
   wallWidthCm: number;
@@ -179,6 +185,10 @@ interface DeskGameStoreState {
   ) => void;
   setDragSession: (session: DragSession3D | null) => void;
   commitDragSession3D: () => boolean;
+  tapToPlaceSku: string | null;
+  startTapToPlace: (skuId: string) => void;
+  cancelTapToPlace: () => void;
+  placeFromTapSpot: (session: DragSession3D) => boolean;
   rotatePlacedItem: (instanceId: string, deltaDeg: number) => void;
   undo: () => void;
   redo: () => void;
@@ -198,13 +208,14 @@ interface DeskGameStoreState {
   setWallWidthCm: (widthCm: number) => void;
   setCeilingHeightCm: (heightCm: number) => void;
   setHasDesk: (hasDesk: boolean) => void;
-  setDeskOffsetXCm: (offsetCm: number) => void;
+  setDeskOffsetXCm: (offsetCm: number, opts?: { discrete?: boolean }) => void;
   setDeskPhase: (phase: BuyPhase) => void;
   applyRoomSetup: (setupId: RoomSetupId) => void;
   applyOnboardingChoice: (
     setupId: RoomSetupId,
-    wallWidthCm: number,
-    woodFinish: WoodFinishId
+    referenceDeskWidthCm: number,
+    woodFinish: WoodFinishId,
+    metalFinish?: MetalFinishId
   ) => void;
   setOnboardingOpen: (open: boolean) => void;
 
@@ -220,8 +231,8 @@ interface DeskGameStoreState {
   addWallBay: (widthCm?: 60 | 80) => boolean;
   removeWallBay: (bayIndex?: number) => void;
   addWallModule: (bayIndex: number, type: WallModuleType, explicitYCm?: number) => void;
-  moveWallModuleY: (moduleId: string, deltaCm: number) => void;
-  setWallModulePos: (moduleId: string, bayIndex: number, yCm: number) => void;
+  moveWallModuleY: (moduleId: string, deltaCm: number, opts?: { discrete?: boolean }) => void;
+  setWallModulePos: (moduleId: string, bayIndex: number, yCm: number, opts?: { discrete?: boolean }) => void;
   toggleWallModuleOpen: (moduleId: string) => void;
   updateWallModuleFinish: (
     moduleId: string,
@@ -239,7 +250,7 @@ interface DeskGameStoreState {
     overrideXCm?: number,
     overrideYCm?: number
   ) => string;
-  updateObstacle: (id: string, patch: Partial<RoomObstacle>) => void;
+  updateObstacle: (id: string, patch: Partial<RoomObstacle>, opts?: { discrete?: boolean }) => void;
   removeObstacle: (id: string) => void;
 
   // Desktop / shelf props & pegboard items
@@ -268,7 +279,8 @@ interface DeskGameStoreState {
   setPlacedItemPhase: (instanceId: string | string[], phase: BuyPhase) => void;
   setPlacedItemMount: (
     instanceId: string,
-    patch: { xCm?: number; zCm?: number; yCm?: number; mountZone?: PlacedItem["mountZone"]; wallModuleId?: string }
+    patch: { xCm?: number; zCm?: number; yCm?: number; mountZone?: PlacedItem["mountZone"]; wallModuleId?: string },
+    opts?: { discrete?: boolean }
   ) => void;
   duplicatePlacedItem: (instanceId: string) => void;
   removePlacedItem: (instanceId: string) => void;
@@ -305,7 +317,7 @@ function deskSpanToLegacyWidth(d: DeskSpanCm): 210 | 220 {
   return d >= 220 ? 220 : 210;
 }
 
-function buildInitialSetupState(setupId: RoomSetupId = "gaming_work") {
+function buildInitialSetupState(setupId: RoomSetupId = "minimal_work") {
   const setup =
     ROOM_SETUPS.find((s) => s.id === setupId) ?? ROOM_SETUPS[0];
   const wallModules: WallModule[] = setup.wallModules.map((m) => ({ ...m }));
@@ -358,7 +370,7 @@ function buildInitialSetupState(setupId: RoomSetupId = "gaming_work") {
   };
 }
 
-const DEFAULT_SETUP = buildInitialSetupState("gaming_work");
+const DEFAULT_SETUP = buildInitialSetupState("minimal_work");
 
 let lastHistoryCoalesce: { key: string; at: number } | null = null;
 
@@ -539,7 +551,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
   persist(
     (set, get) => ({
       activeStep: 1,
-      activeCreatorPresetId: "gaming_work",
+      activeCreatorPresetId: "minimal_work",
       sceneMode: "desk",
       studioMode: "build",
       viewDimension: "3d",
@@ -552,6 +564,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
       dragPreview: null,
       pendingDragPlacement: null,
       dragSession: null,
+      tapToPlaceSku: null,
       lastPlacedTarget: null,
       past: [],
       future: [],
@@ -561,6 +574,8 @@ export const useDeskStore = create<DeskGameStoreState>()(
       isZooming: false,
       soundMuted: false,
       leadEmail: "",
+      leadModalIntent: null,
+      setLeadModalIntent: (intent) => set({ leadModalIntent: intent }),
 
       ...DEFAULT_SETUP,
       onboardingOpen: false,
@@ -602,11 +617,14 @@ export const useDeskStore = create<DeskGameStoreState>()(
           activeBayIndex: Math.max(0, Math.min(Math.max(0, state.wallBays.length - 1), bayIndex)),
         })),
       setStudioMode: (mode) => set({ studioMode: mode }),
-      setViewDimension: (dim) => set({ viewDimension: dim }),
+      setViewDimension: (dim) =>
+        set(dim === "2d" ? { viewDimension: dim, tapToPlaceSku: null } : { viewDimension: dim }),
       toggleViewDimension: () =>
-        set((state) => ({
-          viewDimension: state.viewDimension === "3d" ? "2d" : "3d",
-        })),
+        set((state) =>
+          state.viewDimension === "3d"
+            ? { viewDimension: "2d", tapToPlaceSku: null }
+            : { viewDimension: "3d" }
+        ),
       setSearchQuery: (q) => set({ searchQuery: q }),
       setCameraPreset: (preset) =>
         set((state) => ({
@@ -659,6 +677,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             future: nextFuture,
             dragSession: null,
             pendingDragPlacement: null,
+            tapToPlaceSku: null,
             selectedTarget: sanitizeSelectedTarget(state.selectedTarget, prevSnap),
             statusToast: "Undid last change",
           };
@@ -677,6 +696,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             future: nextFuture,
             dragSession: null,
             pendingDragPlacement: null,
+            tapToPlaceSku: null,
             selectedTarget: sanitizeSelectedTarget(state.selectedTarget, nextSnap),
             statusToast: "Redid change",
           };
@@ -712,7 +732,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             const nextOffX = session.snappedXCm;
             playSnapSound("place");
             set({
-              ...withHistory(state, "move:desk"),
+              ...withHistory(state),
               deskOffsetXCm: nextOffX,
               selectedTarget: { type: "desk_top" },
               dragSession: null,
@@ -1008,6 +1028,79 @@ export const useDeskStore = create<DeskGameStoreState>()(
           return Boolean(newId);
         }
       },
+
+      startTapToPlace: (skuId) => {
+        const st = get();
+        if (st.bomDrawerOpen || st.posterModalOpen || st.onboardingOpen) return;
+        const cat = catalogItemsBySku[skuId];
+        if (!cat) return;
+
+        if (cat.category === "desk_top" && st.hasDesk) {
+          set({
+            tapToPlaceSku: null,
+            selectedTarget: { type: "desk_top" },
+            viewDimension: "3d",
+            dragSession: null,
+            pendingDragPlacement: null,
+            statusToast: "Desk selected — adjust below",
+          });
+          return;
+        }
+
+        if (isPegboardAccessorySku(skuId) && !st.wallModules.some((m) => m.type === "pegboard")) {
+          playSnapSound("warn");
+          set({
+            tapToPlaceSku: null,
+            statusToast: "Add a Steel Pegboard first for hooks & bins",
+          });
+          return;
+        }
+
+        buildingDragState.draggingFromLibrary = false;
+        buildingDragState.draggingExisting = false;
+        playSnapSound("snap");
+        set({
+          tapToPlaceSku: skuId,
+          selectedTarget: null,
+          dragSession: null,
+          pendingDragPlacement: null,
+          viewDimension: "3d",
+          statusToast: null,
+        });
+      },
+
+      cancelTapToPlace: () => {
+        buildingDragState.draggingFromLibrary = false;
+        buildingDragState.draggingExisting = false;
+        set({
+          tapToPlaceSku: null,
+          dragSession: null,
+          pendingDragPlacement: null,
+        });
+      },
+
+      placeFromTapSpot: (session) => {
+        if (!session || !session.isValid) {
+          playSnapSound("warn");
+          set({
+            statusToast: session?.invalidReason ?? "Spot is not available right now",
+          });
+          return false;
+        }
+        // Clear placement mode first so commit runs cleanly and leaves the new item selected
+        set({
+          tapToPlaceSku: null,
+          dragSession: { ...session, mode: "placing_new" },
+        });
+        const ok = get().commitDragSession3D();
+        set({
+          tapToPlaceSku: null,
+          dragSession: null,
+          pendingDragPlacement: null,
+        });
+        return ok;
+      },
+
       setStatusToast: (msg) => set({ statusToast: msg }),
       triggerCameraZoom: (factor) =>
         set((state) => ({
@@ -1164,43 +1257,41 @@ export const useDeskStore = create<DeskGameStoreState>()(
           };
         }),
 
-      setDeskOffsetXCm: (offsetCm) =>
+      setDeskOffsetXCm: (offsetCm, opts) =>
         set((state) => {
           const maxOff = Math.max(0, (state.wallWidthCm - state.deskLength) / 2);
           const clamped = Math.max(-maxOff, Math.min(maxOff, snap5Cm(offsetCm)));
           return {
-            ...withHistory(state, "move:desk"),
+            ...withHistory(state, opts?.discrete ? undefined : "move:desk"),
             deskOffsetXCm: clamped,
           };
         }),
 
-      setOnboardingOpen: (open) => set({ onboardingOpen: open }),
+      setOnboardingOpen: (open) =>
+        set(open ? { onboardingOpen: open, tapToPlaceSku: null } : { onboardingOpen: open }),
 
-      applyOnboardingChoice: (setupId, targetWallWidthCm, woodFinish) => {
+      applyOnboardingChoice: (setupId, targetDeskWidthCm, woodFinish, metalFinish) => {
         const next = buildInitialSetupState(setupId);
         const setupDef =
           ROOM_SETUPS.find((s) => s.id === setupId) ?? ROOM_SETUPS[0];
-        const safeWallWidth = clampWallWidthCm(targetWallWidthCm);
+        const chosenDeskLen: DeskSpanCm =
+          targetDeskWidthCm >= 160
+            ? 160
+            : targetDeskWidthCm >= 140
+              ? 140
+              : 120;
+        const resolvedMetal: MetalFinishId = metalFinish ?? next.deskFrameVariantId;
 
-        // Gracefully fit bays within user's chosen room wall width (zero overflow/collisions)
-        const fittedBays: WallBaySpec[] = [];
-        let accW = 0;
-        for (const b of next.wallBays) {
-          if (accW + b.widthCm <= safeWallWidth) {
-            fittedBays.push({ ...b });
-            accW += b.widthCm;
-          } else if (accW + 60 <= safeWallWidth && fittedBays.length === 0) {
-            fittedBays.push({ widthCm: 60 });
-            accW += 60;
-          }
-        }
-        const fittedModules = next.wallModules
-          .filter((m) => m.bayIndex < fittedBays.length)
-          .filter((m) => !(needs80cmSection(m.type) && fittedBays[m.bayIndex]?.widthCm < 80))
-          .map((m) => ({
-            ...m,
-            finishId: m.type === "pegboard" ? m.finishId : woodFinish,
-          }));
+        // Gracefully fit bays inside comfortable wall width around chosen Reference Desk ($0)
+        const totalBayW = next.wallBays.reduce((sum, b) => sum + b.widthCm, 0);
+        const safeWallWidth = clampWallWidthCm(
+          Math.max(chosenDeskLen + 40, totalBayW + 40, 180)
+        );
+        const fittedBays: WallBaySpec[] = next.wallBays.map((b) => ({ ...b }));
+        const fittedModules = next.wallModules.map((m) => ({
+          ...m,
+          finishId: m.type === "pegboard" ? resolvedMetal : woodFinish,
+        }));
         const keptModIds = new Set(fittedModules.map((m) => m.id));
         const fittedItems = next.placedItems
           .filter(
@@ -1213,20 +1304,15 @@ export const useDeskStore = create<DeskGameStoreState>()(
             p.skuId === "RND-RSR-120" ? { ...p, variantId: woodFinish } : p
           );
 
-        const nextDeskLen: DeskSpanCm =
-          next.deskLength <= safeWallWidth
-            ? next.deskLength
-            : safeWallWidth >= 160
-              ? 160
-              : 120;
-
         playSnapSound("place");
         set({
           ...next,
           wallWidthCm: safeWallWidth,
-          deskLength: nextDeskLen,
+          hasDesk: true,
+          deskLength: chosenDeskLen,
           deskOffsetXCm: 0,
           deskTopVariantId: woodFinish,
+          deskFrameVariantId: resolvedMetal,
           wallBays: fittedBays,
           wallModules: fittedModules,
           placedItems: fittedItems,
@@ -1695,7 +1781,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
         });
       },
 
-      moveWallModuleY: (moduleId, deltaCm) =>
+      moveWallModuleY: (moduleId, deltaCm, opts) =>
         set((state) => {
           const nextModules = state.wallModules.map((m) =>
             m.id === moduleId
@@ -1728,13 +1814,13 @@ export const useDeskStore = create<DeskGameStoreState>()(
           });
           playSnapSound(collision.collidingModuleIds.includes(moduleId) ? "warn" : "snap");
           return {
-            ...withHistory(state, `moveMod:${moduleId}`),
+            ...withHistory(state, opts?.discrete ? undefined : `moveMod:${moduleId}`),
             wallModules: nextModules,
             placedItems: nextItems,
           };
         }),
 
-      setWallModulePos: (moduleId, bayIndex, yCm) =>
+      setWallModulePos: (moduleId, bayIndex, yCm, opts) =>
         set((state) => {
           if (state.wallBays.length === 0) return state;
           const targetMod = state.wallModules.find((m) => m.id === moduleId);
@@ -1774,7 +1860,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
           });
           playSnapSound(collision.collidingModuleIds.includes(moduleId) ? "warn" : "snap");
           return {
-            ...withHistory(state, `posMod:${moduleId}`),
+            ...withHistory(state, opts?.discrete ? undefined : `posMod:${moduleId}`),
             wallModules: nextModules,
             placedItems: nextItems,
           };
@@ -2180,7 +2266,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
         return id;
       },
 
-      updateObstacle: (id, patch) =>
+      updateObstacle: (id, patch, opts) =>
         set((state) => {
           const nextObstacles = state.obstacles.map((o) => {
             if (o.id !== id) return o;
@@ -2226,7 +2312,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
           });
           playSnapSound(collision.collidingObstacleIds.includes(id) ? "warn" : "snap");
           return {
-            ...withHistory(state, `obs:${id}`),
+            ...withHistory(state, opts?.discrete ? undefined : `obs:${id}`),
             obstacles: nextObstacles,
           };
         }),
@@ -2652,10 +2738,10 @@ export const useDeskStore = create<DeskGameStoreState>()(
         }));
       },
 
-      setPlacedItemMount: (instanceId, patch) => {
+      setPlacedItemMount: (instanceId, patch, opts) => {
         playSnapSound("snap");
         set((state) => ({
-          ...withHistory(state, `mount:${instanceId}`),
+          ...withHistory(state, opts?.discrete ? undefined : `mount:${instanceId}`),
           placedItems: state.placedItems.map((p) =>
             p.instanceId === instanceId
               ? {
@@ -3130,11 +3216,12 @@ export const useDeskStore = create<DeskGameStoreState>()(
 
       setSelectedTarget: (target) => set({ selectedTarget: target }),
       setActiveDockTab: (tab) => set({ activeDockTab: tab }),
-      setBomDrawerOpen: (open) => set({ bomDrawerOpen: open }),
+      setBomDrawerOpen: (open) =>
+        set(open ? { bomDrawerOpen: open, tapToPlaceSku: null } : { bomDrawerOpen: open }),
       setPosterModalOpen: (open) =>
         set(
           open
-            ? { posterModalOpen: true }
+            ? { posterModalOpen: true, tapToPlaceSku: null }
             : { posterModalOpen: false, captureRequestedAt: 0 }
         ),
       setPanelOpen: (open) => set({ panelOpen: open }),
@@ -3154,8 +3241,8 @@ export const useDeskStore = create<DeskGameStoreState>()(
       clearStatusToast: () => set({ statusToast: null }),
     }),
     {
-      name: "rendly-studio-config-v3",
-      version: 4,
+      name: "rendly-studio-config-v4",
+      version: 5,
       migrate: (persisted: unknown) => {
         const st = (persisted as Record<string, unknown>) ?? {};
         return {
@@ -3236,79 +3323,15 @@ export function computeBomSummary(state: {
 }) {
   const lines: BomLineItem[] = [];
   const hasDesk = state.hasDesk !== false;
-  const deskPhase: BuyPhase = state.deskPhase ?? "phase_1";
-  const topSku =
-    state.deskLength === 120
-      ? "RND-TOP-120"
-      : state.deskLength === 160
-        ? "RND-TOP-160"
-        : state.deskLength === 180
-          ? "RND-TOP-180"
-          : state.deskLength === 210
-            ? "RND-TOP-210"
-            : "RND-TOP-220";
-  const topItem = catalogItemsBySku[topSku];
-  const frameItem = catalogItemsBySku["RND-FRM-DUAL"];
-  const activeDepth = state.deskDepthCm ?? 76;
-
-  if (hasDesk && topItem) {
-    const v =
-      topItem.variants.find((x) => x.id === state.deskTopVariantId) ??
-      topItem.variants[0];
-    lines.push({
-      key: `${topSku}:${v.id}:${activeDepth}:${deskPhase}`,
-      skuId: topSku,
-      name:
-        activeDepth === 76
-          ? topItem.name
-          : `${topItem.name} (${activeDepth}cm custom depth)`,
-      variantId: v.id,
-      variantLabel: v.enLabel ?? v.label,
-      shopifyVariantId: v.shopifyVariantId,
-      colorHex: v.colorHex,
-      dimensionsCm: { ...topItem.dimensionsCm, d: activeDepth },
-      unitPriceUsd: topItem.priceUsd,
-      quantity: 1,
-      subtotalUsd: topItem.priceUsd,
-      isOwnedPlaceholder: false,
-      isBaseStructure: true,
-      buyPhase: deskPhase,
-      instanceIds: [],
-      supplierNote: topItem.supplier?.supplierName,
-      observedPriceCny: topItem.supplier?.observedPriceCny,
-      priceBasis: topItem.supplier?.priceBasis,
-    });
-  }
-
-  if (hasDesk && frameItem) {
-    const v =
-      frameItem.variants.find((x) => x.id === state.deskFrameVariantId) ??
-      frameItem.variants[0];
-    lines.push({
-      key: `${frameItem.sku_id}:${v.id}:${deskPhase}`,
-      skuId: frameItem.sku_id,
-      name: frameItem.name,
-      variantId: v.id,
-      variantLabel: v.enLabel ?? v.label,
-      shopifyVariantId: v.shopifyVariantId,
-      colorHex: v.colorHex,
-      dimensionsCm: frameItem.dimensionsCm,
-      unitPriceUsd: frameItem.priceUsd,
-      quantity: 1,
-      subtotalUsd: frameItem.priceUsd,
-      isOwnedPlaceholder: false,
-      isBaseStructure: true,
-      buyPhase: deskPhase,
-      instanceIds: [],
-      supplierNote: frameItem.supplier?.supplierName,
-      observedPriceCny: frameItem.supplier?.observedPriceCny,
-      priceBasis: frameItem.supplier?.priceBasis,
-    });
-  }
+  // Business refocus: customers bring their own desk -> Desk is a $0 Reference Desk
+  // excluded from billable cart lines, totals, and Shopify cart URLs.
+  const referenceDeskWidthCm = hasDesk ? state.deskLength : null;
 
   // Wall track pillars: belong to Phase 1 unless ALL wall modules are deferred to Phase 2
   const bays = state.wallBays ?? [];
   const mods = state.wallModules ?? [];
+  let railFrameCount = 0;
+  let railFrameTotalUsd = 0;
   if (bays.length > 0 && mods.length > 0) {
     const pilItem = catalogItemsBySku["RND-PIL-SLIM"];
     if (pilItem) {
@@ -3319,6 +3342,8 @@ export function computeBomSummary(state: {
         mods.length > 0 && mods.every((m) => m.buyPhase === "phase_2");
       const pillarPhase: BuyPhase = allModsPhase2 ? "phase_2" : "phase_1";
       const qty = bays.length + 1;
+      railFrameCount = qty;
+      railFrameTotalUsd = pilItem.priceUsd * qty;
       lines.push({
         key: `${pilItem.sku_id}:${v.id}:${pillarPhase}`,
         skuId: pilItem.sku_id,
@@ -3455,6 +3480,7 @@ export function computeBomSummary(state: {
   const cartQuantity = phase1Lines.reduce((acc, l) => acc + l.quantity, 0);
   const totalPieces = cartQuantity;
   const shopifyCartUrl = buildShopifyCartUrl(phase1Lines);
+  const hardwareIncluded = true;
 
   return {
     lines: allLines,
@@ -3468,5 +3494,9 @@ export function computeBomSummary(state: {
     totalPieces,
     shopifyCartUrl,
     placedCount: state.placedItems.length + mods.length,
+    railFrameCount,
+    railFrameTotalUsd,
+    hardwareIncluded,
+    referenceDeskWidthCm,
   };
 }

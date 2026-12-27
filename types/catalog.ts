@@ -29,6 +29,10 @@ export type BuyPhase = "phase_1" | "phase_2";
 export type RoomObstacleType = "door" | "window" | "bay_window" | "outlet";
 
 export type RoomSetupId =
+  | "minimal_work"
+  | "gaming_audio"
+  | "renter_study"
+  | "creator_pegboard"
   | "gaming_work"
   | "living_media"
   | "compact_studio"

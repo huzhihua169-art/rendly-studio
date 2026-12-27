@@ -2,148 +2,98 @@
 
 import React, { useState } from "react";
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import { getCopy } from "@/lib/i18n";
 import { ROOM_SETUPS } from "@/lib/sandbox";
+import { formatMonthlyUsd, REFERENCE_DESK_WIDTHS } from "@/lib/units";
 import { useDeskStore } from "@/store/useDeskStore";
-import type { RoomSetupId, WoodFinishId } from "@/types/catalog";
-
-const WALL_WIDTH_OPTIONS: Array<{
-  cm: number;
-  title: string;
-  subtitle: string;
-}> = [
-  { cm: 160, title: "Small", subtitle: "~160cm" },
-  { cm: 240, title: "Medium", subtitle: "~240cm" },
-  { cm: 300, title: "Large", subtitle: "~300cm" },
-];
+import { useLocaleStore } from "@/store/useLocaleStore";
+import type { MetalFinishId, RoomSetupId, WoodFinishId } from "@/types/catalog";
 
 const WOOD_ORB_OPTIONS: Array<{
   id: WoodFinishId;
-  label: string;
-  note: string;
+  labelEn: string;
+  labelZh: string;
   gradient: string;
 }> = [
   {
     id: "walnut",
-    label: "Walnut",
-    note: "Rich warm brown",
+    labelEn: "Walnut",
+    labelZh: "胡桃木",
     gradient:
       "radial-gradient(circle at 32% 28%, #A2734E 0%, #805536 58%, #5B3921 100%)",
   },
   {
     id: "birch",
-    label: "Birch",
-    note: "Light architectural",
+    labelEn: "Birch",
+    labelZh: "桦木",
     gradient:
       "radial-gradient(circle at 32% 28%, #E6D7BE 0%, #D4C1A5 60%, #B8A07E 100%)",
   },
   {
     id: "oak",
-    label: "Oak",
-    note: "Soft natural honey",
+    labelEn: "Oak",
+    labelZh: "浅橡木",
     gradient:
       "radial-gradient(circle at 32% 28%, #DBBC95 0%, #C7A47C 60%, #A48056 100%)",
   },
 ];
 
-function SpacePreviewThumb({ setupId }: { setupId: RoomSetupId }) {
-  if (setupId === "gaming_work") {
-    return (
-      <svg viewBox="0 0 180 96" className="w-full h-full" aria-hidden="true">
-        <rect width="180" height="96" fill="#EAE6DD" />
-        <rect x="0" y="80" width="180" height="16" fill="#DFD9CE" />
-        {/* Two slotted tracks */}
-        <rect x="44" y="12" width="2.5" height="68" fill="#282A27" />
-        <rect x="92" y="12" width="2.5" height="68" fill="#282A27" />
-        <rect x="130" y="12" width="2.5" height="68" fill="#282A27" />
-        {/* Pegboard & shelves */}
-        <rect x="47" y="29" width="44" height="18" rx="1.5" fill="#282A27" />
-        <rect x="47" y="18" width="44" height="3.5" rx="0.5" fill="#805536" />
-        <rect x="95" y="34" width="34" height="3.5" rx="0.5" fill="#805536" />
-        {/* Desk + monitor + plant */}
-        <rect x="30" y="57" width="120" height="4" rx="1" fill="#805536" />
-        <rect x="36" y="61" width="3" height="19" fill="#282A27" />
-        <rect x="141" y="61" width="3" height="19" fill="#282A27" />
-        <rect x="68" y="42" width="28" height="13" rx="1.5" fill="#282A27" />
-        <rect x="128" y="46" width="6" height="11" rx="1" fill="#F3EFE6" />
-        <circle cx="112" cy="27" r="4" fill="#6E7F5D" />
-        <rect x="109" y="30" width="6" height="4" rx="0.8" fill="#B67B5B" />
-      </svg>
-    );
-  }
-  if (setupId === "living_media") {
-    return (
-      <svg viewBox="0 0 180 96" className="w-full h-full" aria-hidden="true">
-        <rect width="180" height="96" fill="#EBE4D8" />
-        <rect x="0" y="80" width="180" height="16" fill="#D9CBB8" />
-        {/* Three 80cm bays */}
-        {[24, 68, 112, 156].map((x) => (
-          <rect key={x} x={x} y="10" width="2.5" height="70" fill="#282A27" />
-        ))}
-        {/* Three low drawer cabinets */}
-        <rect x="27" y="58" width="40" height="14" rx="1" fill="#805536" />
-        <rect x="71" y="58" width="40" height="14" rx="1" fill="#805536" />
-        <rect x="115" y="58" width="40" height="14" rx="1" fill="#805536" />
-        {/* Upper glass cabinet + birch shelves */}
-        <rect x="71" y="25" width="40" height="18" rx="1" fill="#D4C1A5" />
-        <rect x="74" y="28" width="34" height="12" rx="0.5" fill="#E8E4DC" fillOpacity="0.65" />
-        <rect x="27" y="22" width="40" height="3" rx="0.5" fill="#D4C1A5" />
-        <rect x="27" y="40" width="40" height="3" rx="0.5" fill="#D4C1A5" />
-        <rect x="115" y="22" width="40" height="3" rx="0.5" fill="#D4C1A5" />
-        <rect x="115" y="40" width="40" height="3" rx="0.5" fill="#D4C1A5" />
-        {/* Turntable & speaker */}
-        <rect x="35" y="53" width="18" height="5" rx="0.5" fill="#3B2B20" />
-        <rect x="128" y="50" width="14" height="8" rx="1" fill="#EAE2D3" />
-      </svg>
-    );
-  }
-  if (setupId === "compact_studio") {
-    return (
-      <svg viewBox="0 0 180 96" className="w-full h-full" aria-hidden="true">
-        <rect width="180" height="96" fill="#EAE6DD" />
-        <rect x="0" y="80" width="180" height="16" fill="#DFD9CE" />
-        {/* Tension poles floor to ceiling */}
-        {[48, 90, 132].map((x) => (
-          <rect key={x} x={x} y="0" width="2.2" height="80" fill="#B6BBC0" />
-        ))}
-        {/* Oak shelves */}
-        <rect x="51" y="36" width="38" height="3.2" rx="0.5" fill="#C7A47C" />
-        <rect x="93" y="36" width="38" height="3.2" rx="0.5" fill="#C7A47C" />
-        <rect x="93" y="20" width="38" height="3.2" rx="0.5" fill="#C7A47C" />
-        {/* Compact desk */}
-        <rect x="44" y="57" width="92" height="4" rx="1" fill="#C7A47C" />
-        <rect x="49" y="61" width="2.6" height="19" fill="#B6BBC0" />
-        <rect x="128.4" y="61" width="2.6" height="19" fill="#B6BBC0" />
-        <rect x="74" y="42" width="24" height="13" rx="1.2" fill="#282A27" />
-        <circle cx="113" cy="29" r="3.5" fill="#6E7F5D" />
-        <rect x="110.5" y="32" width="5" height="4" rx="0.6" fill="#B67B5B" />
-      </svg>
-    );
-  }
+const METAL_ORB_OPTIONS: Array<{
+  id: MetalFinishId;
+  labelEn: string;
+  labelZh: string;
+  hex: string;
+}> = [
+  { id: "matte_black", labelEn: "Matte Black", labelZh: "哑光黑", hex: "#282A27" },
+  { id: "brushed_silver", labelEn: "Brushed Silver", labelZh: "拉丝银", hex: "#C9CDD1" },
+];
+
+const ONBOARDING_SETUPS = ROOM_SETUPS.filter((s) => s.id !== "blank_wall");
+
+function SetupThumb({ setupId }: { setupId: RoomSetupId }) {
+  const isTension = setupId === "renter_study";
+  const hasPeg = setupId === "gaming_audio" || setupId === "creator_pegboard";
+  const woodHex =
+    setupId === "renter_study"
+      ? "#C7A47C"
+      : setupId === "creator_pegboard"
+        ? "#D4C1A5"
+        : "#805536";
+  const metalHex =
+    setupId === "renter_study" || setupId === "creator_pegboard"
+      ? "#B8BDC2"
+      : "#282A27";
+
   return (
-    <svg viewBox="0 0 180 96" className="w-full h-full" aria-hidden="true">
-      <rect width="180" height="96" fill="#EAE6DD" />
-      <rect x="0" y="80" width="180" height="16" fill="#DFD9CE" />
+    <svg viewBox="0 0 180 86" className="w-full h-full" aria-hidden="true">
+      <rect width="180" height="86" fill="#EAE6DD" />
+      <rect x="0" y="72" width="180" height="14" fill="#DFD9CE" />
+      {[36, 94, 144].map((x) => (
+        <rect
+          key={x}
+          x={x}
+          y={isTension ? 0 : 12}
+          width="2.5"
+          height={isTension ? 72 : 44}
+          fill={metalHex}
+        />
+      ))}
+      <rect x="38.5" y="22" width="55.5" height="3.6" rx="0.5" fill={woodHex} />
+      <rect x="96.5" y="34" width="47.5" height="3.6" rx="0.5" fill={woodHex} />
+      {hasPeg && (
+        <rect x="38.5" y="32" width="55.5" height="19" rx="1" fill="#282A27" />
+      )}
       <rect
-        x="34"
-        y="16"
-        width="112"
-        height="64"
-        fill="none"
-        stroke="#BDB5A5"
-        strokeWidth="1.2"
-        strokeDasharray="4 4"
+        x="28"
+        y="56"
+        width="124"
+        height="4"
+        rx="0.8"
+        fill="#F6F3EC"
+        stroke="#9A9386"
+        strokeWidth="0.8"
+        strokeDasharray="3 2"
       />
-      <text
-        x="90"
-        y="50"
-        textAnchor="middle"
-        fill="#77766F"
-        fontSize="10"
-        fontWeight="500"
-        fontFamily="var(--font-poppins), sans-serif"
-      >
-        Start from scratch
-      </text>
     </svg>
   );
 }
@@ -157,41 +107,49 @@ export function OnboardingModal() {
 function OnboardingModalBody() {
   const setOnboardingOpen = useDeskStore((s) => s.setOnboardingOpen);
   const applyOnboardingChoice = useDeskStore((s) => s.applyOnboardingChoice);
+  const locale = useLocaleStore((s) => s.locale);
+  const unit = useLocaleStore((s) => s.unit);
+  const t = getCopy(locale).studio;
 
   const [step, setStep] = useState<1 | 2>(1);
   const [selectedSetupId, setSelectedSetupId] =
-    useState<RoomSetupId>("gaming_work");
-  const [selectedWidthCm, setSelectedWidthCm] = useState<number>(240);
+    useState<RoomSetupId>("minimal_work");
+  const [selectedDeskCm, setSelectedDeskCm] = useState<120 | 140 | 160>(140);
   const [selectedWood, setSelectedWood] = useState<WoodFinishId>("walnut");
+  const [selectedMetal, setSelectedMetal] =
+    useState<MetalFinishId>("matte_black");
 
   const chosenSetup =
-    ROOM_SETUPS.find((s) => s.id === selectedSetupId) ?? ROOM_SETUPS[0];
+    ONBOARDING_SETUPS.find((s) => s.id === selectedSetupId) ??
+    ONBOARDING_SETUPS[0];
 
-  const handleChooseSpace = (setupId: RoomSetupId) => {
+  const handleSelectSetup = (setupId: RoomSetupId) => {
     const def = ROOM_SETUPS.find((s) => s.id === setupId) ?? ROOM_SETUPS[0];
     setSelectedSetupId(setupId);
-    setSelectedWidthCm(
-      def.wallWidthCm <= 180 ? 160 : def.wallWidthCm >= 280 ? 300 : 240
+    setSelectedDeskCm(
+      def.deskLength === 120 ? 120 : def.deskLength >= 160 ? 160 : 140
     );
     setSelectedWood(def.deskTopVariantId);
-    setStep(2);
+    setSelectedMetal(def.deskFrameVariantId);
   };
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Choose your starting space"
+      aria-label={t.onboardingTitle}
       data-onboarding-modal="true"
       onClick={(e) => e.stopPropagation()}
-      className="ios-scroll fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto overscroll-contain touch-pan-y px-3 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 sm:pt-[max(1.5rem,env(safe-area-inset-top))] sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] bg-[#EAE6DD]/42 backdrop-blur-md animate-apple-backdrop"
+      className="ios-scroll fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto overscroll-contain touch-pan-y px-3 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 bg-[#EAE6DD]/46 backdrop-blur-md animate-apple-backdrop"
     >
-      <div className="my-auto w-full max-w-[680px] shrink-0 rounded-[20px] sm:rounded-[24px] border border-[#D8D2C7]/85 bg-[#F6F3EC]/95 backdrop-blur-xl shadow-[0_24px_70px_rgba(30,36,31,0.16)] overflow-hidden animate-apple-modal">
+      <div className="my-auto w-full max-w-[680px] shrink-0 rounded-[24px] border border-[#D8D2C7]/85 bg-[#F6F3EC]/96 backdrop-blur-xl shadow-[0_24px_70px_rgba(30,36,31,0.16)] overflow-hidden animate-apple-modal">
         {/* Header */}
-        <div className="px-4 sm:px-8 pt-4 sm:pt-6 pb-3 sm:pb-4 flex items-start justify-between gap-3">
+        <div className="px-5 sm:px-8 pt-5 sm:pt-6 pb-3.5 sm:pb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="inline-flex items-center gap-2 text-[10px] sm:text-[11px] font-medium tracking-[0.12em] uppercase text-[#77766F]">
-              <span>Step {step} of 2</span>
+            <div className="inline-flex items-center gap-2 text-[10.5px] font-medium tracking-[0.12em] uppercase text-[#77766F] tabular-nums">
+              <span>
+                {t.stepLabel} {step} {t.of} 2
+              </span>
               <span className="inline-flex items-center gap-1">
                 <span
                   className={`h-1.5 rounded-full transition-all duration-200 apple-ease ${
@@ -205,13 +163,11 @@ function OnboardingModalBody() {
                 />
               </span>
             </div>
-            <h1 className="mt-1 text-[20px] sm:text-[26px] font-semibold tracking-[-0.02em] text-[#282A27] leading-tight">
-              {step === 1 ? "Choose Your Space" : "Quick Fit"}
+            <h1 className="mt-1 text-[21px] sm:text-[26px] font-semibold tracking-[-0.02em] text-[#282A27] leading-tight">
+              {t.onboardingTitle}
             </h1>
-            <p className="mt-1 text-[11.5px] sm:text-[13px] leading-snug text-[#77766F] pr-1">
-              {step === 1
-                ? "Pick a starting point — customize every piece next."
-                : `Tailor ${chosenSetup.name} to your wall.`}
+            <p className="mt-1 text-[12px] sm:text-[13px] text-[#77766F]">
+              {step === 1 ? t.onboardingStep1Sub : t.onboardingStep2Sub}
             </p>
           </div>
 
@@ -219,93 +175,93 @@ function OnboardingModalBody() {
             type="button"
             data-onboarding-skip="true"
             onClick={() => setOnboardingOpen(false)}
-            aria-label="Skip setup guide"
-            className="cursor-pointer shrink-0 h-9 px-3 sm:px-4 rounded-full text-[11.5px] sm:text-[12px] font-medium text-[#77766F] hover:text-[#282A27] bg-[#EAE6DD]/70 sm:bg-transparent hover:bg-[#E4DED2]/80 inline-flex items-center gap-1 whitespace-nowrap"
+            aria-label={t.skip}
+            className="cursor-pointer shrink-0 h-9 px-3 sm:px-4 rounded-full text-[12px] font-medium text-[#77766F] hover:text-[#282A27] bg-[#EAE6DD]/70 sm:bg-transparent hover:bg-[#E4DED2]/80 inline-flex items-center gap-1 whitespace-nowrap"
           >
-            <span>Skip</span>
+            <span>{t.skip}</span>
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="px-3.5 sm:px-8 pb-4 sm:pb-7">
+        <div className="px-4 sm:px-8 pb-5 sm:pb-7">
           {step === 1 ? (
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
-              {ROOM_SETUPS.map((setup) => {
-                const isSelected = setup.id === selectedSetupId;
-                return (
-                  <button
-                    key={setup.id}
-                    type="button"
-                    data-onboarding-space={setup.id}
-                    onClick={() => handleChooseSpace(setup.id)}
-                    className={`group cursor-pointer rounded-xl sm:rounded-2xl border overflow-hidden text-left bg-[#F6F3EC] transition-all duration-200 apple-ease active:scale-[0.985] ${
-                      isSelected
-                        ? "border-[#34483A] ring-2 ring-[#34483A]/18 shadow-[0_10px_28px_rgba(30,36,31,0.09)]"
-                        : "border-[#D8D2C7]/85 hover:border-[#71816E] hover:shadow-[0_10px_28px_rgba(30,36,31,0.08)]"
-                    }`}
-                  >
-                    <div className="relative h-[64px] sm:h-[108px] w-full overflow-hidden border-b border-[#D8D2C7]/70">
-                      <div className="w-full h-full transition-transform duration-300 apple-ease group-hover:scale-[1.03]">
-                        <SpacePreviewThumb setupId={setup.id} />
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+                {ONBOARDING_SETUPS.map((setup) => {
+                  const isSelected = setup.id === selectedSetupId;
+                  const mo = formatMonthlyUsd(setup.referencePriceUsd);
+                  return (
+                    <button
+                      key={setup.id}
+                      type="button"
+                      data-onboarding-space={setup.id}
+                      onClick={() => handleSelectSetup(setup.id)}
+                      className={`group cursor-pointer rounded-2xl border overflow-hidden text-left bg-[#F6F3EC] transition-all duration-200 apple-ease active:scale-[0.985] ${
+                        isSelected
+                          ? "border-[#34483A] ring-2 ring-[#34483A]/18 shadow-[0_10px_28px_rgba(30,36,31,0.09)]"
+                          : "border-[#D8D2C7]/85 hover:border-[#71816E]"
+                      }`}
+                    >
+                      <div className="relative h-[68px] sm:h-[94px] w-full overflow-hidden border-b border-[#D8D2C7]/70">
+                        <SetupThumb setupId={setup.id} />
+                        {setup.id === "minimal_work" && (
+                          <span
+                            className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#C77D5B] ring-2 ring-[#F6F3EC]"
+                            aria-hidden="true"
+                          />
+                        )}
                       </div>
-                      {setup.id === "gaming_work" && (
-                        <span
-                          className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-[#C77D5B] ring-2 ring-[#F6F3EC]"
-                          title="Creator Pick"
-                        />
-                      )}
-                    </div>
-                    <div className="px-2.5 sm:px-4 py-2 sm:py-3">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <div className="min-w-0 text-[11.5px] sm:text-[14px] font-semibold text-[#282A27] truncate leading-tight">
-                          {setup.name}
+                      <div className="px-3 py-2.5">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <div className="min-w-0 text-[12px] sm:text-[13.5px] font-semibold text-[#282A27] truncate">
+                            {setup.name}
+                          </div>
+                          <span className="shrink-0 text-[11px] sm:text-[12px] font-semibold text-[#34483A] tabular-nums">
+                            ${setup.referencePriceUsd}
+                          </span>
                         </div>
-                        <span className="shrink-0 text-[10.5px] sm:text-[12px] font-semibold text-[#34483A] tabular-nums">
-                          {setup.referencePriceUsd > 0
-                            ? `$${setup.referencePriceUsd.toLocaleString()}`
-                            : "Free"}
-                        </span>
+                        <div className="mt-0.5 text-[10px] sm:text-[11px] text-[#77766F] tabular-nums truncate">
+                          {setup.styleTag} · ${mo}/mo
+                        </div>
                       </div>
-                      <div className="mt-0.5 text-[9.5px] sm:text-[11.5px] text-[#77766F] truncate leading-tight">
-                        {setup.styleTag}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="space-y-4 sm:space-y-6 pt-1">
-              {/* Wall width 3 presets */}
-              <div className="space-y-2">
-                <div className="text-[11.5px] sm:text-[12px] font-medium text-[#282A27]">
-                  Wall Width
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* $0 Reference Desk Width Selector */}
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between text-[12px] font-medium text-[#282A27]">
+                  <span>{t.deskWidthLabel}</span>
+                  <span className="text-[11px] text-[#71816E] font-medium">
+                    $0
+                  </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                  {WALL_WIDTH_OPTIONS.map((opt) => {
-                    const active = selectedWidthCm === opt.cm;
+                <div className="grid grid-cols-3 gap-2.5">
+                  {REFERENCE_DESK_WIDTHS.map((opt) => {
+                    const active = selectedDeskCm === opt.cm;
                     return (
                       <button
                         key={opt.cm}
                         type="button"
-                        data-onboarding-width={opt.cm}
-                        onClick={() => setSelectedWidthCm(opt.cm)}
-                        className={`cursor-pointer rounded-xl sm:rounded-2xl border px-2 sm:px-4 py-2.5 sm:py-4 text-center transition-all duration-200 apple-ease active:scale-[0.98] ${
+                        data-onboarding-desk-width={opt.cm}
+                        onClick={() => setSelectedDeskCm(opt.cm)}
+                        className={`cursor-pointer rounded-xl border px-3 py-2.5 text-center transition-all tabular-nums ${
                           active
-                            ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A] shadow-[0_8px_22px_rgba(52,72,58,0.2)]"
+                            ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
                             : "bg-[#EAE6DD]/55 text-[#282A27] border-[#D8D2C7] hover:border-[#71816E]"
                         }`}
                       >
                         <div className="text-[14px] font-semibold">
-                          {opt.title}
+                          {unit === "in" ? opt.labelIn : opt.labelCm}
                         </div>
                         <div
-                          className={`text-[12px] mt-0.5 tabular-nums ${
+                          className={`text-[10.5px] ${
                             active ? "text-[#F6F3EC]/80" : "text-[#77766F]"
                           }`}
                         >
-                          {opt.subtitle}
+                          {locale === "zh" ? opt.tagZh : opt.tagEn}
                         </div>
                       </button>
                     );
@@ -313,12 +269,26 @@ function OnboardingModalBody() {
                 </div>
               </div>
 
-              {/* 3 large tactile wood orbs */}
-              <div className="space-y-2 sm:space-y-3">
-                <div className="text-[11.5px] sm:text-[12px] font-medium text-[#282A27]">
-                  Primary Wood Tone
+              <div className="flex items-center justify-end pt-1">
+                <button
+                  type="button"
+                  data-onboarding-next="true"
+                  onClick={() => setStep(2)}
+                  className="cursor-pointer h-11 px-6 rounded-full bg-[#34483A] hover:bg-[#2A3B2F] text-[#F6F3EC] text-[13.5px] font-medium inline-flex items-center gap-2 transition-all active:scale-[0.98]"
+                >
+                  <span>{chosenSetup.name} · Next</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-5 pt-1">
+              {/* Wood Tone Orbs */}
+              <div className="space-y-2.5">
+                <div className="text-[12px] font-medium text-[#282A27]">
+                  {t.woodToneLabel}
                 </div>
-                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <div className="grid grid-cols-3 gap-3">
                   {WOOD_ORB_OPTIONS.map((orb) => {
                     const active = selectedWood === orb.id;
                     return (
@@ -327,14 +297,14 @@ function OnboardingModalBody() {
                         type="button"
                         data-onboarding-wood={orb.id}
                         onClick={() => setSelectedWood(orb.id)}
-                        className={`cursor-pointer rounded-xl sm:rounded-2xl border py-2.5 sm:py-4 px-2 sm:px-3 flex flex-col items-center gap-1.5 sm:gap-2.5 transition-all duration-200 apple-ease active:scale-[0.98] ${
+                        className={`cursor-pointer rounded-2xl border py-3.5 px-3 flex flex-col items-center gap-2 transition-all active:scale-[0.98] ${
                           active
-                            ? "border-[#34483A] bg-[#EAE6DD]/80 shadow-xs"
+                            ? "border-[#34483A] bg-[#EAE6DD]/80"
                             : "border-[#D8D2C7]/85 bg-[#F6F3EC] hover:border-[#71816E]"
                         }`}
                       >
                         <span
-                          className={`relative w-11 h-11 sm:w-14 sm:h-14 rounded-full shadow-[inset_0_2px_6px_rgba(255,255,255,0.28),0_6px_16px_rgba(40,42,39,0.18)] flex items-center justify-center transition-transform duration-200 apple-ease ${
+                          className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full shadow-md flex items-center justify-center transition-transform ${
                             active
                               ? "ring-2 ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A] scale-105"
                               : ""
@@ -342,32 +312,71 @@ function OnboardingModalBody() {
                           style={{ background: orb.gradient }}
                         >
                           {active && (
-                            <Check className="w-4 h-4 sm:w-5 sm:h-5 text-[#F6F3EC] drop-shadow" />
+                            <Check className="w-4 h-4 text-[#F6F3EC] drop-shadow" />
                           )}
                         </span>
-                        <div className="text-center">
-                          <div className="text-[12px] sm:text-[13px] font-semibold text-[#282A27]">
-                            {orb.label}
-                          </div>
-                          <div className="hidden sm:block text-[10.5px] text-[#77766F]">
-                            {orb.note}
-                          </div>
-                        </div>
+                        <span className="text-[12.5px] font-semibold text-[#282A27]">
+                          {locale === "zh" ? orb.labelZh : orb.labelEn}
+                        </span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Footer buttons */}
-              <div className="pt-1 sm:pt-2 flex items-center justify-between gap-3">
+              {/* Metal Rail Finish */}
+              <div className="space-y-2.5">
+                <div className="text-[12px] font-medium text-[#282A27]">
+                  {t.metalToneLabel}
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {METAL_ORB_OPTIONS.map((orb) => {
+                    const active = selectedMetal === orb.id;
+                    return (
+                      <button
+                        key={orb.id}
+                        type="button"
+                        data-onboarding-metal={orb.id}
+                        onClick={() => setSelectedMetal(orb.id)}
+                        className={`cursor-pointer rounded-2xl border px-4 py-3 flex items-center gap-3 transition-all active:scale-[0.98] ${
+                          active
+                            ? "border-[#34483A] bg-[#EAE6DD]/80"
+                            : "border-[#D8D2C7]/85 bg-[#F6F3EC] hover:border-[#71816E]"
+                        }`}
+                      >
+                        <span
+                          className={`w-8 h-8 rounded-full border border-black/15 shrink-0 flex items-center justify-center ${
+                            active ? "ring-2 ring-offset-2 ring-[#34483A]" : ""
+                          }`}
+                          style={{ backgroundColor: orb.hex }}
+                        >
+                          {active && (
+                            <Check
+                              className={`w-3.5 h-3.5 ${
+                                orb.id === "brushed_silver"
+                                  ? "text-[#282A27]"
+                                  : "text-[#F6F3EC]"
+                              }`}
+                            />
+                          )}
+                        </span>
+                        <span className="text-[13px] font-semibold text-[#282A27]">
+                          {locale === "zh" ? orb.labelZh : orb.labelEn}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between gap-3">
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="cursor-pointer h-11 px-5 rounded-full border border-[#D8D2C7] bg-[#EAE6DD]/55 hover:bg-[#E4DED2] text-[13px] font-medium text-[#282A27] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                  className="cursor-pointer h-11 px-5 rounded-full border border-[#D8D2C7] bg-[#EAE6DD]/55 hover:bg-[#E4DED2] text-[13px] font-medium text-[#282A27] inline-flex items-center gap-1.5 transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4" />
-                  <span>Back</span>
+                  <span>{t.back}</span>
                 </button>
 
                 <button
@@ -376,13 +385,14 @@ function OnboardingModalBody() {
                   onClick={() =>
                     applyOnboardingChoice(
                       selectedSetupId,
-                      selectedWidthCm,
-                      selectedWood
+                      selectedDeskCm,
+                      selectedWood,
+                      selectedMetal
                     )
                   }
-                  className="cursor-pointer h-11 px-6 rounded-full bg-[#34483A] hover:bg-[#2A3B2F] text-[#F6F3EC] text-[13.5px] font-medium inline-flex items-center gap-2 whitespace-nowrap shadow-[0_8px_22px_rgba(52,72,58,0.28)] transition-all duration-200 apple-ease active:scale-[0.98]"
+                  className="cursor-pointer h-11 px-6 rounded-full bg-[#34483A] hover:bg-[#2A3B2F] text-[#F6F3EC] text-[13.5px] font-medium inline-flex items-center gap-2 whitespace-nowrap shadow-[0_8px_22px_rgba(52,72,58,0.28)] transition-all active:scale-[0.98]"
                 >
-                  <span>Start Building</span>
+                  <span>{t.startBuilding}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>

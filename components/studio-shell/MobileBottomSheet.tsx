@@ -12,8 +12,11 @@ import {
 import { catalogItemsBySku } from "@/lib/catalog";
 import { computeBayBoundsCm, snap5Cm } from "@/lib/sandbox";
 import { findAvailableModuleYInBay } from "@/lib/building/snapEngine3D";
+import { computePlacementSpots } from "@/lib/building/placementSpots";
 import { useMobileLayout } from "@/lib/useMobileLayout";
 import { useDeskStore } from "@/store/useDeskStore";
+import { useLocaleStore } from "@/store/useLocaleStore";
+import { formatLength, REFERENCE_DESK_WIDTHS } from "@/lib/units";
 import type { WallModule } from "@/lib/supply-chain";
 import type { DeskSpanCm } from "@/lib/supply-chain";
 import type { MetalFinishId, WoodFinishId } from "@/types/catalog";
@@ -33,6 +36,8 @@ const FINISH_ORBS: Array<{
 
 export function MobileBottomSheet() {
   const { isMobile } = useMobileLayout();
+  const unit = useLocaleStore((s) => s.unit);
+  const locale = useLocaleStore((s) => s.locale);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
@@ -133,7 +138,7 @@ export function MobileBottomSheet() {
         preferredY: mod.yCm,
         ignoreModuleId: mod.id,
       }) ?? mod.yCm;
-    setWallModulePos(mod.id, nextIdx, freeY);
+    setWallModulePos(mod.id, nextIdx, freeY, { discrete: true });
   };
 
   let body: React.ReactNode = null;
@@ -191,7 +196,7 @@ export function MobileBottomSheet() {
                 data-sheet-move="up"
                 aria-label="Move up 5cm"
                 title="Up 5cm"
-                onClick={() => moveWallModuleY(mod.id, 5)}
+                onClick={() => moveWallModuleY(mod.id, 5, { discrete: true })}
                 className={moveBtnCls}
               >
                 <ArrowUp className="w-4 h-4" />
@@ -201,7 +206,7 @@ export function MobileBottomSheet() {
                 data-sheet-move="down"
                 aria-label="Move down 5cm"
                 title="Down 5cm"
-                onClick={() => moveWallModuleY(mod.id, -5)}
+                onClick={() => moveWallModuleY(mod.id, -5, { discrete: true })}
                 className={moveBtnCls}
               >
                 <ArrowDown className="w-4 h-4" />
@@ -274,7 +279,7 @@ export function MobileBottomSheet() {
           <button
             type="button"
             aria-label="Move obstacle left"
-            onClick={() => updateObstacle(obs.id, { xCm: clampX(obs.xCm - 5) })}
+            onClick={() => updateObstacle(obs.id, { xCm: clampX(obs.xCm - 5) }, { discrete: true })}
             className={moveBtnCls}
           >
             <ArrowLeft className="w-4 h-4" />
@@ -282,7 +287,7 @@ export function MobileBottomSheet() {
           <button
             type="button"
             aria-label="Move obstacle right"
-            onClick={() => updateObstacle(obs.id, { xCm: clampX(obs.xCm + 5) })}
+            onClick={() => updateObstacle(obs.id, { xCm: clampX(obs.xCm + 5) }, { discrete: true })}
             className={moveBtnCls}
           >
             <ArrowRight className="w-4 h-4" />
@@ -292,9 +297,13 @@ export function MobileBottomSheet() {
             disabled={obs.type === "door"}
             aria-label="Move obstacle up"
             onClick={() =>
-              updateObstacle(obs.id, {
-                yCm: Math.max(0, Math.min(useDeskStore.getState().ceilingHeightCm - obs.heightCm, snap5Cm(obs.yCm + 5))),
-              })
+              updateObstacle(
+                obs.id,
+                {
+                  yCm: Math.max(0, Math.min(useDeskStore.getState().ceilingHeightCm - obs.heightCm, snap5Cm(obs.yCm + 5))),
+                },
+                { discrete: true }
+              )
             }
             className={moveBtnCls}
           >
@@ -305,9 +314,13 @@ export function MobileBottomSheet() {
             disabled={obs.type === "door"}
             aria-label="Move obstacle down"
             onClick={() =>
-              updateObstacle(obs.id, {
-                yCm: Math.max(0, Math.min(useDeskStore.getState().ceilingHeightCm - obs.heightCm, snap5Cm(obs.yCm - 5))),
-              })
+              updateObstacle(
+                obs.id,
+                {
+                  yCm: Math.max(0, Math.min(useDeskStore.getState().ceilingHeightCm - obs.heightCm, snap5Cm(obs.yCm - 5))),
+                },
+                { discrete: true }
+              )
             }
             className={moveBtnCls}
           >
@@ -362,20 +375,79 @@ export function MobileBottomSheet() {
       const lo = Math.ceil(minX / 5) * 5;
       const hi = Math.floor(maxX / 5) * 5;
       const next = Math.max(lo, Math.min(hi, snap5Cm(item.xCm + delta)));
-      setPlacedItemMount(item.instanceId, { xCm: next });
+      setPlacedItemMount(item.instanceId, { xCm: next }, { discrete: true });
     };
 
+    const findSurfaceStep = (direction: 1 | -1) => {
+      const s = useDeskStore.getState();
+      const allSpots = computePlacementSpots(item.skuId, {
+        wallWidthCm: s.wallWidthCm,
+        ceilingHeightCm: s.ceilingHeightCm,
+        hasDesk: s.hasDesk,
+        deskLength: s.deskLength,
+        deskDepthCm: s.deskDepthCm,
+        deskOffsetXCm: s.deskOffsetXCm,
+        mountMode: s.mountMode,
+        pillarHeightCm: s.pillarHeightCm,
+        wallBays: s.wallBays,
+        wallModules: s.wallModules,
+        obstacles: s.obstacles,
+        placedItems: s.placedItems,
+      });
+      const curY = item.yCm ?? (zone === "floor" ? 0 : zone === "shelf" ? 146 : 75);
+      const curX = item.xCm;
+      const ranked = allSpots
+        .map((sp) => sp.session)
+        .filter(
+          (sess) =>
+            sess.targetKind === "placed_item" &&
+            sess.mountZone !== "pegboard" &&
+            sess.snappedYCm !== null
+        )
+        .map((sess) => ({
+          sess,
+          score:
+            direction > 0
+              ? (sess.snappedYCm ?? 0) - curY
+              : curY - (sess.snappedYCm ?? 0),
+          dx: Math.abs(sess.snappedXCm - curX),
+        }))
+        .filter((c) => c.score > 3)
+        .sort((a, b) => a.score - b.score || a.dx - b.dx);
+      return ranked[0]?.sess ?? null;
+    };
+
+    const surfaceStepTarget =
+      !isPeg
+        ? { up: findSurfaceStep(1), down: findSurfaceStep(-1) }
+        : { up: null, down: null };
+
     const nudgeY = (delta: number) => {
-      if (!isPeg) return;
-      const host = item.wallModuleId
-        ? wallModules.find((m) => m.id === item.wallModuleId)
-        : wallModules.find((m) => m.type === "pegboard");
-      const baseY = host ? host.yCm : item.yCm ?? 145;
-      const curY = item.yCm ?? baseY;
-      const nextY = snap5Cm(
-        Math.max(baseY - 15, Math.min(baseY + 15, curY + delta))
+      if (isPeg) {
+        const host = item.wallModuleId
+          ? wallModules.find((m) => m.id === item.wallModuleId)
+          : wallModules.find((m) => m.type === "pegboard");
+        const baseY = host ? host.yCm : item.yCm ?? 145;
+        const curY = item.yCm ?? baseY;
+        const nextY = snap5Cm(
+          Math.max(baseY - 15, Math.min(baseY + 15, curY + delta))
+        );
+        setPlacedItemMount(item.instanceId, { yCm: nextY }, { discrete: true });
+        return;
+      }
+      const target = delta > 0 ? surfaceStepTarget.up : surfaceStepTarget.down;
+      if (!target || target.snappedYCm === null) return;
+      setPlacedItemMount(
+        item.instanceId,
+        {
+          xCm: target.snappedXCm,
+          zCm: target.snappedZCm,
+          yCm: target.snappedYCm,
+          mountZone: target.mountZone,
+          wallModuleId: target.hostWallModuleId,
+        },
+        { discrete: true }
       );
-      setPlacedItemMount(item.instanceId, { yCm: nextY });
     };
 
     body = (
@@ -407,8 +479,8 @@ export function MobileBottomSheet() {
               <button
                 type="button"
                 data-sheet-move="up"
-                aria-label="Move item up 5cm"
-                disabled={!isPeg}
+                aria-label={isPeg ? "Move item up 5cm" : "Move item to higher surface"}
+                disabled={!isPeg && !surfaceStepTarget.up}
                 onClick={() => nudgeY(5)}
                 className={moveBtnCls}
               >
@@ -417,8 +489,8 @@ export function MobileBottomSheet() {
               <button
                 type="button"
                 data-sheet-move="down"
-                aria-label="Move item down 5cm"
-                disabled={!isPeg}
+                aria-label={isPeg ? "Move item down 5cm" : "Move item to lower surface"}
+                disabled={!isPeg && !surfaceStepTarget.down}
                 onClick={() => nudgeY(-5)}
                 className={moveBtnCls}
               >
@@ -494,19 +566,19 @@ export function MobileBottomSheet() {
               )
             )}
           </div>
-          <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="Desk width">
-            {([120, 160, 180, 210, 220] as DeskSpanCm[]).map((w) => (
+          <div className="flex items-center gap-1 flex-wrap" role="group" aria-label="Reference desk width">
+            {REFERENCE_DESK_WIDTHS.map((opt) => (
               <button
-                key={w}
+                key={opt.cm}
                 type="button"
-                onClick={() => setDeskLength(w)}
-                className={`cursor-pointer h-10 px-2.5 rounded-full text-[11px] font-semibold tabular-nums border ${
-                  deskLength === w
+                onClick={() => setDeskLength(opt.cm as DeskSpanCm)}
+                className={`cursor-pointer h-10 px-3 rounded-full text-[11.5px] font-semibold tabular-nums border ${
+                  deskLength === opt.cm
                     ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
                     : "bg-[#EAE6DD] text-[#282A27] border-[#D8D2C7]/80"
                 }`}
               >
-                {w}
+                {unit === "in" ? opt.labelIn : `${opt.cm}cm`}
               </button>
             ))}
           </div>
@@ -517,7 +589,7 @@ export function MobileBottomSheet() {
             <button
               type="button"
               aria-label="Shift desk left 5cm"
-              onClick={() => setDeskOffsetXCm(deskOffsetXCm - 5)}
+              onClick={() => setDeskOffsetXCm(deskOffsetXCm - 5, { discrete: true })}
               className={moveBtnCls}
             >
               <ArrowLeft className="w-4 h-4" />
@@ -525,7 +597,7 @@ export function MobileBottomSheet() {
             <button
               type="button"
               aria-label="Shift desk right 5cm"
-              onClick={() => setDeskOffsetXCm(deskOffsetXCm + 5)}
+              onClick={() => setDeskOffsetXCm(deskOffsetXCm + 5, { discrete: true })}
               className={moveBtnCls}
             >
               <ArrowRight className="w-4 h-4" />
@@ -566,7 +638,7 @@ export function MobileBottomSheet() {
       const item = placedItems.find((p) => p.instanceId === selectedTarget.instanceId);
       return item ? catalogItemsBySku[item.skuId]?.shortName ?? "Item" : "";
     }
-    return `${deskLength}cm Desk`;
+    return `${locale === "zh" ? "参考桌面 ($0)" : "Ref Desk ($0)"} · ${formatLength(deskLength, unit, { compact: true })}`;
   })();
 
   return (

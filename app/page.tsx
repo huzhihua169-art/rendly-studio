@@ -1,16 +1,22 @@
-"use client";
-
 import React from "react";
-import { StudioWorkspace } from "@/components/StudioWorkspace";
-import { BomDrawer } from "@/components/BomDrawer";
-import { PosterModal } from "@/components/PosterModal";
+import { MarketingNav } from "@/components/marketing/MarketingNav";
+import { HeroSection } from "@/components/marketing/HeroSection";
+import { SetupsShowcase } from "@/components/marketing/SetupsShowcase";
+import { LadderJointAnatomy } from "@/components/marketing/LadderJointAnatomy";
+import { TrustFaqSection } from "@/components/marketing/TrustFaqSection";
+import { MarketingFooter } from "@/components/marketing/MarketingFooter";
 
-export default function HomePage() {
+export default function BrandHomePage() {
   return (
-    <div className="relative w-screen h-screen overflow-hidden bg-[#EAE6DD] text-[#282A27]">
-      <StudioWorkspace />
-      <BomDrawer />
-      <PosterModal />
+    <div className="min-h-screen bg-[#EAE6DD] text-[#282A27]">
+      <MarketingNav />
+      <main>
+        <HeroSection />
+        <SetupsShowcase />
+        <LadderJointAnatomy />
+        <TrustFaqSection />
+      </main>
+      <MarketingFooter />
     </div>
   );
 }
