@@ -84,6 +84,7 @@ export interface SnapEngineInputState {
   hasDesk: boolean;
   deskLength: DeskSpanCm;
   deskDepthCm: number;
+  deskOffsetXCm: number;
   mountMode: MountMode;
   pillarHeightCm: PillarHeightCm;
   wallBays: WallBaySpec[];
@@ -97,6 +98,7 @@ export interface DragEvaluationContext {
   mode: InteractionMode;
   sourceSkuId: string;
   draggingTargetId?: string;
+  grabOffsetXCm?: number;
   state: SnapEngineInputState;
 }
 
@@ -456,6 +458,7 @@ function evaluateWallModuleDrag(
       ceilingHeightCm: state.ceilingHeightCm,
       hasDesk: state.hasDesk,
       deskLength: state.deskLength,
+      deskOffsetXCm: state.deskOffsetXCm,
     });
 
     // Check ONLY newly added or relocated uprights against architectural openings
@@ -707,6 +710,7 @@ function evaluateObstacleDrag(
     ceilingHeightCm: state.ceilingHeightCm,
     hasDesk: state.hasDesk,
     deskLength: state.deskLength,
+    deskOffsetXCm: state.deskOffsetXCm,
   });
 
   const hitsThisObs = colReport.collidingObstacleIds.includes(candidateObs.id);
@@ -759,242 +763,587 @@ function evaluateObstacleDrag(
   };
 }
 
+function getHostModuleDepthM(mod: WallModule): number {
+  if (mod.type === "drawer_cabinet") return 0.31;
+  return 0.29;
+}
+
 function evaluateSurfacePropDrag(ctx: DragEvaluationContext): DragSession3D {
   const { ray, mode, sourceSkuId, draggingTargetId, state } = ctx;
   const cat = catalogItemsBySku[sourceSkuId];
   const dims = cat?.dimensionsCm ?? { w: 22, d: 18, h: 16 };
+  const isRiser = sourceSkuId === "RND-RSR-120";
   const canSitOnShelf =
-    sourceSkuId !== "RND-RSR-120" &&
+    !isRiser &&
     (cat?.compatibleWith.includes("overhead_shelf") ||
       cat?.category === "mini_plant" ||
       cat?.category === "life_prop" ||
-      cat?.category === "ambient_gear");
+      cat?.category === "ambient_gear" ||
+      cat?.category === "desk_tray" ||
+      cat?.category === "monitor_display");
+  const canSitOnFloor = !isRiser && sourceSkuId !== "RND-OWN-MONITOR";
+  const deskOffXCm = state.deskOffsetXCm ?? 0;
 
-  // 1. Check wall shelf / drawer top surface if cursor points near wall modules
-  const shelfHosts = state.wallModules.filter(
-    (m) => m.type === "shelf" || m.type === "drawer_cabinet"
-  );
-  const wallPlane = new THREE.Plane(
-    new THREE.Vector3(0, 0, 1),
-    -WALL_MODULE_PLANE_Z_M
-  );
-  const wallHit = new THREE.Vector3();
-  const hasWallHit = ray.intersectPlane(wallPlane, wallHit);
+  interface SurfaceHitCandidate {
+    distance: number;
+    kind: "shelf" | "riser" | "desktop" | "floor";
+    worldXCm: number;
+    worldZCm: number;
+    surfaceYCm: number;
+    hostMod?: WallModule;
+    hostBayIndex: number | null;
+    targetLabel: string;
+    invalidReason?: string;
+    isValid: boolean;
+  }
 
+  const hits: SurfaceHitCandidate[] = [];
+  const tmpHit = new THREE.Vector3();
   const { bays } = computeBayBoundsCm(state.wallBays);
-  let matchedShelf: WallModule | null = null;
-  if (canSitOnShelf && hasWallHit && shelfHosts.length > 0) {
-    const wxCm = wallHit.x * 100;
-    const wyCm = wallHit.y * 100;
-    let bestDist = Infinity;
-    for (const host of shelfHosts) {
+
+  // 1. Exact ray-plane intersection with EVERY wall shelf, drawer cabinet & glass cabinet top
+  if (canSitOnShelf && state.wallModules.length > 0) {
+    const hostMods = state.wallModules.filter(
+      (m) =>
+        m.type === "shelf" ||
+        m.type === "drawer_cabinet" ||
+        m.type === "glass_cabinet"
+    );
+    for (const host of hostMods) {
       const bay = bays[host.bayIndex];
       if (!bay) continue;
       const surfaceYCm = getHostSurfaceYCm(host);
+      const plane = new THREE.Plane(
+        new THREE.Vector3(0, 1, 0),
+        -(surfaceYCm / 100)
+      );
+      if (!ray.intersectPlane(plane, tmpHit)) continue;
+      const dist = ray.origin.distanceTo(tmpHit);
+      if (dist <= 0) continue;
+
+      const hxCm = tmpHit.x * 100;
+      const depthM = getHostModuleDepthM(host);
+      const minZM = BACK_WALL_Z_M + 0.018;
+      const maxZM = BACK_WALL_Z_M + 0.022 + depthM + 0.025; // slight front-lip forgiveness
       if (
-        wxCm >= bay.leftCm - 6 &&
-        wxCm <= bay.rightCm + 6 &&
-        Math.abs(wyCm - surfaceYCm) <= 18
+        hxCm < bay.leftCm - 1.5 ||
+        hxCm > bay.rightCm + 1.5 ||
+        tmpHit.z < minZM ||
+        tmpHit.z > maxZM
       ) {
-        const d = Math.abs(wyCm - surfaceYCm);
-        if (d < bestDist) {
-          bestDist = d;
-          matchedShelf = host;
+        continue;
+      }
+
+      const halfItem = Math.min(dims.w / 2, bay.widthCm / 2 - 4);
+      const minX = bay.leftCm + Math.max(7, halfItem);
+      const maxX = bay.rightCm - Math.max(7, halfItem);
+      const snappedXCm = snap5Cm(Math.max(minX, Math.min(maxX, hxCm)));
+      const overlap = checkSurfacePropOverlapCm({
+        candidateXCm: snappedXCm,
+        candidateZCm: host.type === "drawer_cabinet" ? -28 : -30,
+        candidateWidthCm: dims.w,
+        candidateDepthCm: dims.d,
+        candidateSkuId: sourceSkuId,
+        mountZone: "shelf",
+        hostWallModuleId: host.id,
+        placedItems: state.placedItems,
+        draggingTargetId,
+      });
+      const tooWide = dims.w > bay.widthCm - 2;
+      const invalidReason = tooWide
+        ? `Too wide for ${bay.widthCm}cm surface`
+        : overlap.overlaps
+          ? `Overlaps ${overlap.blockerName}`
+          : undefined;
+      const hostName =
+        host.type === "drawer_cabinet"
+          ? "Drawer Cabinet"
+          : host.type === "glass_cabinet"
+            ? "Glass Cabinet"
+            : `Section ${host.bayIndex + 1} Shelf`;
+      hits.push({
+        distance: dist,
+        kind: "shelf",
+        worldXCm: snappedXCm,
+        worldZCm: host.type === "drawer_cabinet" ? -28 : -30,
+        surfaceYCm,
+        hostMod: host,
+        hostBayIndex: host.bayIndex,
+        isValid: !invalidReason,
+        invalidReason,
+        targetLabel: invalidReason ?? `Place on ${hostName}`,
+      });
+    }
+  }
+
+  // 2. Exact ray-plane intersection with Monitor Riser top(s) (Y = 0.85m)
+  if (state.hasDesk && !isRiser) {
+    const risers = state.placedItems.filter(
+      (p) =>
+        p.skuId === "RND-RSR-120" &&
+        p.instanceId !== draggingTargetId &&
+        (p.mountZone ?? "desktop") === "desktop"
+    );
+    if (risers.length > 0) {
+      const riserPlane = new THREE.Plane(
+        new THREE.Vector3(0, 1, 0),
+        -DESK_RISER_TOP_M
+      );
+      if (ray.intersectPlane(riserPlane, tmpHit)) {
+        const dist = ray.origin.distanceTo(tmpHit);
+        if (dist > 0) {
+          for (const r of risers) {
+            const rxCenterM = (deskOffXCm + r.xCm) / 100;
+            const rzCenterM = DESK_Z_M + r.zCm / 100;
+            if (
+              Math.abs(tmpHit.x - rxCenterM) <= 0.59 &&
+              Math.abs(tmpHit.z - rzCenterM) <= 0.13
+            ) {
+              const localX = snap5Cm(
+                Math.max(
+                  r.xCm - 52,
+                  Math.min(r.xCm + 52, tmpHit.x * 100 - deskOffXCm)
+                )
+              );
+              const localZ = snap5Cm(
+                Math.max(
+                  r.zCm - 8,
+                  Math.min(r.zCm + 8, (tmpHit.z - DESK_Z_M) * 100)
+                )
+              );
+              const overlap = checkSurfacePropOverlapCm({
+                candidateXCm: localX,
+                candidateZCm: localZ,
+                candidateWidthCm: dims.w,
+                candidateDepthCm: dims.d,
+                candidateSkuId: sourceSkuId,
+                mountZone: "desktop",
+                placedItems: state.placedItems,
+                draggingTargetId,
+              });
+              hits.push({
+                distance: dist,
+                kind: "riser",
+                worldXCm: localX,
+                worldZCm: localZ,
+                surfaceYCm: Math.round(DESK_RISER_TOP_M * 100),
+                hostBayIndex: null,
+                isValid: !overlap.overlaps,
+                invalidReason: overlap.overlaps
+                  ? `Overlaps ${overlap.blockerName} on riser`
+                  : undefined,
+                targetLabel: overlap.overlaps
+                  ? `Overlaps ${overlap.blockerName} on riser`
+                  : "Place on Monitor Riser",
+              });
+              break;
+            }
+          }
         }
       }
     }
   }
 
-  if (matchedShelf && bays[matchedShelf.bayIndex]) {
-    const hostBay = bays[matchedShelf.bayIndex];
-    const halfItem = Math.min(dims.w / 2, hostBay.widthCm / 2 - 4);
-    const minX = hostBay.leftCm + Math.max(8, halfItem);
-    const maxX = hostBay.rightCm - Math.max(8, halfItem);
-    const snappedXCm = snap5Cm(
-      Math.max(minX, Math.min(maxX, wallHit.x * 100))
+  // 3. Exact ray-plane intersection with Desktop surface (Y = 0.75m, shifted by deskOffsetXCm)
+  if (state.hasDesk) {
+    const deskPlane = new THREE.Plane(
+      new THREE.Vector3(0, 1, 0),
+      -DESK_HEIGHT_M
     );
-    const surfaceYCm = getHostSurfaceYCm(matchedShelf);
+    if (ray.intersectPlane(deskPlane, tmpHit)) {
+      const dist = ray.origin.distanceTo(tmpHit);
+      const localXCm = tmpHit.x * 100 - deskOffXCm;
+      const localZCm = (tmpHit.z - DESK_Z_M) * 100;
+      const halfSpan = state.deskLength / 2;
+      const halfDepth = state.deskDepthCm / 2;
+      if (
+        dist > 0 &&
+        Math.abs(localXCm) <= halfSpan + 6 &&
+        Math.abs(localZCm) <= halfDepth + 6
+      ) {
+        const halfItemW = Math.min(dims.w / 2, halfSpan - 6);
+        const halfItemD = Math.min(dims.d / 2, halfDepth - 4);
+        const snappedXCm = snap5Cm(
+          Math.max(-halfSpan + halfItemW, Math.min(halfSpan - halfItemW, localXCm))
+        );
+        const snappedZCm = isRiser
+          ? -15
+          : snap5Cm(
+              Math.max(
+                -halfDepth + halfItemD,
+                Math.min(halfDepth - halfItemD, localZCm)
+              )
+            );
+        const onRiser =
+          !isRiser &&
+          state.placedItems.some(
+            (p) =>
+              p.skuId === "RND-RSR-120" &&
+              p.instanceId !== draggingTargetId &&
+              (p.mountZone ?? "desktop") === "desktop" &&
+              Math.abs(snappedXCm - p.xCm) < 58 &&
+              Math.abs(snappedZCm - p.zCm) < 16
+          );
+        const overlap = checkSurfacePropOverlapCm({
+          candidateXCm: snappedXCm,
+          candidateZCm: snappedZCm,
+          candidateWidthCm: dims.w,
+          candidateDepthCm: dims.d,
+          candidateSkuId: sourceSkuId,
+          mountZone: "desktop",
+          placedItems: state.placedItems,
+          draggingTargetId,
+        });
+        hits.push({
+          distance: dist,
+          kind: "desktop",
+          worldXCm: snappedXCm,
+          worldZCm: snappedZCm,
+          surfaceYCm: onRiser
+            ? Math.round(DESK_RISER_TOP_M * 100)
+            : Math.round(DESK_HEIGHT_M * 100),
+          hostBayIndex: null,
+          isValid: !overlap.overlaps,
+          invalidReason: overlap.overlaps
+            ? `Overlaps ${overlap.blockerName} on desk`
+            : undefined,
+          targetLabel: overlap.overlaps
+            ? `Overlaps ${overlap.blockerName} on desk`
+            : `Place on Desktop (${snappedXCm >= 0 ? `+${snappedXCm}` : snappedXCm}cm)`,
+        });
+      }
+    }
+  }
 
-    const overlap = checkSurfacePropOverlapCm({
-      candidateXCm: snappedXCm,
-      candidateZCm: -30,
-      candidateWidthCm: dims.w,
-      candidateDepthCm: dims.d,
-      candidateSkuId: sourceSkuId,
-      mountZone: "shelf",
-      hostWallModuleId: matchedShelf.id,
-      placedItems: state.placedItems,
-      draggingTargetId,
-    });
+  // 4. Forgiving vertical-plane wall shelf fallback ONLY if no solid horizontal top hit was found closer
+  if (canSitOnShelf && state.wallModules.length > 0 && !hits.some((h) => h.kind === "shelf")) {
+    const shelfHosts = state.wallModules.filter(
+      (m) =>
+        m.type === "shelf" ||
+        m.type === "drawer_cabinet" ||
+        m.type === "glass_cabinet"
+    );
+    const frontPlane = new THREE.Plane(
+      new THREE.Vector3(0, 0, 1),
+      -(BACK_WALL_Z_M + 0.16)
+    );
+    if (ray.intersectPlane(frontPlane, tmpHit)) {
+      const dist = ray.origin.distanceTo(tmpHit);
+      const wxCm = tmpHit.x * 100;
+      const wyCm = tmpHit.y * 100;
+      let bestHost: WallModule | null = null;
+      let bestDy = Infinity;
+      for (const host of shelfHosts) {
+        const bay = bays[host.bayIndex];
+        if (!bay) continue;
+        const surfY = getHostSurfaceYCm(host);
+        if (
+          wxCm >= bay.leftCm - 4 &&
+          wxCm <= bay.rightCm + 4 &&
+          wyCm >= surfY - 6 &&
+          wyCm <= surfY + 14
+        ) {
+          const dy = Math.abs(wyCm - surfY);
+          if (dy < bestDy) {
+            bestDy = dy;
+            bestHost = host;
+          }
+        }
+      }
+      if (bestHost && bays[bestHost.bayIndex]) {
+        const hostBay = bays[bestHost.bayIndex];
+        const halfItem = Math.min(dims.w / 2, hostBay.widthCm / 2 - 4);
+        const snappedXCm = snap5Cm(
+          Math.max(
+            hostBay.leftCm + Math.max(7, halfItem),
+            Math.min(hostBay.rightCm - Math.max(7, halfItem), wxCm)
+          )
+        );
+        const surfY = getHostSurfaceYCm(bestHost);
+        const overlap = checkSurfacePropOverlapCm({
+          candidateXCm: snappedXCm,
+          candidateZCm: bestHost.type === "drawer_cabinet" ? -28 : -30,
+          candidateWidthCm: dims.w,
+          candidateDepthCm: dims.d,
+          candidateSkuId: sourceSkuId,
+          mountZone: "shelf",
+          hostWallModuleId: bestHost.id,
+          placedItems: state.placedItems,
+          draggingTargetId,
+        });
+        const tooWide = dims.w > hostBay.widthCm - 2;
+        const invalidReason = tooWide
+          ? `Too wide for ${hostBay.widthCm}cm surface`
+          : overlap.overlaps
+            ? `Overlaps ${overlap.blockerName}`
+            : undefined;
+        hits.push({
+          distance: dist,
+          kind: "shelf",
+          worldXCm: snappedXCm,
+          worldZCm: bestHost.type === "drawer_cabinet" ? -28 : -30,
+          surfaceYCm: surfY,
+          hostMod: bestHost,
+          hostBayIndex: bestHost.bayIndex,
+          isValid: !invalidReason,
+          invalidReason,
+          targetLabel: invalidReason ?? `Place on Section ${bestHost.bayIndex + 1} Shelf`,
+        });
+      }
+    }
+  }
 
-    const isValid = !overlap.overlaps && dims.w <= hostBay.widthCm - 2;
-    const invalidReason =
-      dims.w > hostBay.widthCm - 2
-        ? `Too wide for ${hostBay.widthCm}cm shelf`
+  // 5. Studio Floor horizontal plane (Y = 0.007m) — always available for free props!
+  if (canSitOnFloor) {
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.007);
+    const minX = -state.wallWidthCm / 2 + dims.w / 2;
+    const maxX = state.wallWidthCm / 2 - dims.w / 2;
+    const minZM = BACK_WALL_Z_M + dims.d / 200 + 0.04;
+    const maxZM = 1.45;
+
+    let floorXCm: number | null = null;
+    let floorZM: number | null = null;
+    let floorDist = Infinity;
+
+    if (ray.intersectPlane(floorPlane, tmpHit)) {
+      const dist = ray.origin.distanceTo(tmpHit);
+      if (dist > 0 && tmpHit.z >= BACK_WALL_Z_M && tmpHit.z <= 2.2) {
+        floorXCm = snap5Cm(Math.max(minX, Math.min(maxX, tmpHit.x * 100)));
+        floorZM = Math.max(minZM, Math.min(maxZM, tmpHit.z));
+        floorDist = dist + 0.02;
+      }
+    }
+
+    // Sims-style wall-floor push clamp: if user drags onto lower wall beside furniture,
+    // slide prop cleanly onto the floor flush against the baseboard instead of failing.
+    if (floorXCm === null && hits.length === 0) {
+      const backWallPlane = new THREE.Plane(
+        new THREE.Vector3(0, 0, 1),
+        -BACK_WALL_Z_M
+      );
+      if (ray.intersectPlane(backWallPlane, tmpHit)) {
+        const dist = ray.origin.distanceTo(tmpHit);
+        if (dist > 0 && tmpHit.y <= 1.15) {
+          floorXCm = snap5Cm(Math.max(minX, Math.min(maxX, tmpHit.x * 100)));
+          floorZM = minZM;
+          floorDist = dist + 0.08;
+        }
+      }
+    }
+
+    if (floorXCm !== null && floorZM !== null) {
+      const localZCm = snap5Cm((floorZM - DESK_Z_M) * 100);
+      const underDesk =
+        state.hasDesk &&
+        Math.abs(floorXCm - deskOffXCm) < state.deskLength / 2 + 2 &&
+        Math.abs(localZCm) < state.deskDepthCm / 2 + 2;
+      const overlap = checkSurfacePropOverlapCm({
+        candidateXCm: floorXCm,
+        candidateZCm: localZCm,
+        candidateWidthCm: dims.w,
+        candidateDepthCm: dims.d,
+        candidateSkuId: sourceSkuId,
+        mountZone: "floor",
+        placedItems: state.placedItems,
+        draggingTargetId,
+      });
+      const invalidReason = underDesk
+        ? "Blocked by desk footprint"
         : overlap.overlaps
-          ? `Overlaps ${overlap.blockerName} on shelf`
+          ? `Overlaps ${overlap.blockerName} on floor`
           : undefined;
+      hits.push({
+        distance: floorDist,
+        kind: "floor",
+        worldXCm: floorXCm,
+        worldZCm: localZCm,
+        surfaceYCm: 0,
+        hostBayIndex: null,
+        isValid: !invalidReason,
+        invalidReason,
+        targetLabel: invalidReason ?? "Place on Floor",
+      });
+    }
+  }
 
+  // Pick closest hit along the ray (exact Sims-style surface priority)
+  if (hits.length > 0) {
+    hits.sort((a, b) => a.distance - b.distance);
+    const best = hits[0];
+    if (best.kind === "shelf" && best.hostMod) {
+      const depthM = getHostModuleDepthM(best.hostMod);
+      return {
+        mode,
+        targetKind: "placed_item",
+        sourceSkuId,
+        draggingTargetId,
+        worldPos: [
+          best.worldXCm / 100,
+          best.surfaceYCm / 100 + dims.h / 200,
+          BACK_WALL_Z_M + 0.022 + depthM / 2,
+        ],
+        snappedBayIndex: best.hostBayIndex,
+        snappedXCm: best.worldXCm,
+        snappedYCm: best.surfaceYCm,
+        snappedZCm: best.worldZCm,
+        snappedWidthCm: dims.w,
+        snappedDepthCm: dims.d,
+        snappedHeightCm: dims.h,
+        mountZone: "shelf",
+        hostWallModuleId: best.hostMod.id,
+        willAutoExtendBay: null,
+        willWidenBayIndex: null,
+        newPillarXsCm: [],
+        isValid: best.isValid,
+        invalidReason: best.invalidReason,
+        targetLabel: best.targetLabel,
+      };
+    }
+
+    if (best.kind === "floor") {
+      return {
+        mode,
+        targetKind: "placed_item",
+        sourceSkuId,
+        draggingTargetId,
+        worldPos: [
+          best.worldXCm / 100,
+          0.007 + dims.h / 200,
+          DESK_Z_M + best.worldZCm / 100,
+        ],
+        snappedBayIndex: null,
+        snappedXCm: best.worldXCm,
+        snappedYCm: 0,
+        snappedZCm: best.worldZCm,
+        snappedWidthCm: dims.w,
+        snappedDepthCm: dims.d,
+        snappedHeightCm: dims.h,
+        mountZone: "floor",
+        willAutoExtendBay: null,
+        willWidenBayIndex: null,
+        newPillarXsCm: [],
+        isValid: best.isValid,
+        invalidReason: best.invalidReason,
+        targetLabel: best.targetLabel,
+      };
+    }
+
+    // Desktop or Monitor Riser
     return {
       mode,
       targetKind: "placed_item",
       sourceSkuId,
       draggingTargetId,
       worldPos: [
-        snappedXCm / 100,
-        surfaceYCm / 100 + dims.h / 200,
-        BACK_WALL_Z_M + 0.175,
+        (deskOffXCm + best.worldXCm) / 100,
+        best.surfaceYCm / 100 + dims.h / 200,
+        DESK_Z_M + best.worldZCm / 100,
       ],
-      snappedBayIndex: matchedShelf.bayIndex,
-      snappedXCm,
-      snappedYCm: surfaceYCm,
-      snappedZCm: -30,
-      snappedWidthCm: dims.w,
-      snappedDepthCm: dims.d,
-      snappedHeightCm: dims.h,
-      mountZone: "shelf",
-      hostWallModuleId: matchedShelf.id,
-      willAutoExtendBay: null,
-      willWidenBayIndex: null,
-      newPillarXsCm: [],
-      isValid,
-      invalidReason,
-      targetLabel: isValid
-        ? `Place on Section ${matchedShelf.bayIndex + 1} Shelf`
-        : invalidReason,
-    };
-  }
-
-  // 2. Otherwise evaluate Desktop horizontal plane (Y = 0.75m)
-  if (!state.hasDesk) {
-    const fallbackX = hasWallHit ? snap5Cm(wallHit.x * 100) : 0;
-    const fallbackY = hasWallHit ? Math.max(40, snap5Cm(wallHit.y * 100)) : 120;
-    return {
-      mode,
-      targetKind: "placed_item",
-      sourceSkuId,
-      draggingTargetId,
-      worldPos: [fallbackX / 100, fallbackY / 100, BACK_WALL_Z_M + 0.18],
       snappedBayIndex: null,
-      snappedXCm: fallbackX,
-      snappedYCm: fallbackY,
-      snappedZCm: -30,
+      snappedXCm: best.worldXCm,
+      snappedYCm: best.surfaceYCm,
+      snappedZCm: best.worldZCm,
       snappedWidthCm: dims.w,
       snappedDepthCm: dims.d,
       snappedHeightCm: dims.h,
-      mountZone: "shelf",
+      mountZone: "desktop",
       willAutoExtendBay: null,
       willWidenBayIndex: null,
       newPillarXsCm: [],
-      isValid: false,
-      invalidReason: "Drag onto a wall shelf or enable a desk",
-      targetLabel: "Needs a Shelf or Desk",
+      isValid: best.isValid,
+      invalidReason: best.invalidReason,
+      targetLabel: best.targetLabel,
     };
   }
 
-  const deskPlane = new THREE.Plane(
-    new THREE.Vector3(0, 1, 0),
-    -DESK_HEIGHT_M
-  );
-  const deskHit = new THREE.Vector3();
-  const hitDesk = ray.intersectPlane(deskPlane, deskHit);
-
-  const rawXCm = hitDesk ? deskHit.x * 100 : 0;
-  const rawZCm = hitDesk ? (deskHit.z - DESK_Z_M) * 100 : 0;
-
-  const halfSpan = state.deskLength / 2;
-  const halfItemW = Math.min(dims.w / 2, halfSpan - 6);
-  const minX = -halfSpan + halfItemW;
-  const maxX = halfSpan - halfItemW;
-
-  const halfDepth = state.deskDepthCm / 2;
-  const halfItemD = Math.min(dims.d / 2, halfDepth - 4);
-  const minZ = -halfDepth + halfItemD;
-  const maxZ = halfDepth - halfItemD;
-
-  const snappedXCm = snap5Cm(Math.max(minX, Math.min(maxX, rawXCm)));
-  const snappedZCm =
-    sourceSkuId === "RND-RSR-120"
-      ? -15
-      : snap5Cm(Math.max(minZ, Math.min(maxZ, rawZCm)));
-
-  const hasRiser = state.placedItems.some(
-    (p) =>
-      p.skuId === "RND-RSR-120" &&
-      p.instanceId !== draggingTargetId &&
-      Math.abs(snappedXCm - p.xCm) < 58 &&
-      Math.abs(snappedZCm - p.zCm) < 16
-  );
-  const surfaceYM =
-    sourceSkuId === "RND-OWN-MONITOR" && hasRiser
-      ? DESK_RISER_TOP_M
-      : DESK_HEIGHT_M;
-
-  const outOfBounds =
-    Math.abs(rawXCm) > halfSpan + 18 || Math.abs(rawZCm) > halfDepth + 20;
-
-  const overlap = checkSurfacePropOverlapCm({
-    candidateXCm: snappedXCm,
-    candidateZCm: snappedZCm,
-    candidateWidthCm: dims.w,
-    candidateDepthCm: dims.d,
-    candidateSkuId: sourceSkuId,
-    mountZone: "desktop",
-    placedItems: state.placedItems,
-    draggingTargetId,
-  });
-
-  const isValid = !outOfBounds && !overlap.overlaps;
-  const invalidReason = outOfBounds
-    ? `Overhangs ${state.deskLength}cm desktop`
-    : overlap.overlaps
-      ? `Overlaps ${overlap.blockerName} on desk`
-      : undefined;
-
+  // Fallback when aiming off into empty sky
+  const skyPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -DESK_Z_M);
+  const skyHit = new THREE.Vector3();
+  const hasSky = ray.intersectPlane(skyPlane, skyHit);
+  const fx = hasSky ? snap5Cm(skyHit.x * 100) : 0;
   return {
     mode,
     targetKind: "placed_item",
     sourceSkuId,
     draggingTargetId,
-    worldPos: [
-      snappedXCm / 100,
-      surfaceYM + dims.h / 200,
-      DESK_Z_M + snappedZCm / 100,
-    ],
+    worldPos: [fx / 100, 0.9, DESK_Z_M],
     snappedBayIndex: null,
-    snappedXCm,
-    snappedYCm: Math.round(surfaceYM * 100),
-    snappedZCm,
+    snappedXCm: fx,
+    snappedYCm: 90,
+    snappedZCm: 0,
     snappedWidthCm: dims.w,
     snappedDepthCm: dims.d,
     snappedHeightCm: dims.h,
-    mountZone: "desktop",
+    mountZone: state.hasDesk ? "desktop" : "floor",
     willAutoExtendBay: null,
     willWidenBayIndex: null,
     newPillarXsCm: [],
-    isValid,
-    invalidReason,
-    targetLabel: isValid
-      ? `Snap to Desktop (${snappedXCm >= 0 ? `+${snappedXCm}` : snappedXCm}cm)`
-      : invalidReason,
+    isValid: false,
+    invalidReason: "Aim at a desk, shelf, cabinet, or floor",
+    targetLabel: "Aim at a surface",
   };
 }
 
 function evaluateDeskBaseDrag(ctx: DragEvaluationContext): DragSession3D {
-  const { mode, sourceSkuId, state } = ctx;
+  const { ray, mode, sourceSkuId, state, grabOffsetXCm = 0 } = ctx;
   const cat = catalogItemsBySku[sourceSkuId];
-  const widthCm = cat?.category === "desk_top" ? cat.dimensionsCm.w : state.deskLength;
+  const widthCm =
+    mode === "dragging_existing"
+      ? state.deskLength
+      : cat?.category === "desk_top"
+        ? cat.dimensionsCm.w
+        : state.deskLength;
   const depthCm = state.deskDepthCm;
   const fitsWall = widthCm <= state.wallWidthCm;
 
+  let snappedXCm = mode === "dragging_existing" ? state.deskOffsetXCm : 0;
+  if (mode === "dragging_existing" || state.wallWidthCm > widthCm) {
+    const deskPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -DESK_HEIGHT_M);
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const hit = new THREE.Vector3();
+    const ok =
+      ray.intersectPlane(deskPlane, hit) || ray.intersectPlane(floorPlane, hit);
+    if (ok) {
+      const maxOffset = Math.max(0, (state.wallWidthCm - widthCm) / 2);
+      const rawXCm = hit.x * 100 - grabOffsetXCm;
+      snappedXCm = Math.max(
+        -maxOffset,
+        Math.min(maxOffset, snap5Cm(rawXCm))
+      );
+    }
+  }
+
+  let invalidReason: string | undefined;
+  if (!fitsWall) {
+    invalidReason = `Desk (${widthCm}cm) exceeds ${state.wallWidthCm}cm wall`;
+  } else {
+    const colReport = detectRoomCollisions({
+      obstacles: state.obstacles,
+      wallBays: state.wallBays,
+      wallModules: state.wallModules,
+      pillarHeightCm: state.pillarHeightCm,
+      mountMode: state.mountMode,
+      ceilingHeightCm: state.ceilingHeightCm,
+      hasDesk: true,
+      deskLength: widthCm as DeskSpanCm,
+      deskOffsetXCm: snappedXCm,
+    });
+    if (colReport.deskColliding) {
+      const deskMsg = colReport.messages.find((m) => m.includes("desk"));
+      invalidReason = deskMsg ?? "Desk overlaps door or window";
+    }
+  }
+
+  const isValid = !invalidReason;
   return {
     mode,
     targetKind: "desk",
     sourceSkuId,
-    worldPos: [0, DESK_HEIGHT_M / 2, DESK_Z_M],
+    draggingTargetId: mode === "dragging_existing" ? "desk_top" : undefined,
+    worldPos: [snappedXCm / 100, DESK_HEIGHT_M / 2, DESK_Z_M],
     snappedBayIndex: null,
-    snappedXCm: 0,
-    snappedYCm: 75,
+    snappedXCm,
+    snappedYCm: 0,
     snappedZCm: 0,
     snappedWidthCm: widthCm,
     snappedDepthCm: depthCm,
@@ -1002,11 +1351,13 @@ function evaluateDeskBaseDrag(ctx: DragEvaluationContext): DragSession3D {
     willAutoExtendBay: null,
     willWidenBayIndex: null,
     newPillarXsCm: [],
-    isValid: fitsWall,
-    invalidReason: fitsWall ? undefined : `Desk (${widthCm}cm) exceeds ${state.wallWidthCm}cm wall`,
-    targetLabel: fitsWall
-      ? `Enable ${widthCm}×${depthCm}cm Desk`
-      : `Exceeds ${state.wallWidthCm}cm wall`,
+    isValid,
+    invalidReason,
+    targetLabel: isValid
+      ? mode === "dragging_existing"
+        ? `Slide Desk · X ${snappedXCm >= 0 ? `+${snappedXCm}` : snappedXCm}cm`
+        : `Place ${widthCm}×${depthCm}cm Desk`
+      : invalidReason,
   };
 }
 

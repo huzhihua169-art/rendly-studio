@@ -1,32 +1,25 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import dynamic from "next/dynamic";
-import {
-  AlertTriangle,
-  Grid3x3,
-  Hand,
-  Lightbulb,
-  Move3d,
-  Plus,
-  RotateCcw,
-  Ruler,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
-import { TopNav } from "@/components/studio-shell/TopNav";
-import { LeftGuidanceRail } from "@/components/studio-shell/LeftGuidanceRail";
+import { AlertTriangle, Box, RotateCcw, Square } from "lucide-react";
+import { TopLeftIsland } from "@/components/studio-shell/TopLeftIsland";
+import { TopRightIsland } from "@/components/studio-shell/TopRightIsland";
 import { Elevation2DView } from "@/components/studio-shell/Elevation2DView";
-import { RightConfigPanel } from "@/components/studio-shell/RightConfigPanel";
 import { BottomComponentLibrary } from "@/components/studio-shell/BottomComponentLibrary";
 import { FloatingModuleInspector } from "@/components/studio-shell/FloatingModuleInspector";
+import { OnboardingModal } from "@/components/studio-shell/OnboardingModal";
 import { detectRoomCollisions, ROOM_SETUPS } from "@/lib/sandbox";
 import { buildingDragState } from "@/lib/building/snapEngine3D";
-import {
-  computeBomSummary,
-  useDeskStore,
-  type CameraPreset,
-} from "@/store/useDeskStore";
+import { computeBomSummary, useDeskStore } from "@/store/useDeskStore";
+import type { RoomSetupId } from "@/types/catalog";
 
 let cachedWebGLSupport: boolean | null = null;
 
@@ -54,6 +47,18 @@ function detectWebGLSupport(): boolean {
   }
 }
 
+const PRESET_ALIASES: Record<string, RoomSetupId> = {
+  gaming_work: "gaming_work",
+  creator: "gaming_work",
+  living_media: "living_media",
+  living: "living_media",
+  vinyl: "living_media",
+  compact_studio: "compact_studio",
+  compact: "compact_studio",
+  blank_wall: "blank_wall",
+  empty: "blank_wall",
+};
+
 const subscribeNoop = () => () => {};
 const getClientMounted = () => true;
 const getServerMounted = () => false;
@@ -65,11 +70,11 @@ const StudioCanvas = dynamic(
     ssr: false,
     loading: () => (
       <div className="pointer-events-none w-full h-full flex flex-col items-center justify-center bg-[#EAE6DD] text-[#77766F]">
-        <div className="text-[24px] font-semibold tracking-tight text-[#282A27]">
-          Rendly Studio
+        <div className="text-[22px] font-semibold tracking-tight text-[#282A27]">
+          rendly
         </div>
         <div className="mt-2 text-[11px] tracking-[0.16em] uppercase text-[#77766F]">
-          Loading 3D Room Canvas…
+          Preparing your space…
         </div>
       </div>
     ),
@@ -77,20 +82,14 @@ const StudioCanvas = dynamic(
 );
 
 export function StudioWorkspace() {
-  const roomSetupId = useDeskStore((s) => s.roomSetupId);
-  const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
   const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
   const hasDesk = useDeskStore((s) => s.hasDesk);
   const deskPhase = useDeskStore((s) => s.deskPhase);
+  const deskOffsetXCm = useDeskStore((s) => s.deskOffsetXCm);
   const viewDimension = useDeskStore((s) => s.viewDimension);
   const toggleViewDimension = useDeskStore((s) => s.toggleViewDimension);
-  const cameraPreset = useDeskStore((s) => s.cameraPreset);
-  const orbitTool = useDeskStore((s) => s.orbitTool);
-  const showEditGrid = useDeskStore((s) => s.showEditGrid);
   const dragPreview = useDeskStore((s) => s.dragPreview);
   const dragSession = useDeskStore((s) => s.dragSession);
-  const showRulers = useDeskStore((s) => s.showRulers);
-  const lampOn = useDeskStore((s) => s.lampOn);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
@@ -103,18 +102,13 @@ export function StudioWorkspace() {
   const placedItems = useDeskStore((s) => s.placedItems);
   const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
+  const onboardingOpen = useDeskStore((s) => s.onboardingOpen);
   const statusToast = useDeskStore((s) => s.statusToast);
 
-  const setCameraPreset = useDeskStore((s) => s.setCameraPreset);
   const resetCameraView = useDeskStore((s) => s.resetCameraView);
-  const setOrbitTool = useDeskStore((s) => s.setOrbitTool);
-  const setShowEditGrid = useDeskStore((s) => s.setShowEditGrid);
-  const triggerCameraZoom = useDeskStore((s) => s.triggerCameraZoom);
-  const setShowRulers = useDeskStore((s) => s.setShowRulers);
-  const setLampOn = useDeskStore((s) => s.setLampOn);
-  const setCustomRoomPhoto = useDeskStore((s) => s.setCustomRoomPhoto);
   const setBomDrawerOpen = useDeskStore((s) => s.setBomDrawerOpen);
   const setPosterModalOpen = useDeskStore((s) => s.setPosterModalOpen);
+  const setOnboardingOpen = useDeskStore((s) => s.setOnboardingOpen);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
   const setHasDesk = useDeskStore((s) => s.setHasDesk);
   const removeWallModule = useDeskStore((s) => s.removeWallModule);
@@ -126,10 +120,11 @@ export function StudioWorkspace() {
   const setStatusToast = useDeskStore((s) => s.setStatusToast);
   const clearStatusToast = useDeskStore((s) => s.clearStatusToast);
   const applyRoomSetup = useDeskStore((s) => s.applyRoomSetup);
-  const addWallBay = useDeskStore((s) => s.addWallBay);
   const hydrateFromQuery = useDeskStore((s) => s.hydrateFromQuery);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [hintDismissed, setHintDismissed] = useState(false);
+
   const threeReadyRef = useRef(false);
   const hydratedQueryRef = useRef(false);
   const isClient = useSyncExternalStore(
@@ -139,15 +134,49 @@ export function StudioWorkspace() {
   );
   const webglAvailable = isClient ? detectWebGLSupport() : false;
 
+  // Dual-entry initialization:
+  // Entry A: ?cfg=<...> or ?preset=<setupId> -> skip onboarding, jump straight to 3D room
+  // Entry B: No params -> show centered 2-step onboarding modal over blurred 3D room
   useEffect(() => {
     if (!isClient || hydratedQueryRef.current) return;
     hydratedQueryRef.current = true;
     const params = new URLSearchParams(window.location.search);
     const cfg = params.get("cfg");
+    const presetRaw = params.get("preset");
     if (cfg) {
-      hydrateFromQuery(cfg);
+      const ok = hydrateFromQuery(cfg);
+      if (ok) {
+        setOnboardingOpen(false);
+        return;
+      }
     }
-  }, [isClient, hydrateFromQuery]);
+    if (presetRaw) {
+      const key = presetRaw.trim().toLowerCase();
+      const matched =
+        PRESET_ALIASES[key] ??
+        ROOM_SETUPS.find((s) => s.id === key)?.id;
+      if (matched) {
+        applyRoomSetup(matched);
+        setOnboardingOpen(false);
+        return;
+      }
+    }
+    setOnboardingOpen(true);
+  }, [isClient, hydrateFromQuery, applyRoomSetup, setOnboardingOpen]);
+
+  // Dismiss subtle first-visit interaction hint after first pointer move / touch
+  useEffect(() => {
+    if (!isClient || onboardingOpen || hintDismissed) return;
+    const dismiss = () => setHintDismissed(true);
+    window.addEventListener("pointermove", dismiss, { once: true, passive: true });
+    window.addEventListener("pointerdown", dismiss, { once: true, passive: true });
+    window.addEventListener("wheel", dismiss, { once: true, passive: true });
+    return () => {
+      window.removeEventListener("pointermove", dismiss);
+      window.removeEventListener("pointerdown", dismiss);
+      window.removeEventListener("wheel", dismiss);
+    };
+  }, [isClient, onboardingOpen, hintDismissed]);
 
   const handleFallbackTo2D = useCallback(
     (reason: string) => {
@@ -181,7 +210,7 @@ export function StudioWorkspace() {
 
   useEffect(() => {
     if (!statusToast) return;
-    const t = setTimeout(() => clearStatusToast(), 2600);
+    const t = setTimeout(() => clearStatusToast(), 2400);
     return () => clearTimeout(t);
   }, [statusToast, clearStatusToast]);
 
@@ -203,11 +232,8 @@ export function StudioWorkspace() {
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        if (e.shiftKey) {
-          redo();
-        } else {
-          undo();
-        }
+        if (e.shiftKey) redo();
+        else undo();
         return;
       }
 
@@ -227,7 +253,9 @@ export function StudioWorkspace() {
         ) {
           return;
         }
-        if (state.bomDrawerOpen) {
+        if (state.onboardingOpen) {
+          setOnboardingOpen(false);
+        } else if (state.bomDrawerOpen) {
           setBomDrawerOpen(false);
         } else if (state.posterModalOpen) {
           setPosterModalOpen(false);
@@ -241,19 +269,15 @@ export function StudioWorkspace() {
         (e.key === "Delete" || e.key === "Backspace") &&
         !state.bomDrawerOpen &&
         !state.posterModalOpen &&
+        !state.onboardingOpen &&
         state.selectedTarget
       ) {
         e.preventDefault();
         const sel = state.selectedTarget;
-        if (sel.type === "wall_module") {
-          removeWallModule(sel.moduleId);
-        } else if (sel.type === "instance") {
-          removePlacedItem(sel.instanceId);
-        } else if (sel.type === "obstacle") {
-          removeObstacle(sel.obstacleId);
-        } else if (sel.type === "desk_top") {
-          setHasDesk(false);
-        }
+        if (sel.type === "wall_module") removeWallModule(sel.moduleId);
+        else if (sel.type === "instance") removePlacedItem(sel.instanceId);
+        else if (sel.type === "obstacle") removeObstacle(sel.obstacleId);
+        else if (sel.type === "desk_top") setHasDesk(false);
       }
     };
 
@@ -262,6 +286,7 @@ export function StudioWorkspace() {
   }, [
     undo,
     redo,
+    setOnboardingOpen,
     setBomDrawerOpen,
     setPosterModalOpen,
     setSelectedTarget,
@@ -308,302 +333,164 @@ export function StudioWorkspace() {
         ceilingHeightCm,
         hasDesk,
         deskLength,
+        deskOffsetXCm,
       }),
-    [obstacles, wallBays, wallModules, pillarHeightCm, mountMode, ceilingHeightCm, hasDesk, deskLength]
+    [
+      obstacles,
+      wallBays,
+      wallModules,
+      pillarHeightCm,
+      mountMode,
+      ceilingHeightCm,
+      hasDesk,
+      deskLength,
+      deskOffsetXCm,
+    ]
   );
 
-  const handleRoomUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const { processRoomPhoto } = await import("@/lib/catalog");
-    const res = await processRoomPhoto(file);
-    setCustomRoomPhoto(res.dataUrl, res.sampledHex, res.isDark);
-    e.target.value = "";
-  };
+  const activeErrorMsg =
+    dragSession && !dragSession.isValid && dragSession.invalidReason
+      ? dragSession.invalidReason
+      : collision.messages.length > 0
+        ? collision.messages[0]
+        : null;
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#EAE6DD] text-[#282A27] select-none">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        onChange={handleRoomUpload}
-        className="hidden"
-      />
+    <div
+      data-studio-root="true"
+      className="fixed inset-0 w-screen h-screen overflow-hidden bg-[#EAE6DD] text-[#282A27] select-none"
+    >
+      {/* 100% Full-Screen Spatial Stage (3D Room or Instant 2D Fallback) */}
+      <section
+        aria-label="Spatial Room Stage"
+        data-stage-dropzone="true"
+        className={`absolute inset-0 w-full h-full transition-shadow duration-200 ${
+          dragPreview || dragSession
+            ? "ring-2 ring-inset ring-[#34483A]/28"
+            : ""
+        }`}
+      >
+        {viewDimension === "2d" || !webglAvailable ? (
+          <Elevation2DView />
+        ) : (
+          <StudioCanvas
+            onReady={() => {
+              threeReadyRef.current = true;
+            }}
+            onFallback={handleFallbackTo2D}
+          />
+        )}
+      </section>
 
-      {/* Area 1: Top Navigation (~64px) */}
-      <TopNav totalPieces={bom.cartQuantity} />
-
-      {/* Main Middle Workspace */}
-      <main className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
-        <LeftGuidanceRail />
-
-        {/* Mobile/Tablet Quick Room Setups Strip */}
-        <div className="lg:hidden px-4 py-2 border-b border-[#D8D2C7] bg-[#EAE6DD] space-y-2 shrink-0">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <div className="text-[15px] font-semibold text-[#282A27] leading-tight">
-                Rendly Studio
-              </div>
-              <div className="text-[11px] text-[#77766F] tabular-nums">
-                {wallWidthCm}×{ceilingHeightCm}cm · {bom.cartQuantity} items · $
-                {bom.phase1TotalUsd.toLocaleString()}
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleViewDimension}
-                className="cursor-pointer px-2.5 py-1 rounded-[7px] border border-[#D8D2C7] bg-[#F6F3EC] text-[11px] font-medium text-[#282A27]"
-              >
-                {viewDimension === "2d" ? "3D View" : "Switch to 2D"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setBomDrawerOpen(true)}
-                className="cursor-pointer px-2.5 py-1 rounded-[7px] bg-[#34483A] text-[#F6F3EC] text-[11px] font-medium"
-              >
-                Cart ({bom.cartQuantity})
-              </button>
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            {ROOM_SETUPS.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => applyRoomSetup(s.id)}
-                className={`cursor-pointer shrink-0 px-2.5 py-1 rounded-[7px] text-[11px] border transition-colors ${
-                  roomSetupId === s.id
-                    ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A] font-medium"
-                    : "bg-[#F6F3EC] text-[#282A27] border-[#D8D2C7]"
-                }`}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
+      {/* Island 1 (Top-Left) & Island 2 (Top-Right) */}
+      {!onboardingOpen && (
+        <div className="pointer-events-none fixed top-4 inset-x-3 sm:inset-x-5 z-30 flex items-center justify-between gap-2">
+          <TopLeftIsland />
+          <TopRightIsland phase1TotalUsd={bom.phase1TotalUsd} />
         </div>
+      )}
 
-        {/* Area 3: Central Stage */}
-        <section
-          aria-label="Central Product Stage"
-          data-stage-dropzone="true"
-          className={`relative flex-1 min-h-[380px] lg:min-h-0 min-w-0 bg-[#EAE6DD] transition-shadow duration-200 ${
-            dragPreview || dragSession ? "ring-2 ring-inset ring-[#34483A]/30" : ""
+      {/* Contextual Single-Line On-Select Pill + Single Clean Warning Pill */}
+      {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && (
+        <div className="pointer-events-none fixed top-[68px] lg:top-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 max-w-[calc(100vw-24px)] lg:max-w-[calc(100vw-580px)]">
+          {activeErrorMsg ? (
+            <div
+              data-collision-alert="true"
+              data-drag-invalid-alert={
+                dragSession && !dragSession.isValid ? "true" : undefined
+              }
+              className="pointer-events-none animate-apple-pop h-9 px-4 rounded-full border border-[#C75B4B]/45 bg-[#FDF5F3]/92 backdrop-blur-md text-[11.5px] font-medium text-[#A43B2C] shadow-[0_8px_24px_rgba(164,59,44,0.12)] inline-flex items-center gap-1.5 whitespace-nowrap max-w-full"
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#C75B4B]" />
+              <span className="truncate">{activeErrorMsg}</span>
+            </div>
+          ) : (
+            <FloatingModuleInspector />
+          )}
+        </div>
+      )}
+
+      {/* Subtle Toast Notification (only transient feedback, fades cleanly) */}
+      {statusToast && !onboardingOpen && !bomDrawerOpen && !posterModalOpen && (
+        <div
+          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-[#34483A]/92 backdrop-blur-md text-[#F6F3EC] text-[11.5px] font-medium shadow-[0_8px_22px_rgba(30,36,31,0.16)] whitespace-nowrap animate-apple-pop max-w-[calc(100vw-24px)] truncate ${
+            dockCollapsed
+              ? "bottom-[116px] lg:bottom-[76px]"
+              : "bottom-[208px] lg:bottom-[178px]"
           }`}
         >
-          {viewDimension === "2d" || !webglAvailable ? (
-            <Elevation2DView />
-          ) : (
-            <StudioCanvas
-              onReady={() => {
-                threeReadyRef.current = true;
-              }}
-              onFallback={handleFallbackTo2D}
-            />
-          )}
+          {statusToast}
+        </div>
+      )}
 
-          {/* Unified Stage Top Overlay: + Add Section + Floating Inspector (Row 1) + Single Collision Banner (Row 2) */}
-          {!bomDrawerOpen && !posterModalOpen && (
-            <div className="pointer-events-none absolute top-3 inset-x-3 z-20 flex flex-col items-center gap-2">
-              <div className="w-full flex items-start justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => addWallBay(60)}
-                  className="pointer-events-auto cursor-pointer shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[7px] border border-[#D8D2C7] bg-[#F6F3EC]/94 text-[11px] font-medium text-[#282A27] hover:border-[#34483A] shadow-2xs transition-colors whitespace-nowrap"
-                  title="Add another 60cm wall section"
-                >
-                  <Plus className="w-3 h-3 text-[#34483A]" />
-                  <span>Add Section</span>
-                </button>
+      {/* First-Visit Interaction Hint (fades out after first pointer move/touch) */}
+      {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && !hintDismissed && !statusToast && (
+        <div
+          data-interaction-hint="true"
+          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-10 px-4 py-1 rounded-full bg-[#F6F3EC]/72 backdrop-blur-sm text-[11px] font-medium text-[#77766F] whitespace-nowrap transition-opacity duration-500 apple-ease hidden sm:block ${
+            dockCollapsed ? "bottom-[76px]" : "bottom-[176px]"
+          }`}
+        >
+          Drag items to move · Drag background to rotate · Scroll to zoom
+        </div>
+      )}
 
-                <div className="flex-1 flex justify-center min-w-0">
-                  {dragSession && !dragSession.isValid && dragSession.invalidReason ? (
-                    <div
-                      data-drag-invalid-alert="true"
-                      className="pointer-events-none max-w-full flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#C75B4B]/45 bg-[#FDF5F3]/96 text-[11px] font-medium text-[#A43B2C] shadow-xs"
-                    >
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#C75B4B]" />
-                      <span className="truncate">{dragSession.invalidReason}</span>
-                    </div>
-                  ) : (
-                    <FloatingModuleInspector />
-                  )}
-                </div>
-
-                <div className="hidden xl:block w-[94px] shrink-0" aria-hidden="true" />
-              </div>
-
-              {!(dragSession && !dragSession.isValid && dragSession.invalidReason) &&
-                collision.messages.length > 0 && (
-                  <div
-                    data-collision-alert="true"
-                    className="pointer-events-none max-w-[92%] flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[#B93829]/45 bg-[#FBF4F2]/96 text-[11px] font-medium text-[#9B2C20] shadow-xs"
-                  >
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-[#B93829]" />
-                    <span className="truncate">{collision.messages[0]}</span>
-                  </div>
-                )}
-            </div>
-          )}
-
-          {/* Minimal Stage Toast (bottom-right corner, clear of inspector & camera bar) */}
-          {statusToast && (
-            <div
-              className={`pointer-events-none absolute right-3 z-20 px-3 py-1.5 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[11px] shadow-sm whitespace-nowrap ${
-                viewDimension === "3d" ? "bottom-14" : "bottom-4"
-              }`}
-            >
-              {statusToast}
-            </div>
-          )}
-
-          {/* Subtle Studio Stage Camera Controls (no engineering Explode toggle) */}
-          {viewDimension === "3d" && (
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 max-w-[calc(100%-1rem)] overflow-x-auto no-scrollbar flex items-center gap-0.5 px-1.5 py-1 rounded-[9px] border border-[#D8D2C7] bg-[#F6F3EC]/92 shadow-xs">
-              {(
-                [
-                  { id: "hero", label: "3/4 View" },
-                  { id: "front", label: "Front" },
-                  { id: "top", label: "Top" },
-                ] as { id: CameraPreset; label: string }[]
-              ).map((cam) => (
-                <button
-                  key={cam.id}
-                  type="button"
-                  onClick={() => setCameraPreset(cam.id)}
-                  className={`cursor-pointer px-2 py-1 rounded-[6px] text-[10.5px] whitespace-nowrap transition-colors duration-200 ${
-                    cameraPreset === cam.id
-                      ? "bg-[#34483A] text-[#F6F3EC] font-medium"
-                      : "text-[#77766F] hover:text-[#282A27]"
-                  }`}
-                >
-                  {cam.label}
-                </button>
-              ))}
-
-              <button
-                type="button"
-                onClick={resetCameraView}
-                title="Reset camera view"
-                aria-label="Reset camera view"
-                className="cursor-pointer inline-flex items-center gap-1 px-1.5 py-1 rounded-[6px] text-[10.5px] text-[#77766F] hover:text-[#282A27] hover:bg-[#E4DED2]/60 transition-colors whitespace-nowrap"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span className="hidden xl:inline">Reset</span>
-              </button>
-
-              <span className="mx-0.5 h-3.5 w-px bg-[#D8D2C7] shrink-0" />
-
-              <button
-                type="button"
-                onClick={() => setOrbitTool("rotate")}
-                title="Orbit Rotate"
-                aria-label="Rotate mode"
-                className={`cursor-pointer p-1 rounded-[6px] transition-colors shrink-0 ${
-                  orbitTool === "rotate"
-                    ? "bg-[#E4DED2] text-[#282A27]"
-                    : "text-[#77766F] hover:text-[#282A27]"
-                }`}
-              >
-                <Move3d className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setOrbitTool("pan")}
-                title="Pan View"
-                aria-label="Pan mode"
-                className={`cursor-pointer p-1 rounded-[6px] transition-colors shrink-0 ${
-                  orbitTool === "pan"
-                    ? "bg-[#E4DED2] text-[#282A27]"
-                    : "text-[#77766F] hover:text-[#282A27]"
-                }`}
-              >
-                <Hand className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => triggerCameraZoom(0.82)}
-                title="Zoom in"
-                aria-label="Zoom in"
-                className="cursor-pointer p-1 rounded-[6px] text-[#77766F] hover:text-[#282A27] hover:bg-[#E4DED2]/60 transition-colors shrink-0"
-              >
-                <ZoomIn className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => triggerCameraZoom(1.22)}
-                title="Zoom out"
-                aria-label="Zoom out"
-                className="cursor-pointer p-1 rounded-[6px] text-[#77766F] hover:text-[#282A27] hover:bg-[#E4DED2]/60 transition-colors shrink-0"
-              >
-                <ZoomOut className="w-3.5 h-3.5" />
-              </button>
-
-              <span className="mx-0.5 h-3.5 w-px bg-[#D8D2C7] shrink-0" />
-
-              <button
-                type="button"
-                onClick={() => setShowRulers(!showRulers)}
-                title="Show dimensions"
-                aria-label="Toggle dimension rulers"
-                className={`cursor-pointer p-1 rounded-[6px] transition-colors shrink-0 ${
-                  showRulers
-                    ? "bg-[#E4DED2] text-[#282A27]"
-                    : "text-[#77766F] hover:text-[#282A27]"
-                }`}
-              >
-                <Ruler className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowEditGrid(!showEditGrid)}
-                title="Toggle floor grid"
-                aria-label="Toggle alignment grid"
-                className={`cursor-pointer p-1 rounded-[6px] transition-colors duration-200 shrink-0 ${
-                  showEditGrid
-                    ? "bg-[#E4DED2] text-[#34483A]"
-                    : "text-[#77766F] hover:text-[#282A27]"
-                }`}
-              >
-                <Grid3x3 className="w-3.5 h-3.5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setLampOn(!lampOn)}
-                title="Toggle desk lamp light"
-                aria-label="Toggle desk lamp"
-                className={`cursor-pointer p-1 rounded-[6px] transition-colors shrink-0 ${
-                  lampOn
-                    ? "bg-[#E4DED2] text-[#805536]"
-                    : "text-[#77766F] hover:text-[#282A27]"
-                }`}
-              >
-                <Lightbulb className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-        </section>
-
-        {/* Area 4: Right Configuration Panel */}
-        <div className="px-4 py-3 lg:p-0 lg:flex">
-          <RightConfigPanel
-            totalPieces={bom.cartQuantity}
-            totalPriceUsd={bom.totalPriceUsd}
-            phase1TotalUsd={bom.phase1TotalUsd}
-            onTriggerRoomUpload={() => fileInputRef.current?.click()}
+      {/* Island 3 (Bottom-Center Floating Tray: Furniture / Decor (Free) / Room) */}
+      {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && (
+        <div className="pointer-events-none fixed bottom-4 inset-x-0 z-20 flex justify-center px-3">
+          <BottomComponentLibrary
+            collapsed={dockCollapsed}
+            onToggleCollapse={() => setDockCollapsed((c) => !c)}
           />
         </div>
-      </main>
+      )}
 
-      {/* Area 5: Bottom Component Library */}
-      <BottomComponentLibrary />
+      {/* Bottom-Right Minimal Corner Utility (ONLY Reset View + 2D / 3D) */}
+      {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && (
+        <div
+          className={`pointer-events-auto fixed right-3 sm:right-5 z-20 apple-glass rounded-full p-1 flex items-center gap-0.5 transition-[bottom] duration-[240ms] apple-ease ${
+            dockCollapsed ? "bottom-[72px] lg:bottom-4" : "bottom-[164px] lg:bottom-4"
+          }`}
+        >
+          <button
+            type="button"
+            onClick={resetCameraView}
+            title="Reset View"
+            aria-label="Reset View"
+            className="cursor-pointer h-8 px-3 rounded-full text-[11.5px] font-medium text-[#282A27] hover:bg-[#E4DED2]/80 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-[#77766F]" />
+            <span className="hidden sm:inline">Reset</span>
+          </button>
+
+          <button
+            type="button"
+            data-toggle-view-dim="true"
+            onClick={toggleViewDimension}
+            aria-label={viewDimension === "2d" ? "Switch to 3D" : "Switch to 2D"}
+            className={`cursor-pointer h-8 px-3.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              viewDimension === "2d"
+                ? "bg-[#34483A] text-[#F6F3EC]"
+                : "text-[#282A27] hover:bg-[#E4DED2]/80"
+            }`}
+          >
+            {viewDimension === "2d" ? (
+              <>
+                <Box className="w-3.5 h-3.5" />
+                <span>3D</span>
+              </>
+            ) : (
+              <>
+                <Square className="w-3.5 h-3.5 text-[#77766F]" />
+                <span>2D</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
+      {/* Dual-Entry Onboarding Modal (Entry B only; Entry A skips automatically) */}
+      <OnboardingModal />
     </div>
   );
 }

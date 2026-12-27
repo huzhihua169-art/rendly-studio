@@ -98,7 +98,7 @@ function SelectedWireframe({
 
   if (!visible) return null;
   return (
-    <lineSegments position={position} geometry={edgesGeo}>
+    <lineSegments position={position} geometry={edgesGeo} raycast={() => null}>
       <lineBasicMaterial color={color} transparent opacity={opacity} />
     </lineSegments>
   );
@@ -182,6 +182,7 @@ export function DeskAssembly3D() {
   const deskPhase = useDeskStore((s) => s.deskPhase);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
+  const deskOffsetXCm = useDeskStore((s) => s.deskOffsetXCm);
   const woodFinish = useDeskStore((s) => s.deskTopVariantId);
   const metalFinish = useDeskStore((s) => s.deskFrameVariantId);
   const explodedView = useDeskStore((s) => s.explodedView);
@@ -207,8 +208,20 @@ export function DeskAssembly3D() {
         ceilingHeightCm,
         hasDesk,
         deskLength,
+        deskOffsetXCm,
       }),
-    [obstacles, wallBays, wallModules, pillarHeightCm, mountMode, ceilingHeightCm, hasDesk, deskLength]
+    [obstacles, wallBays, wallModules, pillarHeightCm, mountMode, ceilingHeightCm, hasDesk, deskLength, deskOffsetXCm]
+  );
+
+  const deskDragUserData = useMemo(
+    () => ({
+      dragTarget: {
+        kind: "desk" as const,
+        id: "desk_top",
+        skuId: `RND-TOP-${deskLength}`,
+      },
+    }),
+    [deskLength]
   );
 
   const topGroupRef = useRef<THREE.Group>(null);
@@ -223,7 +236,13 @@ export function DeskAssembly3D() {
   const targetWidth = deskLength / 100;
   const targetDepth = deskDepthCm / 100;
   const depthM = targetDepth;
-  const woodBoxMats = isGhost ? ghostMat : mats.woodMultiBox[woodFinish];
+  const woodBoxMats = useMemo(
+    () =>
+      isGhost
+        ? [ghostMat, ghostMat, ghostMat, ghostMat, ghostMat, ghostMat]
+        : mats.woodMultiBox[woodFinish],
+    [isGhost, ghostMat, mats.woodMultiBox, woodFinish]
+  );
   const frameMat = isGhost
     ? ghostMat
     : metalFinish === "brushed_silver"
@@ -282,7 +301,7 @@ export function DeskAssembly3D() {
   const legH = DESK_HEIGHT - DESK_TOP_THICK;
 
   return (
-    <group position={[0, 0, DESK_Z]}>
+    <group position={[deskOffsetXCm / 100, 0, DESK_Z]} userData={deskDragUserData}>
       {/* Dashed vertical assembly joinery lines when Exploded View active */}
       {explodedView && (
         <group>
@@ -734,16 +753,24 @@ function WallModuleMesh3D({
         ? mats.brushedSilver
         : mats.warmWhite;
 
-  const woodBoxMats = isGhost
-    ? ghostMat
-    : isMetalOverride
-      ? overrideSolidMat
-      : mats.woodMultiBox[woodFinish];
-  const woodVertMats = isGhost
-    ? ghostMat
-    : isMetalOverride
-      ? overrideSolidMat
-      : mats.woodVerticalPanelBox[woodFinish];
+  const woodBoxMats = useMemo(
+    () =>
+      isGhost
+        ? [ghostMat, ghostMat, ghostMat, ghostMat, ghostMat, ghostMat]
+        : isMetalOverride
+          ? [overrideSolidMat, overrideSolidMat, overrideSolidMat, overrideSolidMat, overrideSolidMat, overrideSolidMat]
+          : mats.woodMultiBox[woodFinish],
+    [isGhost, isMetalOverride, ghostMat, overrideSolidMat, mats.woodMultiBox, woodFinish]
+  );
+  const woodVertMats = useMemo(
+    () =>
+      isGhost
+        ? [ghostMat, ghostMat, ghostMat, ghostMat, ghostMat, ghostMat]
+        : isMetalOverride
+          ? [overrideSolidMat, overrideSolidMat, overrideSolidMat, overrideSolidMat, overrideSolidMat, overrideSolidMat]
+          : mats.woodVerticalPanelBox[woodFinish],
+    [isGhost, isMetalOverride, ghostMat, overrideSolidMat, mats.woodVerticalPanelBox, woodFinish]
+  );
   const woodFaceMat = isGhost
     ? ghostMat
     : isMetalOverride
@@ -1084,6 +1111,7 @@ export function WallTrackSystem3D() {
   const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
   const hasDesk = useDeskStore((s) => s.hasDesk);
   const deskLength = useDeskStore((s) => s.deskLength);
+  const deskOffsetXCm = useDeskStore((s) => s.deskOffsetXCm);
   const metalFinish = useDeskStore((s) => s.deskFrameVariantId);
   const explodedView = useDeskStore((s) => s.explodedView);
   const wallBays = useDeskStore((s) => s.wallBays);
@@ -1111,8 +1139,9 @@ export function WallTrackSystem3D() {
         ceilingHeightCm,
         hasDesk,
         deskLength,
+        deskOffsetXCm,
       }),
-    [obstacles, wallBays, wallModules, pillarHeightCm, mountMode, ceilingHeightCm, hasDesk, deskLength]
+    [obstacles, wallBays, wallModules, pillarHeightCm, mountMode, ceilingHeightCm, hasDesk, deskLength, deskOffsetXCm]
   );
 
   if (wallBays.length === 0) return null;
@@ -1202,6 +1231,7 @@ export function RoomObstacles3D() {
   const ceilingHeightCm = useDeskStore((s) => s.ceilingHeightCm);
   const hasDesk = useDeskStore((s) => s.hasDesk);
   const deskLength = useDeskStore((s) => s.deskLength);
+  const deskOffsetXCm = useDeskStore((s) => s.deskOffsetXCm);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
 
@@ -1216,8 +1246,9 @@ export function RoomObstacles3D() {
         ceilingHeightCm,
         hasDesk,
         deskLength,
+        deskOffsetXCm,
       }),
-    [obstacles, wallBays, wallModules, pillarHeightCm, mountMode, ceilingHeightCm, hasDesk, deskLength]
+    [obstacles, wallBays, wallModules, pillarHeightCm, mountMode, ceilingHeightCm, hasDesk, deskLength, deskOffsetXCm]
   );
 
   if (obstacles.length === 0) return null;
@@ -1380,6 +1411,7 @@ function DesktopSingleItem3D({
 }) {
   const mats = useStudioMaterials();
   const ghostMat = useGhostMaterial();
+  const deskOffsetXCm = useDeskStore((s) => s.deskOffsetXCm);
   const lampOn = useDeskStore((s) => s.lampOn);
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const dragSession = useDeskStore((s) => s.dragSession);
@@ -1431,6 +1463,7 @@ function DesktopSingleItem3D({
   const isGhost = item.buyPhase === "phase_2" || isBeingDragged;
 
   const isShelfMounted = item.mountZone === "shelf";
+  const isFloorMounted = item.mountZone === "floor";
   const hostMod =
     isShelfMounted && item.wallModuleId
       ? wallModules.find((m) => m.id === item.wallModuleId)
@@ -1454,7 +1487,19 @@ function DesktopSingleItem3D({
     [isPegAcc, item.instanceId, item.skuId]
   );
 
-  if (!hasDesk && !isShelfMounted && !isPegAcc) {
+  const woodFinish: WoodFinishId =
+    item.variantId === "birch" || item.variantId === "oak" || item.variantId === "walnut"
+      ? item.variantId
+      : "walnut";
+  const woodMats = useMemo(
+    () =>
+      isGhost
+        ? [ghostMat, ghostMat, ghostMat, ghostMat, ghostMat, ghostMat]
+        : mats.woodMultiBox[woodFinish],
+    [isGhost, ghostMat, mats.woodMultiBox, woodFinish]
+  );
+
+  if (!hasDesk && !isShelfMounted && !isPegAcc && !isFloorMounted) {
     return null;
   }
 
@@ -1462,9 +1507,21 @@ function DesktopSingleItem3D({
     ? getHostSurfaceYCm(hostMod) / 100
     : (item.yCm ?? 146) / 100;
 
-  const surfaceY = isShelfMounted ? shelfBaseY : DESK_HEIGHT;
-  const xM = item.xCm / 100;
-  const zM = isShelfMounted ? BACK_WALL_Z + 0.175 : DESK_Z + item.zCm / 100;
+  const hostDepthM = hostMod?.type === "drawer_cabinet" ? 0.31 : 0.29;
+  const surfaceY = isFloorMounted
+    ? 0.007
+    : isShelfMounted
+      ? shelfBaseY
+      : hasRiser && item.skuId !== "RND-RSR-120"
+        ? DESK_HEIGHT + 0.1
+        : DESK_HEIGHT;
+  const xM =
+    isShelfMounted || isFloorMounted || isPegAcc
+      ? item.xCm / 100
+      : (deskOffsetXCm + item.xCm) / 100;
+  const zM = isShelfMounted
+    ? BACK_WALL_Z + 0.022 + hostDepthM / 2
+    : DESK_Z + item.zCm / 100;
   const rotRad = ((item.rotationDeg ?? 0) * Math.PI) / 180;
 
   const onClick = (e: { stopPropagation: () => void }) => {
@@ -1473,11 +1530,6 @@ function DesktopSingleItem3D({
     setSelectedTarget({ type: "instance", instanceId: item.instanceId });
   };
 
-  const woodFinish: WoodFinishId =
-    item.variantId === "birch" || item.variantId === "oak" || item.variantId === "walnut"
-      ? item.variantId
-      : "walnut";
-  const woodMats = isGhost ? ghostMat : mats.woodMultiBox[woodFinish];
   const metalMat = isGhost
     ? ghostMat
     : item.variantId === "brushed_silver"
@@ -1509,9 +1561,8 @@ function DesktopSingleItem3D({
     }
 
     case "RND-OWN-MONITOR": {
-      const baseY = !isShelfMounted && hasRiser ? DESK_HEIGHT + 0.1 : surfaceY;
       return (
-        <group position={[xM, baseY, zM]} rotation={[0, rotRad, 0]} onClick={onClick}>
+        <group position={[xM, surfaceY, zM]} rotation={[0, rotRad, 0]} onClick={onClick}>
           <mesh position={[0, 0.006, 0.02]} castShadow receiveShadow material={metalMat}>
             <boxGeometry args={[0.24, 0.012, 0.18]} />
           </mesh>
@@ -1936,11 +1987,16 @@ export function DesktopItems3D() {
             <DesktopSingleItem3D
               key={item.instanceId}
               item={item}
-              hasRiser={risers.some(
-                (r) =>
-                  Math.abs(item.xCm - r.xCm) < 58 &&
-                  Math.abs(item.zCm - r.zCm) < 16
-              )}
+              hasRiser={
+                (item.mountZone ?? "desktop") === "desktop" &&
+                item.skuId !== "RND-RSR-120" &&
+                risers.some(
+                  (r) =>
+                    (r.mountZone ?? "desktop") === "desktop" &&
+                    Math.abs(item.xCm - r.xCm) < 58 &&
+                    Math.abs(item.zCm - r.zCm) < 16
+                )
+              }
               hasDesk={hasDesk}
               wallModules={wallModules}
               pegboardAnchor={pegboardAnchor}
@@ -1973,10 +2029,12 @@ export function computeCadAnchors(
   mountMode: "wall_track" | "floor_tension",
   hasDesk: boolean = true,
   wallWidthCm: number = 240,
-  ceilingHeightCm: number = 260
+  ceilingHeightCm: number = 260,
+  deskOffsetXCm: number = 0
 ) {
   const { totalWidthM } = computeBayLayout(wallBays);
   const deskW = hasDesk ? deskLength / 100 : 0;
+  const deskCenterM = deskOffsetXCm / 100;
   const depthM = deskDepthCm / 100;
   const wallM = wallWidthCm / 100;
   const overallWidthM = Math.max(deskW, totalWidthM, wallBays.length === 0 && !hasDesk ? wallM : 0);
@@ -1994,8 +2052,8 @@ export function computeCadAnchors(
   const overallHeightCm = Math.round(overallHeightM * 100);
 
   const widthY = Math.min(overallHeightM + 0.08, 2.64);
-  const heightX = -overallWidthM / 2 - 0.2;
-  const depthX = (hasDesk ? deskW / 2 : overallWidthM / 2) + 0.16;
+  const heightX = Math.min(-totalWidthM / 2, hasDesk ? deskCenterM - deskW / 2 : -overallWidthM / 2) - 0.2;
+  const depthX = (hasDesk ? deskCenterM + deskW / 2 : overallWidthM / 2) + 0.16;
   const rulerZ = BACK_WALL_Z + 0.07;
 
   return {
@@ -2023,6 +2081,7 @@ export function CadRulers3D() {
   const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
+  const deskOffsetXCm = useDeskStore((s) => s.deskOffsetXCm);
   const wallBays = useDeskStore((s) => s.wallBays);
   const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const mountMode = useDeskStore((s) => s.mountMode);
@@ -2040,9 +2099,10 @@ export function CadRulers3D() {
         mountMode,
         hasDesk,
         wallWidthCm,
-        ceilingHeightCm
+        ceilingHeightCm,
+        deskOffsetXCm
       ),
-    [deskLength, deskDepthCm, wallBays, pillarHeightCm, mountMode, hasDesk, wallWidthCm, ceilingHeightCm]
+    [deskLength, deskDepthCm, deskOffsetXCm, wallBays, pillarHeightCm, mountMode, hasDesk, wallWidthCm, ceilingHeightCm]
   );
 
   if (!showRulers || posterModalOpen || bomDrawerOpen) return null;
@@ -2057,8 +2117,9 @@ export function CadRulers3D() {
     rulerZ,
   } = anchors;
 
+  // Also disable raycasting on Rulers so dimension lines never intercept clicks
   return (
-    <group>
+    <group userData={{ ignoreRaycastDrag: true }}>
       <Line
         points={[
           [-overallWidthM / 2, widthY, rulerZ],

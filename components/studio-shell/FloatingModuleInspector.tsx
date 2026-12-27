@@ -24,6 +24,7 @@ export function FloatingModuleInspector() {
   const selectedTarget = useDeskStore((s) => s.selectedTarget);
   const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
+  const onboardingOpen = useDeskStore((s) => s.onboardingOpen);
 
   const wallBays = useDeskStore((s) => s.wallBays);
   const wallModules = useDeskStore((s) => s.wallModules);
@@ -41,7 +42,6 @@ export function FloatingModuleInspector() {
   const removeWallModule = useDeskStore((s) => s.removeWallModule);
 
   const updatePlacedItemVariant = useDeskStore((s) => s.updatePlacedItemVariant);
-  const setPlacedItemMount = useDeskStore((s) => s.setPlacedItemMount);
   const rotatePlacedItem = useDeskStore((s) => s.rotatePlacedItem);
   const duplicatePlacedItem = useDeskStore((s) => s.duplicatePlacedItem);
   const removePlacedItem = useDeskStore((s) => s.removePlacedItem);
@@ -54,10 +54,29 @@ export function FloatingModuleInspector() {
   const setDeskFrameVariant = useDeskStore((s) => s.setDeskFrameVariant);
   const setHasDesk = useDeskStore((s) => s.setHasDesk);
 
-  if (!selectedTarget || bomDrawerOpen || posterModalOpen) return null;
+  if (!selectedTarget || bomDrawerOpen || posterModalOpen || onboardingOpen) {
+    return null;
+  }
 
-  const containerCls =
-    "pointer-events-auto max-w-full rounded-[10px] border border-[#D8D2C7] bg-[#F6F3EC]/96 px-2.5 py-1.5 shadow-md flex flex-wrap items-center justify-center gap-1.5 text-[11px] whitespace-nowrap";
+  // Strictly single-line frosted-glass floating pill (zero wrapping, zero orphan dividers)
+  const pillCls =
+    "pointer-events-auto apple-glass animate-apple-pop rounded-full h-11 px-4 flex flex-nowrap items-center gap-3 text-[12px] whitespace-nowrap max-w-[calc(100vw-24px)] overflow-x-auto no-scrollbar";
+
+  const orbBaseCls =
+    "cursor-pointer w-6 h-6 rounded-full border border-black/15 shrink-0 transition-transform duration-150 apple-ease hover:scale-110 active:scale-95";
+
+  const actionBtnCls =
+    "cursor-pointer h-7 px-3 rounded-full bg-[#EAE6DD]/80 hover:bg-[#E4DED2] text-[#282A27] text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors";
+
+  const dangerBtnCls =
+    "cursor-pointer h-7 px-3 rounded-full bg-[#EAE6DD]/80 hover:bg-[#F9E6E2] text-[#A43B2C] text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors";
+
+  const closeBtnCls =
+    "cursor-pointer w-7 h-7 rounded-full hover:bg-[#E4DED2]/80 text-[#77766F] hover:text-[#282A27] inline-flex items-center justify-center shrink-0 transition-colors";
+
+  const stopBubble = (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+  };
 
   // 1. Selected Wall Module (Shelf / Drawer Cabinet / Glass Cabinet / Pegboard)
   if (selectedTarget.type === "wall_module") {
@@ -71,38 +90,43 @@ export function FloatingModuleInspector() {
       mod.type === "shelf"
         ? "Wall Shelf"
         : mod.type === "drawer_cabinet"
-          ? "Drawer Cabinet"
+          ? "Drawers"
           : mod.type === "glass_cabinet"
             ? "Glass Cabinet"
-            : "Steel Pegboard";
+            : "Pegboard";
+
+    const swatches = MODULE_FINISH_SWATCHES.filter((sw) =>
+      mod.type === "pegboard"
+        ? sw.id === "matte_black" ||
+          sw.id === "brushed_silver" ||
+          sw.id === "warm_white"
+        : sw.id === "walnut" ||
+          sw.id === "birch" ||
+          sw.id === "oak" ||
+          sw.id === "matte_black"
+    );
 
     return (
       <div
         data-floating-inspector="wall_module"
-        onClick={(e) => e.stopPropagation()}
-        className={containerCls}
+        onPointerDown={stopBubble}
+        onClick={stopBubble}
+        className={pillCls}
       >
-        <div className="flex items-center gap-1.5 pr-1.5 border-r border-[#D8D2C7] whitespace-nowrap">
-          <span className="font-semibold text-[#282A27]">{title}</span>
-          <span className="text-[#77766F] tabular-nums">
-            Section {mod.bayIndex + 1} · {mod.yCm}cm
-          </span>
-        </div>
+        <span className="font-semibold text-[#282A27] shrink-0">{title}</span>
 
-        {/* Width switch (only shelves have real 60/80cm SKUs) */}
         {mod.type === "shelf" && (
-          <div className="flex items-center gap-0.5 pl-0.5" role="group" aria-label="Shelf width">
+          <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Shelf width">
             {([60, 80] as const).map((w) => (
               <button
                 key={w}
                 type="button"
                 onClick={() => setWallModuleWidth(mod.id, w)}
-                className={`cursor-pointer px-1.5 py-0.5 rounded-[5px] text-[10px] border tabular-nums whitespace-nowrap ${
+                className={`cursor-pointer h-6 px-2.5 rounded-full text-[11px] font-medium tabular-nums whitespace-nowrap transition-colors ${
                   bayW === w
-                    ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
-                    : "bg-[#EAE6DD]/60 text-[#282A27] border-[#D8D2C7] hover:border-[#34483A]"
+                    ? "bg-[#34483A] text-[#F6F3EC]"
+                    : "bg-[#EAE6DD]/80 text-[#77766F] hover:text-[#282A27]"
                 }`}
-                title={`Set shelf width to ${w}cm (auto-updates SKU)`}
               >
                 {w}cm
               </button>
@@ -110,64 +134,54 @@ export function FloatingModuleInspector() {
           </div>
         )}
 
-        {/* Per-Module Color Swatches */}
-        <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7]">
-          <span className="text-[10px] text-[#77766F] mr-0.5 hidden sm:inline">
-            Finish:
-          </span>
-          {MODULE_FINISH_SWATCHES.filter((sw) =>
-            mod.type === "pegboard"
-              ? sw.id === "matte_black" || sw.id === "brushed_silver" || sw.id === "warm_white"
-              : sw.id !== "warm_white"
-          ).map((sw) => (
+        <div className="flex items-center gap-2 shrink-0" role="group" aria-label="Finish swatches">
+          {swatches.map((sw) => (
             <button
               key={sw.id}
               type="button"
               data-finish-override={sw.id}
-              title={`Set finish: ${sw.label}`}
+              title={sw.label}
               aria-label={`Set finish ${sw.label}`}
               onClick={() => updateWallModuleFinish(mod.id, sw.id)}
-              className={`cursor-pointer w-4 h-4 rounded-full border border-black/20 transition-transform ${
+              className={`${orbBaseCls} ${
                 activeFinish === sw.id
-                  ? "ring-2 ring-offset-1 ring-offset-[#F6F3EC] ring-[#34483A] scale-110"
-                  : "opacity-85 hover:opacity-100"
+                  ? "ring-2 ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A] scale-105"
+                  : "opacity-90 hover:opacity-100"
               }`}
               style={{ backgroundColor: sw.hex }}
             />
           ))}
         </div>
 
-        <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7] shrink-0">
-          <button
-            type="button"
-            onClick={() => duplicateWallModule(mod.id)}
-            title="Duplicate"
-            aria-label="Duplicate module"
-            className="cursor-pointer inline-flex items-center gap-1 px-1.5 py-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 hover:border-[#34483A] text-[10px]"
-          >
-            <Copy className="w-3 h-3" />
-            <span className="hidden sm:inline">Duplicate</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => removeWallModule(mod.id)}
-            title="Delete"
-            aria-label="Delete module"
-            className="cursor-pointer inline-flex items-center gap-1 px-1.5 py-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#9B2C20] hover:border-[#B93829] text-[10px]"
-          >
-            <Trash2 className="w-3 h-3" />
-            <span className="hidden sm:inline">Delete</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedTarget(null)}
-            aria-label="Done editing"
-            title="Deselect (Esc)"
-            className="cursor-pointer p-1 text-[#77766F] hover:text-[#282A27] shrink-0"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => duplicateWallModule(mod.id)}
+          aria-label="Duplicate module"
+          className={actionBtnCls}
+        >
+          <Copy className="w-3.5 h-3.5 shrink-0" />
+          <span>Duplicate</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => removeWallModule(mod.id)}
+          aria-label="Delete module"
+          className={dangerBtnCls}
+        >
+          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Delete</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedTarget(null)}
+          aria-label="Done editing"
+          title="Close (Esc)"
+          className={closeBtnCls}
+        >
+          <X className="w-4 h-4" />
+        </button>
       </div>
     );
   }
@@ -179,97 +193,53 @@ export function FloatingModuleInspector() {
     return (
       <div
         data-floating-inspector="obstacle"
-        onClick={(e) => e.stopPropagation()}
-        className={containerCls}
+        onPointerDown={stopBubble}
+        onClick={stopBubble}
+        className={pillCls}
       >
-        <span className="font-semibold text-[#282A27] pr-1.5 border-r border-[#D8D2C7]">
+        <span className="font-semibold text-[#282A27] shrink-0">
           {obs.label}
         </span>
-        <div className="flex items-center gap-1 tabular-nums">
+
+        <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
           <button
             type="button"
-            onClick={() => updateObstacle(obs.id, { xCm: obs.xCm - 5 })}
-            className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 hover:border-[#34483A]"
-            title="Shift left 5cm"
-            aria-label="Shift obstacle left 5cm"
+            onClick={() => updateObstacle(obs.id, { xCm: obs.xCm - 10 })}
+            aria-label="Shift left 10cm"
+            className="cursor-pointer w-7 h-7 rounded-full bg-[#EAE6DD]/80 hover:bg-[#E4DED2] inline-flex items-center justify-center shrink-0"
           >
-            <ArrowLeft className="w-3 h-3" />
+            <ArrowLeft className="w-3.5 h-3.5" />
           </button>
-          <span className="text-[10.5px] text-[#77766F] w-12 text-center">
-            X {obs.xCm >= 0 ? `+${obs.xCm}` : obs.xCm}
+          <span className="text-[11.5px] text-[#77766F] w-14 text-center">
+            {obs.widthCm}cm
           </span>
           <button
             type="button"
-            onClick={() => updateObstacle(obs.id, { xCm: obs.xCm + 5 })}
-            className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 hover:border-[#34483A]"
-            title="Shift right 5cm"
-            aria-label="Shift obstacle right 5cm"
+            onClick={() => updateObstacle(obs.id, { xCm: obs.xCm + 10 })}
+            aria-label="Shift right 10cm"
+            className="cursor-pointer w-7 h-7 rounded-full bg-[#EAE6DD]/80 hover:bg-[#E4DED2] inline-flex items-center justify-center shrink-0"
           >
-            <ArrowRight className="w-3 h-3" />
+            <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
-
-        <label className="flex items-center gap-1 text-[10px] text-[#77766F] tabular-nums">
-          W
-          <input
-            type="number"
-            step={5}
-            min={10}
-            max={240}
-            value={obs.widthCm}
-            onChange={(e) =>
-              updateObstacle(obs.id, { widthCm: Number(e.target.value) || obs.widthCm })
-            }
-            className="w-12 px-1.5 py-0.5 rounded-[5px] border border-[#D8D2C7] bg-white text-[#282A27] text-[10.5px]"
-          />
-        </label>
-        <label className="flex items-center gap-1 text-[10px] text-[#77766F] tabular-nums">
-          H
-          <input
-            type="number"
-            step={5}
-            min={10}
-            max={260}
-            value={obs.heightCm}
-            onChange={(e) =>
-              updateObstacle(obs.id, { heightCm: Number(e.target.value) || obs.heightCm })
-            }
-            className="w-12 px-1.5 py-0.5 rounded-[5px] border border-[#D8D2C7] bg-white text-[#282A27] text-[10.5px]"
-          />
-        </label>
-        {obs.type !== "door" && (
-          <label className="flex items-center gap-1 text-[10px] text-[#77766F] tabular-nums">
-            Height Y
-            <input
-              type="number"
-              step={5}
-              min={0}
-              max={240}
-              value={obs.yCm}
-              onChange={(e) =>
-                updateObstacle(obs.id, { yCm: Number(e.target.value) || 0 })
-              }
-              className="w-12 px-1.5 py-0.5 rounded-[5px] border border-[#D8D2C7] bg-white text-[#282A27] text-[10.5px]"
-            />
-          </label>
-        )}
 
         <button
           type="button"
           onClick={() => removeObstacle(obs.id)}
-          title="Delete"
-          aria-label="Delete obstacle"
-          className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#9B2C20] hover:border-[#B93829]"
+          aria-label="Delete opening"
+          className={dangerBtnCls}
         >
-          <Trash2 className="w-3 h-3" />
+          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Delete</span>
         </button>
+
         <button
           type="button"
           onClick={() => setSelectedTarget(null)}
           aria-label="Done editing"
-          className="cursor-pointer p-1 text-[#77766F] hover:text-[#282A27]"
+          className={closeBtnCls}
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-4 h-4" />
         </button>
       </div>
     );
@@ -277,63 +247,39 @@ export function FloatingModuleInspector() {
 
   // 3. Selected Placed Gear or Free Decor
   if (selectedTarget.type === "instance") {
-    const item = placedItems.find((p) => p.instanceId === selectedTarget.instanceId);
+    const item = placedItems.find(
+      (p) => p.instanceId === selectedTarget.instanceId
+    );
     const cat = item ? catalogItemsBySku[item.skuId] : null;
     if (!item || !cat) return null;
-    const isFreeProp = item.mountZone !== "pegboard" && item.skuId !== "RND-RSR-120";
+    const isFreeProp =
+      item.mountZone !== "pegboard" && item.skuId !== "RND-RSR-120";
 
     return (
       <div
         data-floating-inspector="instance"
-        onClick={(e) => e.stopPropagation()}
-        className={containerCls}
+        onPointerDown={stopBubble}
+        onClick={stopBubble}
+        className={pillCls}
       >
-        <div className="flex items-center gap-1.5 pr-1.5 border-r border-[#D8D2C7]">
-          <span className="font-semibold text-[#282A27]">{cat.editorialLabel}</span>
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#EAE6DD] text-[#77766F] tabular-nums">
-            {cat.isOwnedPlaceholder ? "Free Decor" : `$${cat.priceUsd}`}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1 tabular-nums">
-          <button
-            type="button"
-            onClick={() => setPlacedItemMount(item.instanceId, { xCm: item.xCm - 5 })}
-            className="cursor-pointer inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[10px] hover:border-[#34483A]"
-            title="Move left 5cm"
-            aria-label="Move item left 5cm"
-          >
-            <ArrowLeft className="w-3 h-3" />
-            <span>5cm</span>
-          </button>
-          <span className="text-[10px] text-[#77766F] w-10 text-center">
-            {item.xCm >= 0 ? `+${item.xCm}` : item.xCm}cm
-          </span>
-          <button
-            type="button"
-            onClick={() => setPlacedItemMount(item.instanceId, { xCm: item.xCm + 5 })}
-            className="cursor-pointer inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[10px] hover:border-[#34483A]"
-            title="Move right 5cm"
-            aria-label="Move item right 5cm"
-          >
-            <span>5cm</span>
-            <ArrowRight className="w-3 h-3" />
-          </button>
-        </div>
+        <span className="font-semibold text-[#282A27] shrink-0">
+          {cat.shortName}
+        </span>
 
         {cat.variants.length > 1 && (
-          <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7]">
-            {cat.variants.map((v) => (
+          <div className="flex items-center gap-2 shrink-0" role="group" aria-label="Item finish">
+            {cat.variants.slice(0, 4).map((v) => (
               <button
                 key={v.id}
                 type="button"
+                data-finish-override={v.id}
                 title={v.enLabel}
                 aria-label={`Set item finish ${v.enLabel}`}
                 onClick={() => updatePlacedItemVariant(item.instanceId, v.id)}
-                className={`cursor-pointer w-4 h-4 rounded-full border border-black/20 ${
+                className={`${orbBaseCls} ${
                   item.variantId === v.id
-                    ? "ring-2 ring-offset-1 ring-offset-[#F6F3EC] ring-[#34483A]"
-                    : "opacity-80 hover:opacity-100"
+                    ? "ring-2 ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A] scale-105"
+                    : "opacity-90 hover:opacity-100"
                 }`}
                 style={{ backgroundColor: v.colorHex }}
               />
@@ -341,46 +287,46 @@ export function FloatingModuleInspector() {
           </div>
         )}
 
-        <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7]">
-          {isFreeProp && (
-            <button
-              type="button"
-              onClick={() => rotatePlacedItem(item.instanceId, 45)}
-              title="Rotate angle 45°"
-              aria-label="Rotate 45 degrees"
-              className="cursor-pointer inline-flex items-center gap-0.5 px-1.5 py-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 hover:border-[#34483A] text-[10px] tabular-nums"
-            >
-              <RotateCw className="w-3 h-3" />
-              <span>45°</span>
-            </button>
-          )}
+        {isFreeProp && (
           <button
             type="button"
-            onClick={() => duplicatePlacedItem(item.instanceId)}
-            title="Duplicate"
-            aria-label="Duplicate item"
-            className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 hover:border-[#34483A]"
+            onClick={() => rotatePlacedItem(item.instanceId, 45)}
+            aria-label="Rotate 45 degrees"
+            className={actionBtnCls}
           >
-            <Copy className="w-3 h-3" />
+            <RotateCw className="w-3.5 h-3.5 shrink-0" />
+            <span>45°</span>
           </button>
-          <button
-            type="button"
-            onClick={() => removePlacedItem(item.instanceId)}
-            title="Delete"
-            aria-label="Delete item"
-            className="cursor-pointer p-1 rounded-[5px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#9B2C20]"
-          >
-            <Trash2 className="w-3 h-3" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedTarget(null)}
-            aria-label="Done editing"
-            className="cursor-pointer p-1 text-[#77766F] hover:text-[#282A27]"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => duplicatePlacedItem(item.instanceId)}
+          aria-label="Duplicate item"
+          className={actionBtnCls}
+        >
+          <Copy className="w-3.5 h-3.5 shrink-0" />
+          <span>Duplicate</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => removePlacedItem(item.instanceId)}
+          aria-label="Delete item"
+          className={dangerBtnCls}
+        >
+          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Delete</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedTarget(null)}
+          aria-label="Done editing"
+          className={closeBtnCls}
+        >
+          <X className="w-4 h-4" />
+        </button>
       </div>
     );
   }
@@ -389,73 +335,85 @@ export function FloatingModuleInspector() {
   return (
     <div
       data-floating-inspector="desk"
-      onClick={(e) => e.stopPropagation()}
-      className={containerCls}
+      onPointerDown={stopBubble}
+      onClick={stopBubble}
+      className={pillCls}
     >
-      <span className="font-semibold text-[#282A27] pr-1.5 border-r border-[#D8D2C7] whitespace-nowrap">
-        {hasDesk ? `${deskLength}cm Desk` : "Wall-Only"}
+      <span className="font-semibold text-[#282A27] shrink-0">
+        {hasDesk ? `${deskLength}cm Desk` : "Desk"}
       </span>
-      <div className="flex items-center gap-1 tabular-nums shrink-0">
-        {([120, 160, 180, 210, 220] as DeskSpanCm[]).map((w) => (
+
+      <div className="hidden md:flex items-center gap-1 shrink-0 tabular-nums" role="group" aria-label="Desk width">
+        {([120, 160, 180, 220] as DeskSpanCm[]).map((w) => (
           <button
             key={w}
             type="button"
             onClick={() => setDeskLength(w)}
-            className={`cursor-pointer px-1.5 py-0.5 rounded-[5px] text-[10px] border whitespace-nowrap ${
+            className={`cursor-pointer h-6 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
               deskLength === w
-                ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
-                : "bg-[#EAE6DD]/60 text-[#282A27] border-[#D8D2C7]"
+                ? "bg-[#34483A] text-[#F6F3EC]"
+                : "bg-[#EAE6DD]/80 text-[#77766F] hover:text-[#282A27]"
             }`}
           >
             {w}
           </button>
         ))}
       </div>
-      <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7] shrink-0">
-        {MODULE_FINISH_SWATCHES.slice(0, 3).map((sw) => (
-          <button
-            key={sw.id}
-            type="button"
-            title={sw.label}
-            aria-label={`Desk finish ${sw.label}`}
-            onClick={() => setDeskTopVariant(sw.id as WoodFinishId)}
-            className={`cursor-pointer w-3.5 h-3.5 rounded-full border border-black/20 ${
-              deskTopVariantId === sw.id ? "ring-2 ring-[#34483A]" : "opacity-80"
-            }`}
-            style={{ backgroundColor: sw.hex }}
-          />
-        ))}
-        {MODULE_FINISH_SWATCHES.slice(3, 5).map((sw) => (
-          <button
-            key={sw.id}
-            type="button"
-            title={sw.label}
-            aria-label={`Frame finish ${sw.label}`}
-            onClick={() => setDeskFrameVariant(sw.id as MetalFinishId)}
-            className={`cursor-pointer w-3.5 h-3.5 rounded-full border border-black/20 ${
-              deskFrameVariantId === sw.id ? "ring-2 ring-[#34483A]" : "opacity-80"
-            }`}
-            style={{ backgroundColor: sw.hex }}
-          />
-        ))}
+
+      <div className="flex items-center gap-2 shrink-0" role="group" aria-label="Desk finish">
+        {selectedTarget.type === "desk_frame"
+          ? MODULE_FINISH_SWATCHES.slice(3, 5).map((sw) => (
+              <button
+                key={sw.id}
+                type="button"
+                data-finish-override={sw.id}
+                title={sw.label}
+                aria-label={`Frame finish ${sw.label}`}
+                onClick={() => setDeskFrameVariant(sw.id as MetalFinishId)}
+                className={`${orbBaseCls} ${
+                  deskFrameVariantId === sw.id
+                    ? "ring-2 ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A] scale-105"
+                    : "opacity-90 hover:opacity-100"
+                }`}
+                style={{ backgroundColor: sw.hex }}
+              />
+            ))
+          : MODULE_FINISH_SWATCHES.slice(0, 3).map((sw) => (
+              <button
+                key={sw.id}
+                type="button"
+                data-finish-override={sw.id}
+                title={sw.label}
+                aria-label={`Desk finish ${sw.label}`}
+                onClick={() => setDeskTopVariant(sw.id as WoodFinishId)}
+                className={`${orbBaseCls} ${
+                  deskTopVariantId === sw.id
+                    ? "ring-2 ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A] scale-105"
+                    : "opacity-90 hover:opacity-100"
+                }`}
+                style={{ backgroundColor: sw.hex }}
+              />
+            ))}
       </div>
-      <div className="flex items-center gap-1 pl-1.5 border-l border-[#D8D2C7] shrink-0">
-        <button
-          type="button"
-          onClick={() => setHasDesk(!hasDesk)}
-          className="cursor-pointer px-2 py-0.5 rounded-[6px] text-[10px] border border-[#D8D2C7] bg-[#EAE6DD]/70 text-[#9B2C20] whitespace-nowrap"
-        >
-          {hasDesk ? "Delete" : "Remove"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setSelectedTarget(null)}
-          aria-label="Done editing"
-          className="cursor-pointer p-1 text-[#77766F] hover:text-[#282A27] shrink-0"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
+
+      <button
+        type="button"
+        onClick={() => setHasDesk(false)}
+        aria-label="Delete desk"
+        className={dangerBtnCls}
+      >
+        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+        <span>Delete</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setSelectedTarget(null)}
+        aria-label="Done editing"
+        className={closeBtnCls}
+      >
+        <X className="w-4 h-4" />
+      </button>
     </div>
   );
 }

@@ -31,11 +31,11 @@ const CAMERA_PRESETS: Record<
   CameraPreset,
   { pos: [number, number, number]; target: [number, number, number] }
 > = {
-  hero: { pos: [0.48, 1.32, 4.38], target: [0, 1.16, -0.05] },
-  front: { pos: [0, 1.28, 4.38], target: [0, 1.16, -0.05] },
-  top: { pos: [0, 4.05, 0.25], target: [0, 0.78, -0.05] },
-  detail: { pos: [0.82, 1.38, 1.48], target: [-0.22, 1.32, -0.22] },
-  wide: { pos: [1.85, 1.58, 4.55], target: [0, 1.12, -0.08] },
+  hero: { pos: [0.44, 1.28, 4.35], target: [0, 1.18, -0.05] },
+  front: { pos: [0, 1.26, 4.35], target: [0, 1.18, -0.05] },
+  top: { pos: [0, 3.85, 0.25], target: [0, 0.78, -0.05] },
+  detail: { pos: [0.78, 1.34, 1.48], target: [-0.22, 1.3, -0.22] },
+  wide: { pos: [1.8, 1.54, 4.55], target: [0, 1.14, -0.08] },
 };
 
 function prefersReducedMotion(): boolean {
@@ -140,7 +140,7 @@ function CameraRig({
         : {
             LEFT: THREE.MOUSE.ROTATE,
             MIDDLE: THREE.MOUSE.DOLLY,
-            RIGHT: THREE.MOUSE.PAN,
+            RIGHT: THREE.MOUSE.ROTATE,
           },
     [orbitTool]
   );
@@ -429,8 +429,11 @@ function CadRulerProjector({
   const showRulers = useDeskStore((s) => s.showRulers);
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
   const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
+  const selectedTarget = useDeskStore((s) => s.selectedTarget);
+  const onboardingOpen = useDeskStore((s) => s.onboardingOpen);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
+  const deskOffsetXCm = useDeskStore((s) => s.deskOffsetXCm);
   const wallBays = useDeskStore((s) => s.wallBays);
   const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const mountMode = useDeskStore((s) => s.mountMode);
@@ -448,14 +451,21 @@ function CadRulerProjector({
         mountMode,
         hasDesk,
         wallWidthCm,
-        ceilingHeightCm
+        ceilingHeightCm,
+        deskOffsetXCm
       ),
-    [deskLength, deskDepthCm, wallBays, pillarHeightCm, mountMode, hasDesk, wallWidthCm, ceilingHeightCm]
+    [deskLength, deskDepthCm, deskOffsetXCm, wallBays, pillarHeightCm, mountMode, hasDesk, wallWidthCm, ceilingHeightCm]
   );
 
   useFrame(() => {
-    const active = showRulers && !posterModalOpen && !bomDrawerOpen;
-    projectBadge(widthLabelRef.current, anchors.widthAnchor, active, camera, size);
+    const active = showRulers && !posterModalOpen && !bomDrawerOpen && !onboardingOpen;
+    projectBadge(
+      widthLabelRef.current,
+      anchors.widthAnchor,
+      active && !selectedTarget,
+      camera,
+      size
+    );
     projectBadge(
       heightLabelRef.current,
       anchors.heightAnchor,
@@ -478,6 +488,7 @@ function DemandInvalidator() {
   const deskPhase = useDeskStore((s) => s.deskPhase);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
+  const deskOffsetXCm = useDeskStore((s) => s.deskOffsetXCm);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
   const deskFrameVariantId = useDeskStore((s) => s.deskFrameVariantId);
   const mountMode = useDeskStore((s) => s.mountMode);
@@ -513,6 +524,7 @@ function DemandInvalidator() {
     deskPhase,
     deskLength,
     deskDepthCm,
+    deskOffsetXCm,
     deskTopVariantId,
     deskFrameVariantId,
     mountMode,
@@ -573,8 +585,11 @@ export function StudioCanvas({
   const showRulers = useDeskStore((s) => s.showRulers);
   const posterModalOpen = useDeskStore((s) => s.posterModalOpen);
   const bomDrawerOpen = useDeskStore((s) => s.bomDrawerOpen);
+  const selectedTarget = useDeskStore((s) => s.selectedTarget);
+  const onboardingOpen = useDeskStore((s) => s.onboardingOpen);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
+  const deskOffsetXCm = useDeskStore((s) => s.deskOffsetXCm);
   const wallBays = useDeskStore((s) => s.wallBays);
   const pillarHeightCm = useDeskStore((s) => s.pillarHeightCm);
   const mountMode = useDeskStore((s) => s.mountMode);
@@ -600,11 +615,13 @@ export function StudioCanvas({
         mountMode,
         hasDesk,
         wallWidthCm,
-        ceilingHeightCm
+        ceilingHeightCm,
+        deskOffsetXCm
       ),
-    [deskLength, deskDepthCm, wallBays, pillarHeightCm, mountMode, hasDesk, wallWidthCm, ceilingHeightCm]
+    [deskLength, deskDepthCm, deskOffsetXCm, wallBays, pillarHeightCm, mountMode, hasDesk, wallWidthCm, ceilingHeightCm]
   );
-  const rulersVisible = showRulers && !posterModalOpen && !bomDrawerOpen;
+  const rulersVisible =
+    showRulers && !posterModalOpen && !bomDrawerOpen && !onboardingOpen && !selectedTarget;
 
   return (
     <div className="relative w-full h-full">
@@ -629,7 +646,10 @@ export function StudioCanvas({
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 1.08,
           }}
-          onCreated={({ invalidate }) => {
+          onCreated={({ invalidate, raycaster }) => {
+            if (raycaster.params.Line) {
+              raycaster.params.Line.threshold = 0.02;
+            }
             invalidate();
             onReady?.();
           }}

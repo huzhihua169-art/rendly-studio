@@ -10,7 +10,9 @@ export function SnapGuides3D() {
   const dragSession = useDeskStore((s) => s.dragSession);
   const wallBays = useDeskStore((s) => s.wallBays);
   const wallWidthCm = useDeskStore((s) => s.wallWidthCm);
+  const wallModules = useDeskStore((s) => s.wallModules);
   const deskLength = useDeskStore((s) => s.deskLength);
+  const deskOffsetXCm = useDeskStore((s) => s.deskOffsetXCm);
   const hasDesk = useDeskStore((s) => s.hasDesk);
 
   const bounds = useMemo(() => computeBayBoundsCm(wallBays), [wallBays]);
@@ -34,7 +36,7 @@ export function SnapGuides3D() {
 
   return (
     <group userData={{ ignoreRaycastDrag: true }}>
-      {/* Desktop 5cm alignment grid during desktop prop drag */}
+      {/* Desktop 5cm alignment grid during desktop prop or desk drag */}
       {hasDesk &&
         dragSession.targetKind === "placed_item" &&
         dragSession.mountZone === "desktop" && (
@@ -45,8 +47,60 @@ export function SnapGuides3D() {
               "#71816E",
               "#CFC8BA",
             ]}
-            position={[0, DESK_HEIGHT_M + 0.003, DESK_Z_M]}
+            position={[deskOffsetXCm / 100, DESK_HEIGHT_M + 0.003, DESK_Z_M]}
           />
+        )}
+
+      {/* Subtle landing pad highlight on target shelf / cabinet top */}
+      {dragSession.targetKind === "placed_item" &&
+        dragSession.mountZone === "shelf" &&
+        dragSession.hostWallModuleId && (() => {
+          const hostMod = wallModules.find((m) => m.id === dragSession.hostWallModuleId);
+          const hostBay = hostMod ? bounds.bays[hostMod.bayIndex] : null;
+          if (!hostMod || !hostBay) return null;
+          const depthM = hostMod.type === "drawer_cabinet" ? 0.31 : 0.29;
+          return (
+            <mesh
+              position={[
+                hostBay.centerCm / 100,
+                (dragSession.snappedYCm ?? hostMod.yCm) / 100 + 0.003,
+                BACK_WALL_Z_M + 0.022 + depthM / 2,
+              ]}
+              rotation={[-Math.PI / 2, 0, 0]}
+              raycast={() => null}
+            >
+              <planeGeometry args={[Math.max(0.2, hostBay.widthCm / 100 - 0.03), depthM]} />
+              <meshBasicMaterial
+                color={guideColor}
+                transparent
+                opacity={0.22}
+                depthWrite={false}
+              />
+            </mesh>
+          );
+        })()}
+
+      {/* Floor subtle placement halo when dropping a prop on Y=0 */}
+      {dragSession.targetKind === "placed_item" &&
+        dragSession.mountZone === "floor" &&
+        dragSession.snappedYCm === 0 && (
+          <mesh
+            position={[
+              dragSession.snappedXCm / 100,
+              0.011,
+              DESK_Z_M + dragSession.snappedZCm / 100,
+            ]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            raycast={() => null}
+          >
+            <ringGeometry args={[0.12, 0.16, 28]} />
+            <meshBasicMaterial
+              color={guideColor}
+              transparent
+              opacity={0.65}
+              depthWrite={false}
+            />
+          </mesh>
         )}
 
       {/* Target Section Left/Right Pillar Slot Markers + 5cm Hole Socket Dots */}

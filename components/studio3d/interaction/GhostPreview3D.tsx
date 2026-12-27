@@ -25,7 +25,7 @@ function GhostEdges({
   useEffect(() => () => geo.dispose(), [geo]);
 
   return (
-    <lineSegments geometry={geo}>
+    <lineSegments geometry={geo} raycast={() => null}>
       <lineBasicMaterial color={color} transparent opacity={0.92} />
     </lineSegments>
   );
@@ -85,7 +85,7 @@ export function GhostPreview3D() {
       ];
     }
   } else if (dragSession.targetKind === "desk") {
-    pos = [0, hM / 2, DESK_Z_M];
+    pos = [dragSession.snappedXCm / 100, hM / 2, DESK_Z_M];
   }
 
   const pillarSpan = getPillarVerticalSpanCm({
@@ -101,7 +101,7 @@ export function GhostPreview3D() {
     <group userData={{ ignoreRaycastDrag: true }}>
       {/* Main Ghost Module / Prop / Obstacle Preview */}
       <group position={pos}>
-        <mesh>
+        <mesh raycast={() => null}>
           <boxGeometry
             args={[
               Math.max(0.01, wM - 0.006),

@@ -128,9 +128,11 @@ interface DeskGameStoreState {
   hasDesk: boolean;
   deskLength: DeskSpanCm;
   deskDepthCm: number;
+  deskOffsetXCm: number;
   deskTopVariantId: WoodFinishId;
   deskFrameVariantId: MetalFinishId;
   deskPhase: BuyPhase;
+  onboardingOpen: boolean;
 
   mountMode: MountMode;
   pillarHeightCm: PillarHeightCm;
@@ -196,8 +198,15 @@ interface DeskGameStoreState {
   setWallWidthCm: (widthCm: number) => void;
   setCeilingHeightCm: (heightCm: number) => void;
   setHasDesk: (hasDesk: boolean) => void;
+  setDeskOffsetXCm: (offsetCm: number) => void;
   setDeskPhase: (phase: BuyPhase) => void;
   applyRoomSetup: (setupId: RoomSetupId) => void;
+  applyOnboardingChoice: (
+    setupId: RoomSetupId,
+    wallWidthCm: number,
+    woodFinish: WoodFinishId
+  ) => void;
+  setOnboardingOpen: (open: boolean) => void;
 
   // Desk & base actions
   setDeskLength: (length: DeskSpanCm) => void;
@@ -336,6 +345,7 @@ function buildInitialSetupState(setupId: RoomSetupId = "gaming_work") {
     hasDesk: setup.hasDesk,
     deskLength: setup.deskLength,
     deskDepthCm: setup.deskDepthCm,
+    deskOffsetXCm: setup.deskOffsetXCm ?? 0,
     deskTopVariantId: setup.deskTopVariantId,
     deskFrameVariantId: setup.deskFrameVariantId,
     deskPhase: "phase_1" as BuyPhase,
@@ -553,6 +563,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
       leadEmail: "",
 
       ...DEFAULT_SETUP,
+      onboardingOpen: false,
 
       nextZIndex: 60,
       selectedTarget: null,
@@ -695,8 +706,22 @@ export const useDeskStore = create<DeskGameStoreState>()(
           return false;
         }
 
-        // 1. Desk enablement from library drag
+        // 1. Desk enablement or horizontal sliding on Y=0
         if (session.targetKind === "desk") {
+          if (session.mode === "dragging_existing") {
+            const nextOffX = session.snappedXCm;
+            playSnapSound("place");
+            set({
+              ...withHistory(state, "move:desk"),
+              deskOffsetXCm: nextOffX,
+              selectedTarget: { type: "desk_top" },
+              dragSession: null,
+              pendingDragPlacement: null,
+              lastPlacedTarget: { id: "desk_top", at: Date.now() },
+              statusToast: `Moved desk (${nextOffX >= 0 ? `+${nextOffX}` : nextOffX}cm)`,
+            });
+            return true;
+          }
           const cat = catalogItemsBySku[session.sourceSkuId];
           const nextLength =
             cat?.category === "desk_top"
@@ -715,6 +740,13 @@ export const useDeskStore = create<DeskGameStoreState>()(
             ...withHistory(state),
             hasDesk: true,
             deskLength: nextLength,
+            deskOffsetXCm: Math.max(
+              -Math.max(0, (Math.max(state.wallWidthCm, nextLength) - nextLength) / 2),
+              Math.min(
+                Math.max(0, (Math.max(state.wallWidthCm, nextLength) - nextLength) / 2),
+                session.snappedXCm
+              )
+            ),
             wallWidthCm: Math.max(state.wallWidthCm, nextLength),
             selectedTarget: { type: "desk_top" },
             dragSession: null,
@@ -937,7 +969,8 @@ export const useDeskStore = create<DeskGameStoreState>()(
                     mountZone:
                       session.mountZone ?? it.mountZone ?? "desktop",
                     wallModuleId:
-                      (session.mountZone ?? it.mountZone) === "desktop"
+                      (session.mountZone ?? it.mountZone) === "desktop" ||
+                      (session.mountZone ?? it.mountZone) === "floor"
                         ? undefined
                         : (session.hostWallModuleId ?? it.wallModuleId),
                     snappedTarget: session.targetLabel,
@@ -1040,9 +1073,14 @@ export const useDeskStore = create<DeskGameStoreState>()(
               xCm: Math.max(-maxX, Math.min(maxX, snap5Cm(o.xCm))),
             };
           });
+          const maxDeskOff = Math.max(0, (clamped - state.deskLength) / 2);
           return {
             ...withHistory(state, "slider:wallWidth"),
             wallWidthCm: clamped,
+            deskOffsetXCm: Math.max(
+              -maxDeskOff,
+              Math.min(maxDeskOff, snap5Cm(state.deskOffsetXCm))
+            ),
             obstacles: adjustedObstacles,
             statusToast:
               trackSpanCm > 0 && widthCm < trackSpanCm
@@ -1126,6 +1164,88 @@ export const useDeskStore = create<DeskGameStoreState>()(
           };
         }),
 
+      setDeskOffsetXCm: (offsetCm) =>
+        set((state) => {
+          const maxOff = Math.max(0, (state.wallWidthCm - state.deskLength) / 2);
+          const clamped = Math.max(-maxOff, Math.min(maxOff, snap5Cm(offsetCm)));
+          return {
+            ...withHistory(state, "move:desk"),
+            deskOffsetXCm: clamped,
+          };
+        }),
+
+      setOnboardingOpen: (open) => set({ onboardingOpen: open }),
+
+      applyOnboardingChoice: (setupId, targetWallWidthCm, woodFinish) => {
+        const next = buildInitialSetupState(setupId);
+        const setupDef =
+          ROOM_SETUPS.find((s) => s.id === setupId) ?? ROOM_SETUPS[0];
+        const safeWallWidth = clampWallWidthCm(targetWallWidthCm);
+
+        // Gracefully fit bays within user's chosen room wall width (zero overflow/collisions)
+        const fittedBays: WallBaySpec[] = [];
+        let accW = 0;
+        for (const b of next.wallBays) {
+          if (accW + b.widthCm <= safeWallWidth) {
+            fittedBays.push({ ...b });
+            accW += b.widthCm;
+          } else if (accW + 60 <= safeWallWidth && fittedBays.length === 0) {
+            fittedBays.push({ widthCm: 60 });
+            accW += 60;
+          }
+        }
+        const fittedModules = next.wallModules
+          .filter((m) => m.bayIndex < fittedBays.length)
+          .filter((m) => !(needs80cmSection(m.type) && fittedBays[m.bayIndex]?.widthCm < 80))
+          .map((m) => ({
+            ...m,
+            finishId: m.type === "pegboard" ? m.finishId : woodFinish,
+          }));
+        const keptModIds = new Set(fittedModules.map((m) => m.id));
+        const fittedItems = next.placedItems
+          .filter(
+            (p) =>
+              p.mountZone !== "shelf" ||
+              !p.wallModuleId ||
+              keptModIds.has(p.wallModuleId)
+          )
+          .map((p) =>
+            p.skuId === "RND-RSR-120" ? { ...p, variantId: woodFinish } : p
+          );
+
+        const nextDeskLen: DeskSpanCm =
+          next.deskLength <= safeWallWidth
+            ? next.deskLength
+            : safeWallWidth >= 160
+              ? 160
+              : 120;
+
+        playSnapSound("place");
+        set({
+          ...next,
+          wallWidthCm: safeWallWidth,
+          deskLength: nextDeskLen,
+          deskOffsetXCm: 0,
+          deskTopVariantId: woodFinish,
+          wallBays: fittedBays,
+          wallModules: fittedModules,
+          placedItems: fittedItems,
+          activeCreatorPresetId: setupDef.id,
+          studioMode: "build",
+          selectedTarget: null,
+          activeBayIndex: 0,
+          explodedView: false,
+          dragPreview: null,
+          dragSession: null,
+          pendingDragPlacement: null,
+          cameraPreset: "hero",
+          onboardingOpen: false,
+          past: [],
+          future: [],
+          statusToast: `Ready · ${setupDef.name}`,
+        });
+      },
+
       setDeskPhase: (phase) => {
         playSnapSound("snap");
         set((state) => ({
@@ -1175,6 +1295,8 @@ export const useDeskStore = create<DeskGameStoreState>()(
                   : m
               )
             : state.wallModules;
+          const nextWallW = Math.max(state.wallWidthCm, length);
+          const maxOff = Math.max(0, (nextWallW - length) / 2);
           return {
             ...withHistory(state),
             deskLength: length,
@@ -1189,7 +1311,8 @@ export const useDeskStore = create<DeskGameStoreState>()(
                   state.wallModules
                 )
               : state.placedItems,
-            wallWidthCm: Math.max(state.wallWidthCm, length),
+            deskOffsetXCm: Math.max(-maxOff, Math.min(maxOff, snap5Cm(state.deskOffsetXCm))),
+            wallWidthCm: nextWallW,
             statusToast: `Desk width set to ${length}cm`,
           };
         });
@@ -1276,6 +1399,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             ceilingHeightCm: state.ceilingHeightCm,
             hasDesk: state.hasDesk,
             deskLength: state.deskLength,
+            deskOffsetXCm: state.deskOffsetXCm,
           });
           const baseMsgs = new Set(baseCol.messages);
           const nextCol = detectRoomCollisions({
@@ -1287,6 +1411,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             ceilingHeightCm: state.ceilingHeightCm,
             hasDesk: state.hasDesk,
             deskLength: state.deskLength,
+            deskOffsetXCm: state.deskOffsetXCm,
           });
           const newMsgs = nextCol.messages.filter((m) => !baseMsgs.has(m));
           if (newMsgs.length > 0) {
@@ -1416,6 +1541,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
           ceilingHeightCm: state.ceilingHeightCm,
           hasDesk: state.hasDesk,
           deskLength: state.deskLength,
+          deskOffsetXCm: state.deskOffsetXCm,
         });
         const baseMsgs = new Set(baseCol.messages);
 
@@ -1503,6 +1629,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             ceilingHeightCm: state.ceilingHeightCm,
             hasDesk: state.hasDesk,
             deskLength: state.deskLength,
+            deskOffsetXCm: state.deskOffsetXCm,
           });
           // Reject plans that introduce new structural/upright collisions (module's own Y checked below)
           const newStructuralMsgs = nextCol.messages.filter(
@@ -1597,6 +1724,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             ceilingHeightCm: state.ceilingHeightCm,
             hasDesk: state.hasDesk,
             deskLength: state.deskLength,
+            deskOffsetXCm: state.deskOffsetXCm,
           });
           playSnapSound(collision.collidingModuleIds.includes(moduleId) ? "warn" : "snap");
           return {
@@ -1642,6 +1770,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             ceilingHeightCm: state.ceilingHeightCm,
             hasDesk: state.hasDesk,
             deskLength: state.deskLength,
+            deskOffsetXCm: state.deskOffsetXCm,
           });
           playSnapSound(collision.collidingModuleIds.includes(moduleId) ? "warn" : "snap");
           return {
@@ -1761,6 +1890,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
           ceilingHeightCm: state.ceilingHeightCm,
           hasDesk: state.hasDesk,
           deskLength: state.deskLength,
+          deskOffsetXCm: state.deskOffsetXCm,
         });
         const baseMsgs = new Set(baseCol.messages);
         const nextCol = detectRoomCollisions({
@@ -1772,6 +1902,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
           ceilingHeightCm: state.ceilingHeightCm,
           hasDesk: state.hasDesk,
           deskLength: state.deskLength,
+          deskOffsetXCm: state.deskOffsetXCm,
         });
         const newMsgs = nextCol.messages.filter((m) => !baseMsgs.has(m));
         if (newMsgs.length > 0) {
@@ -2034,6 +2165,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
           ceilingHeightCm: state.ceilingHeightCm,
           hasDesk: state.hasDesk,
           deskLength: state.deskLength,
+          deskOffsetXCm: state.deskOffsetXCm,
         });
         playSnapSound(collision.collidingObstacleIds.includes(id) ? "warn" : "place");
         set({
@@ -2090,6 +2222,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             ceilingHeightCm: state.ceilingHeightCm,
             hasDesk: state.hasDesk,
             deskLength: state.deskLength,
+            deskOffsetXCm: state.deskOffsetXCm,
           });
           playSnapSound(collision.collidingObstacleIds.includes(id) ? "warn" : "snap");
           return {
@@ -2172,7 +2305,10 @@ export const useDeskStore = create<DeskGameStoreState>()(
           selectedTarget: { type: "instance", instanceId },
           lastDroppedInstanceId: instanceId,
           lastPlacedTarget: { id: instanceId, at: Date.now() },
-          statusToast: snapped.snappedTarget ?? `Placed ${item.shortName}`,
+          statusToast:
+            extra?.snappedTarget ??
+            snapped.snappedTarget ??
+            `Placed ${item.shortName}`,
         });
         return instanceId;
       },
@@ -2264,11 +2400,12 @@ export const useDeskStore = create<DeskGameStoreState>()(
         }
 
         if (!state.hasDesk && !isPegAcc && shelfHosts.length === 0) {
-          playSnapSound("warn");
-          set({
-            statusToast: "Add a Shelf or enable Desk first to place this prop",
+          const xOff = snap5Cm(((state.placedItems.length % 5) - 2) * 35);
+          return get().addPlacedItemAt(skuId, 50, 78, xOff, 28, {
+            yCm: 0,
+            mountZone: "floor",
+            snappedTarget: `Placed ${item.shortName} on floor`,
           });
-          return null;
         }
 
         if (isPegAcc) {
@@ -2503,6 +2640,58 @@ export const useDeskStore = create<DeskGameStoreState>()(
           return;
         }
 
+        if (zone === "floor") {
+          for (let off = 25; off <= state.wallWidthCm; off += 15) {
+            for (const sign of [1, -1]) {
+              const cx = snap5Cm(
+                Math.max(
+                  -state.wallWidthCm / 2 + wCm / 2,
+                  Math.min(state.wallWidthCm / 2 - wCm / 2, src.xCm + sign * off)
+                )
+              );
+              const ov = checkSurfacePropOverlapCm({
+                candidateXCm: cx,
+                candidateZCm: src.zCm,
+                candidateWidthCm: wCm,
+                candidateDepthCm: dCm,
+                candidateSkuId: src.skuId,
+                mountZone: "floor",
+                placedItems: state.placedItems,
+              });
+              if (ov.overlaps) continue;
+              const copyId = makeInstanceId(src.skuId);
+              const nextZ = state.nextZIndex + 1;
+              playSnapSound("place");
+              set({
+                ...withHistory(state),
+                placedItems: [
+                  ...state.placedItems,
+                  {
+                    ...src,
+                    instanceId: copyId,
+                    xCm: cx,
+                    zCm: src.zCm,
+                    yCm: 0,
+                    mountZone: "floor",
+                    wallModuleId: undefined,
+                    zIndex: nextZ,
+                    snappedTarget: "Duplicated on floor",
+                  },
+                ],
+                nextZIndex: nextZ,
+                selectedTarget: { type: "instance", instanceId: copyId },
+                lastDroppedInstanceId: copyId,
+                lastPlacedTarget: { id: copyId, at: Date.now() },
+                statusToast: "Duplicated item on floor",
+              });
+              return;
+            }
+          }
+          playSnapSound("warn");
+          set({ statusToast: "No free floor spot nearby" });
+          return;
+        }
+
         const hostMod =
           zone === "shelf" && src.wallModuleId
             ? state.wallModules.find((m) => m.id === src.wallModuleId)
@@ -2618,6 +2807,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             hasDesk: true,
             deskLength: opt.deskLength,
             deskDepthCm: 76,
+            deskOffsetXCm: 0,
             wallWidthCm: Math.max(state.wallWidthCm, opt.deskLength),
             deskTopVariantId: opt.woodFinish,
             deskFrameVariantId: opt.metalFinish,
@@ -2665,6 +2855,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             hasDesk: s.hasDesk,
             deskLength: s.deskLength,
             deskDepthCm: s.deskDepthCm,
+            deskOffsetXCm: s.deskOffsetXCm,
             deskTopVariantId: s.deskTopVariantId,
             deskFrameVariantId: s.deskFrameVariantId,
             deskPhase: s.deskPhase,
@@ -2701,6 +2892,8 @@ export const useDeskStore = create<DeskGameStoreState>()(
             deskLength: parsed.deskLength,
             deskDepthCm:
               typeof parsed.deskDepthCm === "number" ? parsed.deskDepthCm : 76,
+            deskOffsetXCm:
+              typeof parsed.deskOffsetXCm === "number" ? snap5Cm(parsed.deskOffsetXCm) : 0,
             deskTopVariantId: parsed.deskTopVariantId ?? "walnut",
             deskFrameVariantId: parsed.deskFrameVariantId ?? "matte_black",
             deskPhase: parsed.deskPhase ?? "phase_1",
@@ -2734,6 +2927,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
           hd: s.hasDesk,
           dl: s.deskLength,
           dd: s.deskDepthCm,
+          ...(s.deskOffsetXCm ? { dx: s.deskOffsetXCm } : {}),
           dt: s.deskTopVariantId,
           df: s.deskFrameVariantId,
           dp: s.deskPhase,
@@ -2788,6 +2982,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
           hasDesk: typeof parsed.hd === "boolean" ? parsed.hd : true,
           deskLength: parsed.dl ?? 180,
           deskDepthCm: parsed.dd ?? 76,
+          deskOffsetXCm: typeof parsed.dx === "number" ? snap5Cm(parsed.dx) : 0,
           deskTopVariantId: parsed.dt ?? "walnut",
           deskFrameVariantId: parsed.df ?? "matte_black",
           deskPhase: parsed.dp ?? "phase_1",
@@ -2869,6 +3064,15 @@ export const useDeskStore = create<DeskGameStoreState>()(
     }),
     {
       name: "rendly-studio-config-v3",
+      version: 4,
+      migrate: (persisted: unknown) => {
+        const st = (persisted as Record<string, unknown>) ?? {};
+        return {
+          ...st,
+          deskOffsetXCm:
+            typeof st.deskOffsetXCm === "number" ? st.deskOffsetXCm : 0,
+        };
+      },
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (state) => {
         if (state) {
@@ -2888,6 +3092,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
         hasDesk: state.hasDesk,
         deskLength: state.deskLength,
         deskDepthCm: state.deskDepthCm,
+        deskOffsetXCm: state.deskOffsetXCm,
         deskTopVariantId: state.deskTopVariantId,
         deskFrameVariantId: state.deskFrameVariantId,
         deskPhase: state.deskPhase,

@@ -24,6 +24,7 @@ export interface StructuralSnapshot {
   hasDesk: boolean;
   deskLength: DeskSpanCm;
   deskDepthCm: number;
+  deskOffsetXCm: number;
   deskTopVariantId: WoodFinishId;
   deskFrameVariantId: MetalFinishId;
   deskPhase: BuyPhase;
@@ -46,6 +47,7 @@ export function captureStructuralSnapshot(
     hasDesk: s.hasDesk,
     deskLength: s.deskLength,
     deskDepthCm: s.deskDepthCm,
+    deskOffsetXCm: s.deskOffsetXCm,
     deskTopVariantId: s.deskTopVariantId,
     deskFrameVariantId: s.deskFrameVariantId,
     deskPhase: s.deskPhase,

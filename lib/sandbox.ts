@@ -145,7 +145,9 @@ export function getPillarVerticalSpanCm(params: {
  * Used consistently for props resting on shelves/drawers.
  */
 export function getHostSurfaceYCm(mod: WallModule): number {
-  return mod.type === "drawer_cabinet" ? mod.yCm + 12 : mod.yCm + 1.2;
+  if (mod.type === "drawer_cabinet") return mod.yCm + 12;
+  if (mod.type === "glass_cabinet") return mod.yCm + 16;
+  return mod.yCm + 1.2;
 }
 
 export function getWallModuleBoxCm(
@@ -189,7 +191,9 @@ export function detectRoomCollisions(params: {
   ceilingHeightCm: number;
   hasDesk: boolean;
   deskLength: DeskSpanCm;
+  deskOffsetXCm?: number;
 }): CollisionReport {
+  const deskOffsetXCm = params.deskOffsetXCm ?? 0;
   const collidingObstacleIds = new Set<string>();
   const collidingModuleIds = new Set<string>();
   const messages: string[] = [];
@@ -259,8 +263,8 @@ export function detectRoomCollisions(params: {
       if (
         params.hasDesk &&
         rectsOverlap(obsBox, {
-          left: -params.deskLength / 2,
-          right: params.deskLength / 2,
+          left: deskOffsetXCm - params.deskLength / 2,
+          right: deskOffsetXCm + params.deskLength / 2,
           bottom: 0,
           top: 76,
         })
@@ -293,6 +297,7 @@ export interface RoomSetupDefinition {
   hasDesk: boolean;
   deskLength: DeskSpanCm;
   deskDepthCm: number;
+  deskOffsetXCm?: number;
   deskTopVariantId: WoodFinishId;
   deskFrameVariantId: MetalFinishId;
   mountMode: MountMode;
@@ -443,6 +448,7 @@ export interface SerializedSandboxPayload {
   hd: boolean;
   dl: DeskSpanCm;
   dd: number;
+  dx?: number;
   dt: WoodFinishId;
   df: MetalFinishId;
   dp?: BuyPhase;

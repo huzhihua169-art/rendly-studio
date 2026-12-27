@@ -49,6 +49,7 @@ export function Elevation2DView() {
   const deskPhase = useDeskStore((s) => s.deskPhase);
   const deskLength = useDeskStore((s) => s.deskLength);
   const deskDepthCm = useDeskStore((s) => s.deskDepthCm);
+  const deskOffsetXCm = useDeskStore((s) => s.deskOffsetXCm);
   const deskTopVariantId = useDeskStore((s) => s.deskTopVariantId);
   const deskFrameVariantId = useDeskStore((s) => s.deskFrameVariantId);
   const wallBays = useDeskStore((s) => s.wallBays);
@@ -80,8 +81,9 @@ export function Elevation2DView() {
         ceilingHeightCm,
         hasDesk,
         deskLength,
+        deskOffsetXCm,
       }),
-    [obstacles, wallBays, wallModules, pillarHeightCm, mountMode, ceilingHeightCm, hasDesk, deskLength]
+    [obstacles, wallBays, wallModules, pillarHeightCm, mountMode, ceilingHeightCm, hasDesk, deskLength, deskOffsetXCm]
   );
 
   const woodFill = FINISH_HEX[deskTopVariantId] ?? "#805536";
@@ -100,7 +102,7 @@ export function Elevation2DView() {
 
   const deskTopY = floorY - 75 * pxPerCm;
   const deskPxW = deskLength * pxPerCm;
-  const deskLeft = centerX - deskPxW / 2;
+  const deskLeft = centerX + deskOffsetXCm * pxPerCm - deskPxW / 2;
   const deskIsGhost = deskPhase === "phase_2";
 
   const { totalWidthCm, bays } = useMemo(
@@ -187,9 +189,7 @@ export function Elevation2DView() {
   return (
     <div
       onClick={() => setSelectedTarget(null)}
-      className={`w-full h-full flex flex-col items-center justify-center bg-[#EAE6DD] px-3 sm:px-6 pb-4 overflow-y-auto transition-[padding] duration-150 ${
-        selectedTarget ? "pt-16 sm:pt-18" : "pt-11 sm:pt-12"
-      }`}
+      className="w-full h-full flex flex-col items-center justify-center bg-[#EAE6DD] px-3 sm:px-6 pt-20 pb-40 overflow-y-auto"
     >
       <div className="w-full max-w-[780px] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] p-4 sm:p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8D2C7] pb-2.5 mb-2.5">
@@ -598,7 +598,7 @@ export function Elevation2DView() {
                 strokeWidth="1.1"
               />
               <text
-                x={centerX}
+                x={centerX + deskOffsetXCm * pxPerCm}
                 y={floorY + 32}
                 textAnchor="middle"
                 fill="#34483A"
@@ -611,27 +611,35 @@ export function Elevation2DView() {
             </g>
           )}
 
-          {/* Placed Gear & Free Life Props (on Desk OR Wall Shelf) */}
+          {/* Placed Gear & Free Life Props (on Desk, Wall Shelf, Pegboard, or Floor) */}
           {placedItems.map((item) => {
-            if (!hasDesk && item.mountZone !== "shelf" && item.mountZone !== "pegboard") {
+            const isFloor = item.mountZone === "floor";
+            if (!hasDesk && item.mountZone !== "shelf" && item.mountZone !== "pegboard" && !isFloor) {
               return null;
             }
             const hostShelf = item.wallModuleId
               ? wallModules.find((m) => m.id === item.wallModuleId)
               : null;
             const surfaceY =
-              item.mountZone === "shelf"
-                ? floorY -
-                  ((hostShelf
-                    ? hostShelf.type === "drawer_cabinet"
-                      ? hostShelf.yCm + 12
-                      : hostShelf.yCm + 2
-                    : item.yCm ?? 145) *
-                    pxPerCm)
-                : item.mountZone === "pegboard"
-                  ? floorY - (item.yCm ?? 145) * pxPerCm
-                  : deskTopY;
-            const cx = centerX + item.xCm * pxPerCm;
+              isFloor
+                ? floorY
+                : item.mountZone === "shelf"
+                  ? floorY -
+                    ((hostShelf
+                      ? hostShelf.type === "drawer_cabinet"
+                        ? hostShelf.yCm + 12
+                        : hostShelf.type === "glass_cabinet"
+                          ? hostShelf.yCm + 16
+                          : hostShelf.yCm + 2
+                      : item.yCm ?? 145) *
+                      pxPerCm)
+                  : item.mountZone === "pegboard"
+                    ? floorY - (item.yCm ?? 145) * pxPerCm
+                    : deskTopY;
+            const cx =
+              item.mountZone === "shelf" || item.mountZone === "pegboard" || isFloor
+                ? centerX + item.xCm * pxPerCm
+                : centerX + (deskOffsetXCm + item.xCm) * pxPerCm;
             const isSel =
               selectedTarget?.type === "instance" &&
               selectedTarget.instanceId === item.instanceId;

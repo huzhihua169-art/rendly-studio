@@ -14,7 +14,7 @@ import {
 import { useDeskStore } from "@/store/useDeskStore";
 
 export interface DraggableTargetMeta {
-  kind: "wall_module" | "obstacle" | "placed_item" | "pegboard_accessory";
+  kind: "wall_module" | "obstacle" | "placed_item" | "pegboard_accessory" | "desk";
   id: string;
   skuId: string;
 }
@@ -56,6 +56,7 @@ function getSnapStateSnapshot(): SnapEngineInputState {
     hasDesk: s.hasDesk,
     deskLength: s.deskLength,
     deskDepthCm: s.deskDepthCm,
+    deskOffsetXCm: s.deskOffsetXCm,
     mountMode: s.mountMode,
     pillarHeightCm: s.pillarHeightCm,
     wallBays: s.wallBays,
@@ -84,7 +85,8 @@ export function BuildingController3D({
     clientY: number,
     mode: "placing_new" | "dragging_existing",
     sourceSkuId: string,
-    draggingTargetId?: string
+    draggingTargetId?: string,
+    grabOffsetXCm?: number
   ): { session: DragSession3D | null; insideStage: boolean } => {
     const rect = gl.domElement.getBoundingClientRect();
     const insideStage =
@@ -112,6 +114,7 @@ export function BuildingController3D({
         mode,
         sourceSkuId,
         draggingTargetId,
+        grabOffsetXCm,
         state: getSnapStateSnapshot(),
       }),
       insideStage: true,
@@ -180,6 +183,7 @@ export function BuildingController3D({
     let activeMeta: DraggableTargetMeta | null = null;
     let startX = 0;
     let startY = 0;
+    let grabOffsetXCm = 0;
     let hasMovedBeyondThreshold = false;
     let lastOutsideStage = false;
     let lastExistingSlotKey = "";
@@ -243,7 +247,8 @@ export function BuildingController3D({
         ev.clientY,
         "dragging_existing",
         activeMeta.skuId,
-        activeMeta.id
+        activeMeta.id,
+        grabOffsetXCm
       );
       lastOutsideStage = !insideStage;
 
@@ -301,9 +306,21 @@ export function BuildingController3D({
       if (
         storeState.bomDrawerOpen ||
         storeState.posterModalOpen ||
+        storeState.onboardingOpen ||
         storeState.viewDimension !== "3d"
       ) {
         return;
+      }
+
+      // Clean up any stale prior drag session safely (prevents stuck pointer locks)
+      if (activeMeta) {
+        cleanupListeners();
+        activeMeta = null;
+        hasMovedBeyondThreshold = false;
+        buildingDragState.draggingExisting = false;
+        if (controlsRef.current && !buildingDragState.draggingFromLibrary) {
+          controlsRef.current.enabled = true;
+        }
       }
 
       const rect = dom.getBoundingClientRect();
@@ -318,9 +335,11 @@ export function BuildingController3D({
       const hits = raycasterRef.current.intersectObjects(scene.children, true);
 
       let matchedMeta: DraggableTargetMeta | null = null;
+      let matchedPointX = 0;
       for (const hit of hits) {
         if (!hit.object.visible || shouldIgnoreHit(hit.object)) continue;
         matchedMeta = findDragTargetMeta(hit.object);
+        matchedPointX = hit.point.x;
         break;
       }
 
@@ -333,6 +352,10 @@ export function BuildingController3D({
       buildingDragState.draggingExisting = true;
 
       activeMeta = matchedMeta;
+      grabOffsetXCm =
+        matchedMeta.kind === "desk"
+          ? matchedPointX * 100 - storeState.deskOffsetXCm
+          : 0;
       startX = ev.clientX;
       startY = ev.clientY;
       hasMovedBeyondThreshold = false;
