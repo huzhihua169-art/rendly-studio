@@ -105,7 +105,9 @@ export interface DragEvaluationContext {
 export function getWallModuleTypeFromSku(skuId: string): WallModuleType | null {
   const cat = catalogItemsBySku[skuId];
   if (!cat) return null;
-  if (cat.category === "overhead_shelf") return "shelf";
+  if (cat.category === "overhead_shelf" || cat.category === "u_shelf") return "shelf";
+  if (cat.category === "slanted_shelf") return "slanted_shelf";
+  if (cat.category === "rail_bar") return "rail_bar";
   if (cat.category === "pegboard") return "pegboard";
   if (cat.category === "cabinet_drawer") return "drawer_cabinet";
   if (cat.category === "cabinet_glass") return "glass_cabinet";
@@ -122,12 +124,15 @@ export function isPegboardAccessorySku(skuId: string): boolean {
 
 function getWallModuleDimensionsCm(
   type: WallModuleType,
-  widthCm: number
+  widthCm: number,
+  depthCm?: 20 | 30
 ): { w: number; d: number; h: number } {
-  if (type === "shelf") return { w: widthCm, d: 29, h: 3 };
+  if (type === "shelf") return { w: widthCm, d: depthCm === 20 ? 20 : 29, h: 3 };
+  if (type === "slanted_shelf") return { w: widthCm, d: 10, h: 28 };
+  if (type === "rail_bar") return { w: widthCm, d: 12, h: 8 };
   if (type === "drawer_cabinet") return { w: widthCm, d: 31, h: 24 };
   if (type === "glass_cabinet") return { w: widthCm, d: 29, h: 32 };
-  return { w: widthCm, d: 3, h: 40 };
+  return { w: widthCm, d: 3, h: 60 };
 }
 
 function findHorizontalAlignmentYCm(
@@ -268,7 +273,11 @@ function evaluateWallModuleDrag(
   const preferredExtWidth: 60 | 80 =
     needs80Only
       ? 80
-      : sourceSkuId === "RND-SHF-60"
+      : sourceSkuId === "RND-SHF-60" ||
+          sourceSkuId === "RND-USHF-6020" ||
+          sourceSkuId === "RND-SLNT-60" ||
+          sourceSkuId === "RND-PEG-6060" ||
+          sourceSkuId === "RND-RAILBAR-60"
         ? 60
         : state.wallWidthCm - currentBounds.totalWidthCm >= 80
           ? 80
@@ -388,7 +397,11 @@ function evaluateWallModuleDrag(
     .filter((px) => !currentPillarXsCm.some((cx) => Math.abs(cx - px) < 1))
     .map((px) => Math.round(px * 10) / 10);
 
-  const dims = getWallModuleDimensionsCm(modType, targetWidthCm);
+  const dims = getWallModuleDimensionsCm(
+    modType,
+    targetWidthCm,
+    existingMod?.depthCm ?? (sourceSkuId.endsWith("20") ? 20 : undefined)
+  );
   let isValid = true;
   let invalidReason: string | undefined;
 
@@ -766,6 +779,7 @@ function evaluateObstacleDrag(
 
 function getHostModuleDepthM(mod: WallModule): number {
   if (mod.type === "drawer_cabinet") return 0.31;
+  if (mod.type === "shelf" && mod.depthCm === 20) return 0.2;
   return 0.29;
 }
 

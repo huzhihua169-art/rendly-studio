@@ -392,7 +392,7 @@ function RoomBackdrop3D({
         setSelectedTarget(null);
       }}
     >
-      {/* Photographic Studio Floor (wide seamless surface matching #EAE6DD backdrop) */}
+      {/* Photographic Studio Floor (wide seamless surface matching #F5F2EB backdrop) */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0, 1.4]}
@@ -430,7 +430,7 @@ function RoomBackdrop3D({
           bumpMap={customPhotoTex ? undefined : roomTex.plasterBump}
           bumpScale={isStudioBackdrop ? 0.0009 : 0.0022}
           color={customPhotoTex ? "#FFFFFF" : wallHex}
-          emissive={isStudioBackdrop ? "#EAE6DD" : "#000000"}
+          emissive={isStudioBackdrop ? "#F5F2EB" : "#000000"}
           emissiveIntensity={isStudioBackdrop ? 0.2 : 0}
           roughness={0.94}
           metalness={0.0}
@@ -520,7 +520,7 @@ function RoomBackdrop3D({
       {/* Optional subtle alignment grid (hidden by default for clean studio shot) */}
       {showEditGrid && (
         <gridHelper
-          args={[4.4, 22, "#71816E", "#CFC8BA"]}
+          args={[4.4, 22, "#4A5D4B", "#CFC8BA"]}
           position={[0, 0.003, 0.1]}
         />
       )}
@@ -820,7 +820,7 @@ export function StudioCanvas({
             <Lightformer
               form="rect"
               intensity={1.55}
-              color="#F6F3EC"
+              color="#FAF8F4"
               position={[0, 4.4, 0.8]}
               rotation={[Math.PI / 2, 0, 0]}
               scale={[5.6, 3.8, 1]}
@@ -907,7 +907,7 @@ export function StudioCanvas({
           <div
             ref={widthLabelRef}
             style={{ display: "none" }}
-            className="absolute top-0 left-0 px-2 py-0.5 rounded-[4px] bg-[#EAE6DD]/92 text-[#282A27] text-[11px] font-medium whitespace-nowrap tabular-nums"
+            className="absolute top-0 left-0 px-2 py-0.5 rounded-[4px] bg-[#F5F2EB]/92 text-[#282A27] text-[11px] font-medium whitespace-nowrap tabular-nums"
           >
             {formatLength(anchors.overallWidthCm, unit, { compact: true })}
           </div>
@@ -915,7 +915,7 @@ export function StudioCanvas({
           <div
             ref={heightLabelRef}
             style={{ display: "none" }}
-            className="absolute top-0 left-0 px-1.5 py-0.5 rounded-[4px] bg-[#EAE6DD]/92 text-[#282A27] text-[11px] font-medium whitespace-nowrap tabular-nums"
+            className="absolute top-0 left-0 px-1.5 py-0.5 rounded-[4px] bg-[#F5F2EB]/92 text-[#282A27] text-[11px] font-medium whitespace-nowrap tabular-nums"
           >
             {formatLength(anchors.overallHeightCm, unit, { compact: true })}
           </div>
@@ -923,7 +923,7 @@ export function StudioCanvas({
           <div
             ref={depthLabelRef}
             style={{ display: "none" }}
-            className="absolute top-0 left-0 px-1.5 py-0.5 rounded-[4px] bg-[#EAE6DD]/92 text-[#805536] text-[10.5px] font-medium whitespace-nowrap tabular-nums"
+            className="absolute top-0 left-0 px-1.5 py-0.5 rounded-[4px] bg-[#F5F2EB]/92 text-[#805536] text-[10.5px] font-medium whitespace-nowrap tabular-nums"
           >
             {formatLength(deskDepthCm, unit, { compact: true })}
           </div>

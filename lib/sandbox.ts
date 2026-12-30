@@ -111,12 +111,16 @@ export function getWallModuleHalfHeightCm(
   type: WallModule["type"]
 ): number {
   return type === "shelf"
-    ? 2.5
-    : type === "pegboard"
-      ? 20
-      : type === "drawer_cabinet"
+    ? 3
+    : type === "rail_bar"
+      ? 5
+      : type === "slanted_shelf"
         ? 14
-        : 18;
+        : type === "pegboard"
+          ? 30
+          : type === "drawer_cabinet"
+            ? 14
+            : 18;
 }
 
 /**
@@ -321,9 +325,9 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
   {
     id: "minimal_work",
     name: "Minimalist Workstation",
-    tagline: '55" W · Wall Rail · $368',
+    tagline: '55" W · Wall Rail · $326',
     styleTag: "Walnut & Matte Black",
-    referencePriceUsd: 368,
+    referencePriceUsd: 326,
     badge: "Most Popular",
     wallWidthCm: 200,
     ceilingHeightCm: 260,
@@ -337,8 +341,8 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
     pillarHeightCm: 150,
     wallBays: [{ widthCm: 80 }, { widthCm: 60 }],
     wallModules: [
-      { id: "mw-shf-1", bayIndex: 0, type: "shelf", yCm: 175, finishId: "walnut", buyPhase: "phase_1" },
-      { id: "mw-shf-2", bayIndex: 1, type: "shelf", yCm: 148, finishId: "walnut", buyPhase: "phase_1" },
+      { id: "mw-shf-1", bayIndex: 0, type: "shelf", yCm: 175, depthCm: 20, finishId: "walnut", buyPhase: "phase_1" },
+      { id: "mw-shf-2", bayIndex: 1, type: "shelf", yCm: 148, depthCm: 20, finishId: "walnut", buyPhase: "phase_1" },
     ],
     placedItems: [
       { skuId: "RND-HOK-01", variantId: "matte_black", xCm: 64, zCm: -38, yCm: 130, mountZone: "desktop", buyPhase: "phase_1" },
@@ -351,9 +355,9 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
   {
     id: "gaming_audio",
     name: "Compact Gaming & Audio",
-    tagline: '55" W · Pegboard · $494',
+    tagline: '55" W · Pegboard · $525',
     styleTag: "Walnut & Charcoal",
-    referencePriceUsd: 494,
+    referencePriceUsd: 525,
     badge: "Studio Ready",
     wallWidthCm: 200,
     ceilingHeightCm: 260,
@@ -367,26 +371,26 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
     pillarHeightCm: 150,
     wallBays: [{ widthCm: 80 }, { widthCm: 60 }],
     wallModules: [
-      { id: "ga-peg-1", bayIndex: 0, type: "pegboard", yCm: 145, finishId: "matte_black", buyPhase: "phase_1" },
-      { id: "ga-shf-1", bayIndex: 0, type: "shelf", yCm: 185, finishId: "walnut", buyPhase: "phase_1" },
-      { id: "ga-shf-2", bayIndex: 1, type: "shelf", yCm: 148, finishId: "walnut", buyPhase: "phase_1" },
+      { id: "ga-peg-1", bayIndex: 0, type: "pegboard", yCm: 155, finishId: "matte_black", buyPhase: "phase_1" },
+      { id: "ga-shf-1", bayIndex: 0, type: "shelf", yCm: 198, depthCm: 30, finishId: "walnut", buyPhase: "phase_1" },
+      { id: "ga-shf-2", bayIndex: 1, type: "shelf", yCm: 148, depthCm: 30, finishId: "walnut", buyPhase: "phase_1" },
     ],
     placedItems: [
-      { skuId: "RND-HOK-01", variantId: "matte_black", xCm: -44, zCm: -39, yCm: 145, mountZone: "pegboard", wallModuleId: "ga-peg-1", buyPhase: "phase_1" },
-      { skuId: "RND-HK-SMALL", variantId: "brushed_silver", xCm: -14, zCm: -39, yCm: 142, mountZone: "pegboard", wallModuleId: "ga-peg-1", buyPhase: "phase_1" },
+      { skuId: "RND-HOK-01", variantId: "matte_black", xCm: -44, zCm: -39, yCm: 155, mountZone: "pegboard", wallModuleId: "ga-peg-1", buyPhase: "phase_1" },
+      { skuId: "RND-HK-SMALL", variantId: "brushed_silver", xCm: -14, zCm: -39, yCm: 152, mountZone: "pegboard", wallModuleId: "ga-peg-1", buyPhase: "phase_1" },
       { skuId: "RND-OWN-MONITOR", variantId: "matte_black", xCm: -12, zCm: -16, mountZone: "desktop", buyPhase: "phase_1" },
       { skuId: "RND-OWN-MARSHALL", variantId: "cream_brass", xCm: 36, zCm: -29, yCm: 148, mountZone: "shelf", wallModuleId: "ga-shf-2", buyPhase: "phase_1" },
       { skuId: "RND-PROP-PS5", variantId: "warm_white", xCm: 50, zCm: -14, mountZone: "desktop", buyPhase: "phase_1" },
-      { skuId: "RND-PROP-BOOKS", variantId: "warm_linen", xCm: -38, zCm: -30, yCm: 185, mountZone: "shelf", wallModuleId: "ga-shf-1", buyPhase: "phase_1" },
+      { skuId: "RND-PROP-BOOKS", variantId: "warm_linen", xCm: -38, zCm: -30, yCm: 198, mountZone: "shelf", wallModuleId: "ga-shf-1", buyPhase: "phase_1" },
     ],
     obstacles: [],
   },
   {
     id: "renter_study",
-    name: "Renter-Friendly Study",
-    tagline: '47" W · No-Drill · $320',
-    styleTag: "Nordic Oak & Silver",
-    referencePriceUsd: 320,
+    name: "Pure White Hobby Wall",
+    tagline: '47" W · Pure White · $341',
+    styleTag: "Pure White & Silver",
+    referencePriceUsd: 341,
     badge: "No Drilling",
     wallWidthCm: 180,
     ceilingHeightCm: 250,
@@ -394,28 +398,29 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
     hasDesk: true,
     deskLength: 120,
     deskDepthCm: 70,
-    deskTopVariantId: "oak",
+    deskTopVariantId: "birch",
     deskFrameVariantId: "brushed_silver",
     mountMode: "floor_tension",
     pillarHeightCm: 200,
     wallBays: [{ widthCm: 60 }, { widthCm: 60 }],
     wallModules: [
-      { id: "rs-shf-1", bayIndex: 0, type: "shelf", yCm: 162, finishId: "oak", buyPhase: "phase_1" },
-      { id: "rs-shf-2", bayIndex: 1, type: "shelf", yCm: 140, finishId: "oak", buyPhase: "phase_1" },
+      { id: "rs-shf-1", bayIndex: 0, type: "shelf", yCm: 168, depthCm: 20, finishId: "warm_white", buyPhase: "phase_1" },
+      { id: "rs-rail-1", bayIndex: 0, type: "rail_bar", yCm: 128, finishId: "brushed_silver", buyPhase: "phase_1" },
+      { id: "rs-shf-2", bayIndex: 1, type: "shelf", yCm: 146, depthCm: 20, finishId: "warm_white", buyPhase: "phase_1" },
     ],
     placedItems: [
       { skuId: "RND-OWN-MONITOR", variantId: "brushed_silver", xCm: -8, zCm: -16, mountZone: "desktop", buyPhase: "phase_1" },
-      { skuId: "RND-PROP-BOOKS", variantId: "moss_neutral", xCm: -32, zCm: -30, yCm: 162, mountZone: "shelf", wallModuleId: "rs-shf-1", buyPhase: "phase_1" },
-      { skuId: "RND-PLT-MINI", variantId: "terracotta", xCm: 30, zCm: -30, yCm: 140, mountZone: "shelf", wallModuleId: "rs-shf-2", buyPhase: "phase_1" },
+      { skuId: "RND-PROP-BOOKS", variantId: "moss_neutral", xCm: -32, zCm: -30, yCm: 168, mountZone: "shelf", wallModuleId: "rs-shf-1", buyPhase: "phase_1" },
+      { skuId: "RND-PLT-MINI", variantId: "terracotta", xCm: 30, zCm: -30, yCm: 146, mountZone: "shelf", wallModuleId: "rs-shf-2", buyPhase: "phase_1" },
     ],
     obstacles: [],
   },
   {
     id: "creator_pegboard",
     name: "Creator Pegboard Wall",
-    tagline: '63" W · Pegboard · $530',
-    styleTag: "Birch & Brushed Silver",
-    referencePriceUsd: 530,
+    tagline: '63" W · Pegboard · $537',
+    styleTag: "Walnut & Brushed Silver",
+    referencePriceUsd: 537,
     badge: "Max Storage",
     wallWidthCm: 220,
     ceilingHeightCm: 260,
@@ -423,22 +428,21 @@ export const ROOM_SETUPS: RoomSetupDefinition[] = [
     hasDesk: true,
     deskLength: 160,
     deskDepthCm: 70,
-    deskTopVariantId: "birch",
+    deskTopVariantId: "walnut",
     deskFrameVariantId: "brushed_silver",
     mountMode: "wall_track",
     pillarHeightCm: 150,
     wallBays: [{ widthCm: 80 }, { widthCm: 80 }],
     wallModules: [
-      { id: "cp-peg-1", bayIndex: 0, type: "pegboard", yCm: 145, finishId: "matte_black", buyPhase: "phase_1" },
-      { id: "cp-shf-1", bayIndex: 0, type: "shelf", yCm: 185, finishId: "birch", buyPhase: "phase_1" },
-      { id: "cp-shf-2", bayIndex: 1, type: "shelf", yCm: 165, finishId: "birch", buyPhase: "phase_1" },
+      { id: "cp-peg-1", bayIndex: 0, type: "pegboard", yCm: 155, finishId: "warm_white", buyPhase: "phase_1" },
+      { id: "cp-shf-1", bayIndex: 0, type: "shelf", yCm: 198, depthCm: 20, finishId: "walnut", buyPhase: "phase_1" },
+      { id: "cp-slnt-1", bayIndex: 1, type: "slanted_shelf", yCm: 162, finishId: "walnut", buyPhase: "phase_1" },
     ],
     placedItems: [
-      { skuId: "RND-BOX-ORG", variantId: "warm_white", xCm: -24, zCm: -39, yCm: 142, mountZone: "pegboard", wallModuleId: "cp-peg-1", buyPhase: "phase_1" },
-      { skuId: "RND-HOK-01", variantId: "brushed_silver", xCm: -58, zCm: -39, yCm: 145, mountZone: "pegboard", wallModuleId: "cp-peg-1", buyPhase: "phase_1" },
+      { skuId: "RND-BOX-ORG", variantId: "warm_white", xCm: -24, zCm: -39, yCm: 152, mountZone: "pegboard", wallModuleId: "cp-peg-1", buyPhase: "phase_1" },
+      { skuId: "RND-HOK-01", variantId: "brushed_silver", xCm: -58, zCm: -39, yCm: 155, mountZone: "pegboard", wallModuleId: "cp-peg-1", buyPhase: "phase_1" },
       { skuId: "RND-OWN-MONITOR", variantId: "brushed_silver", xCm: 0, zCm: -16, mountZone: "desktop", buyPhase: "phase_1" },
-      { skuId: "RND-OWN-MARSHALL", variantId: "cream_brass", xCm: 40, zCm: -29, yCm: 165, mountZone: "shelf", wallModuleId: "cp-shf-2", buyPhase: "phase_1" },
-      { skuId: "RND-PLT-MINI", variantId: "terracotta", xCm: -44, zCm: -30, yCm: 185, mountZone: "shelf", wallModuleId: "cp-shf-1", buyPhase: "phase_1" },
+      { skuId: "RND-PLT-MINI", variantId: "terracotta", xCm: -44, zCm: -30, yCm: 198, mountZone: "shelf", wallModuleId: "cp-shf-1", buyPhase: "phase_1" },
     ],
     obstacles: [],
   },
@@ -487,6 +491,7 @@ export interface SerializedSandboxPayload {
     b: number;
     t: WallModule["type"];
     y: number;
+    d?: 20 | 30;
     f?: string;
     o?: boolean;
     p?: BuyPhase;

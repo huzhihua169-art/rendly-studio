@@ -3,6 +3,9 @@ export type CategoryId =
   | "desk_frame"
   | "pillar"
   | "overhead_shelf"
+  | "u_shelf"
+  | "slanted_shelf"
+  | "rail_bar"
   | "pegboard"
   | "cabinet_drawer"
   | "cabinet_glass"
@@ -72,6 +75,9 @@ export interface SupplierProvenance {
   city: string;
   storeUrl: string;
   offerUrl: string | null;
+  offerId?: string;
+  supplierSkuCode?: string;
+  unitCostCny?: number;
   factorySkuName: string;
   observedPriceCny: string | null;
   priceBasis: "detail_sku" | "listing_promo" | "pending_detail" | "owned";

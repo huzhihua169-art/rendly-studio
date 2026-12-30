@@ -12,6 +12,7 @@ import {
   ObstacleIllustration,
   ProductIllustration,
 } from "@/components/ProductIllustration";
+import { FinishPopover } from "@/components/studio-shell/FinishPopover";
 import { useDeskStore } from "@/store/useDeskStore";
 import { isMobileTouchDevice, useMobileLayout } from "@/lib/useMobileLayout";
 import { formatLength, REFERENCE_DESK_WIDTHS } from "@/lib/units";
@@ -31,11 +32,12 @@ function matchesBottomCategory(item: CatItem, cat: BottomCategoryId): boolean {
     return Boolean(item.isLifeProp);
   }
   if (cat === "furniture") {
-    // Low-SKU focus: wall modular shelving system only (shelves, pegboard, hooks, bin).
-    // Desks are free $0 Reference Desks toggled under Room & Desk.
+    // Canonical 1068369123719 modular wall kit + hooks (rails hidden & auto-bundled server-side)
     return (
-      item.sku_id === "RND-SHF-80" ||
-      item.sku_id === "RND-PEG-8040" ||
+      item.sku_id === "RND-USHF-6020" ||
+      item.sku_id === "RND-SLNT-80" ||
+      item.sku_id === "RND-PEG-8060" ||
+      item.sku_id === "RND-RAILBAR-80" ||
       item.sku_id === "RND-HOK-01" ||
       item.sku_id === "RND-HK-SMALL" ||
       item.sku_id === "RND-BOX-ORG"
@@ -106,9 +108,24 @@ export function BottomComponentLibrary({
 
   const filteredItems = useMemo(() => {
     if (activeCat === "room") return [];
-    return catalogData.items.filter((item) =>
+    const list = catalogData.items.filter((item) =>
       matchesBottomCategory(item, activeCat)
     );
+    if (activeCat === "furniture") {
+      const order = [
+        "RND-USHF-6020",
+        "RND-SLNT-80",
+        "RND-PEG-8060",
+        "RND-RAILBAR-80",
+        "RND-HOK-01",
+        "RND-HK-SMALL",
+        "RND-BOX-ORG",
+      ];
+      return [...list].sort(
+        (a, b) => order.indexOf(a.sku_id) - order.indexOf(b.sku_id)
+      );
+    }
+    return list;
   }, [activeCat]);
 
   // Native non-passive horizontal wheel scrolling + left/right overflow state
@@ -156,8 +173,14 @@ export function BottomComponentLibrary({
       return hasDesk;
     }
     if (item.category === "pillar") return wallBays.length > 0;
-    if (item.category === "overhead_shelf") {
+    if (item.category === "overhead_shelf" || item.category === "u_shelf") {
       return wallModules.some((m) => m.type === "shelf");
+    }
+    if (item.category === "slanted_shelf") {
+      return wallModules.some((m) => m.type === "slanted_shelf");
+    }
+    if (item.category === "rail_bar") {
+      return wallModules.some((m) => m.type === "rail_bar");
     }
     if (item.category === "cabinet_drawer") {
       return wallModules.some((m) => m.type === "drawer_cabinet");
@@ -185,7 +208,9 @@ export function BottomComponentLibrary({
     if (selectedTarget.type === "wall_module") {
       const m = wallModules.find((x) => x.id === selectedTarget.moduleId);
       if (!m) return false;
-      if (m.type === "shelf") return item.category === "overhead_shelf";
+      if (m.type === "shelf") return item.category === "overhead_shelf" || item.category === "u_shelf";
+      if (m.type === "slanted_shelf") return item.category === "slanted_shelf";
+      if (m.type === "rail_bar") return item.category === "rail_bar";
       if (m.type === "drawer_cabinet") return item.category === "cabinet_drawer";
       if (m.type === "glass_cabinet") return item.category === "cabinet_glass";
       if (m.type === "pegboard") return item.category === "pegboard";
@@ -214,8 +239,16 @@ export function BottomComponentLibrary({
       return;
     }
     const targetBay = wallBays[activeBayIndex] ? activeBayIndex : 0;
-    if (item.category === "overhead_shelf") {
+    if (item.category === "overhead_shelf" || item.category === "u_shelf") {
       addWallModule(targetBay, "shelf");
+      return;
+    }
+    if (item.category === "slanted_shelf") {
+      addWallModule(targetBay, "slanted_shelf");
+      return;
+    }
+    if (item.category === "rail_bar") {
+      addWallModule(targetBay, "rail_bar");
       return;
     }
     if (item.category === "cabinet_drawer") {
@@ -289,8 +322,16 @@ export function BottomComponentLibrary({
       handleSelectOrAdd(item);
       return;
     }
-    if (item.category === "overhead_shelf") {
+    if (item.category === "overhead_shelf" || item.category === "u_shelf") {
       addWallModule(snap.bayIndex, "shelf", snap.yCm);
+      return;
+    }
+    if (item.category === "slanted_shelf") {
+      addWallModule(snap.bayIndex, "slanted_shelf", snap.yCm);
+      return;
+    }
+    if (item.category === "rail_bar") {
+      addWallModule(snap.bayIndex, "rail_bar", snap.yCm);
       return;
     }
     if (item.category === "cabinet_drawer") {
@@ -537,7 +578,7 @@ export function BottomComponentLibrary({
 
         return (
           <div
-            className="pointer-events-none fixed z-50 rounded-2xl border px-3 py-2 shadow-xl flex items-center gap-2.5 bg-[#F6F3EC]/95 backdrop-blur-md"
+            className="pointer-events-none fixed z-50 rounded-2xl border px-3 py-2 shadow-xl flex items-center gap-2.5 bg-[#FAF8F4]/95 backdrop-blur-md"
             style={{
               left: Math.min(
                 typeof window !== "undefined"
@@ -555,7 +596,7 @@ export function BottomComponentLibrary({
                 liveValid === null
                   ? "#D8D2C7"
                   : liveValid
-                    ? "#34483A"
+                    ? "#2F3E30"
                     : "#C75B4B",
             }}
           >
@@ -578,7 +619,7 @@ export function BottomComponentLibrary({
                   liveValid === null
                     ? "text-[#77766F]"
                     : liveValid
-                      ? "text-[#34483A]"
+                      ? "text-[#2F3E30]"
                       : "text-[#C75B4B]"
                 }`}
               >
@@ -630,8 +671,8 @@ export function BottomComponentLibrary({
                   }}
                   className={`cursor-pointer h-9 md:h-8 px-3.5 md:px-4 rounded-full text-[12px] font-medium whitespace-nowrap transition-all duration-200 apple-ease ${
                     active
-                      ? "bg-[#34483A] text-[#F6F3EC] shadow-[0_3px_10px_rgba(52,72,58,0.2)]"
-                      : "text-[#77766F] hover:text-[#282A27] hover:bg-[#E4DED2]/70"
+                      ? "bg-[#2F3E30] text-[#FAF8F4] shadow-[0_3px_10px_rgba(47,62,48,0.18)]"
+                      : "text-[#6E6A63] hover:text-[#181A18] hover:bg-[#EBF0EA]/60"
                   }`}
                 >
                   {tab.id === "decor" ? (
@@ -649,20 +690,23 @@ export function BottomComponentLibrary({
             })}
           </div>
 
-          <button
-            type="button"
-            data-dock-collapse-toggle="true"
-            onClick={onToggleCollapse}
-            aria-label={collapsed ? "Expand item tray" : "Collapse item tray"}
-            title={collapsed ? "Expand tray" : "Collapse tray"}
-            className="cursor-pointer w-8 h-8 rounded-full text-[#77766F] hover:text-[#282A27] hover:bg-[#E4DED2]/75 inline-flex items-center justify-center shrink-0 transition-colors"
-          >
-            {collapsed ? (
-              <ChevronUp className="w-4 h-4" />
-            ) : (
-              <ChevronDown className="w-4 h-4" />
-            )}
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <FinishPopover />
+            <button
+              type="button"
+              data-dock-collapse-toggle="true"
+              onClick={onToggleCollapse}
+              aria-label={collapsed ? "Expand item tray" : "Collapse item tray"}
+              title={collapsed ? "Expand tray" : "Collapse tray"}
+              className="cursor-pointer w-8 h-8 rounded-full text-[#6E6A63] hover:text-[#181A18] hover:bg-[#EBF0EA]/70 inline-flex items-center justify-center shrink-0 transition-colors"
+            >
+              {collapsed ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Tray Body */}
@@ -671,12 +715,12 @@ export function BottomComponentLibrary({
             {activeCat === "room" ? (
               <div className="flex flex-col md:flex-row md:items-center gap-2.5 md:gap-3 md:overflow-x-auto no-scrollbar py-1">
                 {/* $0 Reference Desk Width Selector (customer-owned desk, scale only) */}
-                <div className="shrink-0 w-full md:w-auto rounded-xl border border-[#D8D2C7]/75 bg-[#EAE6DD]/45 px-3 py-2 space-y-1.5">
+                <div className="shrink-0 w-full md:w-auto rounded-xl border border-[#D8D2C7]/75 bg-[#F5F2EB]/45 px-3 py-2 space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-[11px]">
                     <span className="text-[#282A27] font-medium">
                       {locale === "zh" ? "参考桌面" : "Ref Desk"}
                     </span>
-                    <span className="font-medium text-[#71816E] tabular-nums">
+                    <span className="font-medium text-[#4A5D4B] tabular-nums">
                       $0
                     </span>
                   </div>
@@ -694,8 +738,8 @@ export function BottomComponentLibrary({
                           }}
                           className={`cursor-pointer h-6 px-2.5 rounded-full text-[10.5px] font-medium whitespace-nowrap transition-colors ${
                             active
-                              ? "bg-[#34483A] text-[#F6F3EC]"
-                              : "bg-[#F6F3EC]/85 text-[#282A27] hover:bg-[#E4DED2]"
+                              ? "bg-[#2F3E30] text-[#FAF8F4]"
+                              : "bg-[#FAF8F4]/85 text-[#282A27] hover:bg-[#E4DED2]"
                           }`}
                         >
                           {unit === "in" ? opt.labelIn : `${opt.cm}cm`}
@@ -708,8 +752,8 @@ export function BottomComponentLibrary({
                       onClick={() => setHasDesk(false)}
                       className={`cursor-pointer h-6 px-2 rounded-full text-[10.5px] font-medium whitespace-nowrap transition-colors ${
                         !hasDesk
-                          ? "bg-[#282A27] text-[#F6F3EC]"
-                          : "bg-[#F6F3EC]/85 text-[#77766F] hover:text-[#282A27]"
+                          ? "bg-[#282A27] text-[#FAF8F4]"
+                          : "bg-[#FAF8F4]/85 text-[#77766F] hover:text-[#282A27]"
                       }`}
                     >
                       {locale === "zh" ? "隐藏" : "Off"}
@@ -718,7 +762,7 @@ export function BottomComponentLibrary({
                 </div>
 
                 {/* Wall width slider */}
-                <div className="shrink-0 w-full md:w-[152px] rounded-xl border border-[#D8D2C7]/75 bg-[#EAE6DD]/45 px-3 py-2 space-y-1">
+                <div className="shrink-0 w-full md:w-[152px] rounded-xl border border-[#D8D2C7]/75 bg-[#F5F2EB]/45 px-3 py-2 space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-[#77766F] font-medium">
                       {locale === "zh" ? "墙面宽度" : "Wall Width"}
@@ -735,7 +779,7 @@ export function BottomComponentLibrary({
                     value={wallWidthCm}
                     onChange={(e) => setWallWidthCm(Number(e.target.value))}
                     aria-label="Wall width"
-                    className="w-full accent-[#34483A] cursor-pointer"
+                    className="w-full accent-[#2F3E30] cursor-pointer"
                   />
                 </div>
 
@@ -750,7 +794,7 @@ export function BottomComponentLibrary({
                           : "wall_track"
                       )
                     }
-                    className="cursor-pointer h-7 px-3 rounded-full bg-[#34483A] text-[#F6F3EC] text-[11px] font-medium whitespace-nowrap transition-colors hover:bg-[#2A3B2F]"
+                    className="cursor-pointer h-7 px-3 rounded-full bg-[#2F3E30] text-[#FAF8F4] text-[11px] font-medium whitespace-nowrap transition-colors hover:bg-[#233024]"
                   >
                     {mountMode === "floor_tension"
                       ? locale === "zh"
@@ -768,8 +812,8 @@ export function BottomComponentLibrary({
                         onClick={() => setCeilingHeightCm(ch)}
                         className={`cursor-pointer h-6 px-2.5 rounded-full text-[10.5px] font-medium whitespace-nowrap transition-colors ${
                           ceilingHeightCm === ch
-                            ? "bg-[#282A27] text-[#F6F3EC]"
-                            : "bg-[#EAE6DD]/70 text-[#77766F] hover:text-[#282A27]"
+                            ? "bg-[#282A27] text-[#FAF8F4]"
+                            : "bg-[#F5F2EB]/70 text-[#77766F] hover:text-[#282A27]"
                         }`}
                       >
                         {formatLength(ch, unit, { compact: true })}
@@ -802,8 +846,8 @@ export function BottomComponentLibrary({
                         }}
                         className={`group ${isTouchUi ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} relative w-full md:w-[108px] md:shrink-0 h-[68px] md:h-[72px] rounded-xl border px-1.5 md:px-2 py-1.5 flex flex-col items-center justify-between transition-all duration-150 select-none ${
                           active
-                            ? "border-[#34483A]/60 bg-[#EAE6DD]/90"
-                            : "border-[#D8D2C7]/80 bg-[#F6F3EC]/70 hover:bg-[#EAE6DD]/80 hover:border-[#71816E]"
+                            ? "border-[#2F3E30]/60 bg-[#F5F2EB]/90"
+                            : "border-[#D8D2C7]/80 bg-[#FAF8F4]/70 hover:bg-[#F5F2EB]/80 hover:border-[#4A5D4B]"
                         }`}
                       >
                         {active && (
@@ -827,13 +871,13 @@ export function BottomComponentLibrary({
               <div className="relative">
                 {/* Left fade mask & scroll arrow when overflowing */}
                 {canScrollLeft && (
-                  <div className="pointer-events-none hidden md:flex items-center justify-start absolute inset-y-0 left-0 w-14 z-10 bg-gradient-to-r from-[#F6F3EC]/95 via-[#F6F3EC]/70 to-transparent rounded-l-xl">
+                  <div className="pointer-events-none hidden md:flex items-center justify-start absolute inset-y-0 left-0 w-14 z-10 bg-gradient-to-r from-[#FAF8F4]/95 via-[#FAF8F4]/70 to-transparent rounded-l-xl">
                     <button
                       type="button"
                       data-tray-scroll-left="true"
                       aria-label="Scroll items left"
                       onClick={() => scrollRailBy(-280)}
-                      className="pointer-events-auto cursor-pointer ml-1 w-7 h-7 rounded-full border border-[#D8D2C7] bg-[#F6F3EC] text-[#282A27] shadow-sm hover:border-[#34483A] hover:text-[#34483A] inline-flex items-center justify-center transition-colors"
+                      className="pointer-events-auto cursor-pointer ml-1 w-7 h-7 rounded-full border border-[#D8D2C7] bg-[#FAF8F4] text-[#282A27] shadow-sm hover:border-[#2F3E30] hover:text-[#2F3E30] inline-flex items-center justify-center transition-colors"
                     >
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -847,13 +891,22 @@ export function BottomComponentLibrary({
                 >
                 {filteredItems.map((item) => {
                   const isMergedDeskTop = item.category === "desk_top";
-                  const isMergedShelf = item.category === "overhead_shelf";
+                  const isMergedShelf = item.category === "overhead_shelf" || item.category === "u_shelf";
+                  const isSlanted = item.category === "slanted_shelf";
+                  const isPeg = item.category === "pegboard";
+                  const isRailBar = item.category === "rail_bar";
                   const activeBayW = wallBays[activeBayIndex]?.widthCm ?? 80;
                   const resolvedShelfItem = isMergedShelf
                     ? catalogItemsBySku[
-                        activeBayW === 60 ? "RND-SHF-60" : "RND-SHF-80"
+                        activeBayW === 60 ? "RND-USHF-6020" : "RND-USHF-8020"
                       ] ?? item
-                    : item;
+                    : isSlanted
+                      ? catalogItemsBySku[activeBayW === 60 ? "RND-SLNT-60" : "RND-SLNT-80"] ?? item
+                      : isPeg
+                        ? catalogItemsBySku[activeBayW === 60 ? "RND-PEG-6060" : "RND-PEG-8060"] ?? item
+                        : isRailBar
+                          ? catalogItemsBySku[activeBayW === 60 ? "RND-RAILBAR-60" : "RND-RAILBAR-80"] ?? item
+                          : item;
                   const displayItem = isMergedDeskTop
                     ? catalogItemsBySku[`RND-TOP-${deskLength}`] ?? item
                     : resolvedShelfItem;
@@ -864,8 +917,14 @@ export function BottomComponentLibrary({
                   const cardLabel = isMergedDeskTop
                     ? "Desk Top"
                     : isMergedShelf
-                      ? "Wall Shelf"
-                      : item.shortName;
+                      ? "U-Shelf"
+                      : isSlanted
+                        ? "Display Shelf"
+                        : isPeg
+                          ? "Pegboard"
+                          : isRailBar
+                            ? "Rail Bar"
+                            : item.shortName;
 
                   return (
                     <button
@@ -891,18 +950,18 @@ export function BottomComponentLibrary({
                           ? `${cardLabel} · Free Decor`
                           : `${cardLabel} · $${displayItem.priceUsd}`
                       }
-                      className={`group ${isTouchUi ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} relative shrink-0 w-[134px] h-[76px] rounded-xl border px-2.5 py-1.5 flex flex-col items-center justify-between transition-all duration-150 select-none ${
+                      className={`group ${isTouchUi ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"} relative shrink-0 w-[132px] h-[78px] rounded-2xl border px-2.5 py-2 flex flex-col items-center justify-between transition-all duration-150 select-none ${
                         inspected
-                          ? "border-[#34483A] ring-[1.5px] ring-[#34483A] bg-[#EAE6DD]"
+                          ? "border-[#2F3E30] ring-[1.5px] ring-[#2F3E30]/35 bg-[#EBF0EA]"
                           : active
-                            ? "border-[#34483A]/45 bg-[#EAE6DD]/85"
-                            : "border-[#D8D2C7]/80 bg-[#F6F3EC]/70 hover:bg-[#EAE6DD]/85 hover:border-[#71816E]"
+                            ? "border-[#2F3E30]/30 bg-[#EBF0EA]/60"
+                            : "border-[#181A18]/[0.08] bg-[#FAF8F4]/80 hover:bg-[#EBF0EA]/55 hover:border-[#4A5D4B]/45"
                       }`}
                     >
                       {active && (
                         <span
                           className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
-                            inspected ? "bg-[#34483A]" : "bg-[#C77D5B]"
+                            inspected ? "bg-[#2F3E30]" : "bg-[#C77D5B]"
                           }`}
                           aria-hidden="true"
                         />
@@ -920,7 +979,7 @@ export function BottomComponentLibrary({
                         <span
                           className={`shrink-0 text-[9.5px] tabular-nums ${
                             displayItem.isOwnedPlaceholder
-                              ? "text-[#71816E] font-medium"
+                              ? "text-[#4A5D4B] font-medium"
                               : "text-[#77766F]"
                           }`}
                         >
@@ -929,8 +988,14 @@ export function BottomComponentLibrary({
                             : isMergedDeskTop
                               ? "$290+"
                               : isMergedShelf
-                                ? "$88+"
-                                : `$${displayItem.priceUsd}`}
+                                ? "$69+"
+                                : isSlanted
+                                  ? "$89+"
+                                  : isPeg
+                                    ? "$119+"
+                                    : isRailBar
+                                      ? "$59+"
+                                      : `$${displayItem.priceUsd}`}
                         </span>
                       </div>
                     </button>
@@ -940,13 +1005,13 @@ export function BottomComponentLibrary({
 
                 {/* Right fade mask & scroll arrow when overflowing */}
                 {canScrollRight && (
-                  <div className="pointer-events-none hidden md:flex items-center justify-end absolute inset-y-0 right-0 w-14 z-10 bg-gradient-to-l from-[#F6F3EC]/95 via-[#F6F3EC]/70 to-transparent rounded-r-xl">
+                  <div className="pointer-events-none hidden md:flex items-center justify-end absolute inset-y-0 right-0 w-14 z-10 bg-gradient-to-l from-[#FAF8F4]/95 via-[#FAF8F4]/70 to-transparent rounded-r-xl">
                     <button
                       type="button"
                       data-tray-scroll-right="true"
                       aria-label="Scroll items right"
                       onClick={() => scrollRailBy(280)}
-                      className="pointer-events-auto cursor-pointer mr-1 w-7 h-7 rounded-full border border-[#D8D2C7] bg-[#F6F3EC] text-[#282A27] shadow-sm hover:border-[#34483A] hover:text-[#34483A] inline-flex items-center justify-center transition-colors"
+                      className="pointer-events-auto cursor-pointer mr-1 w-7 h-7 rounded-full border border-[#D8D2C7] bg-[#FAF8F4] text-[#282A27] shadow-sm hover:border-[#2F3E30] hover:text-[#2F3E30] inline-flex items-center justify-center transition-colors"
                     >
                       <ChevronRight className="w-4 h-4" />
                     </button>

@@ -120,7 +120,7 @@ export function EditorialScrollytelling() {
                   active ? "opacity-100" : "opacity-35"
                 }`}
               >
-                <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#2E3E33] tabular-nums">
+                <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#4A5D4B] tabular-nums">
                   {chapter.eyebrow}
                 </p>
                 <h3
@@ -152,7 +152,7 @@ export function EditorialScrollytelling() {
               />
             </div>
             <div className="px-5 pt-8 sm:px-8">
-              <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#2E3E33] tabular-nums">
+              <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[#4A5D4B] tabular-nums">
                 {chapter.eyebrow}
               </p>
               <h3 className="mt-3 text-[28px] sm:text-[34px] font-medium tracking-[-0.03em] leading-[1.08] text-[#181A18]">

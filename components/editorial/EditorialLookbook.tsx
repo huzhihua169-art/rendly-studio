@@ -76,9 +76,9 @@ export function EditorialLookbook() {
               </div>
               <figcaption className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
                 <span className="text-[14px] md:text-[15px] font-medium text-[#181A18] tabular-nums">
-                  01 · Pure White Hobby Wall — From $340
+                  01 · Pure White Hobby Wall — From $341
                 </span>
-                <span className="text-[13px] font-medium text-[#2E3E33] underline underline-offset-4 decoration-[#2E3E33]/40 transition-opacity group-hover:opacity-70 whitespace-nowrap">
+                <span className="text-[13px] font-medium text-[#2F3E30] underline underline-offset-4 decoration-[#2F3E30]/35 transition-opacity group-hover:opacity-70 whitespace-nowrap">
                   Customize in 3D →
                 </span>
               </figcaption>
@@ -99,9 +99,9 @@ export function EditorialLookbook() {
               </div>
               <figcaption className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
                 <span className="text-[14px] md:text-[15px] font-medium text-[#181A18] tabular-nums">
-                  02 · Compact Study Nook — From $320
+                  02 · Compact Study Nook — From $326
                 </span>
-                <span className="text-[13px] font-medium text-[#2E3E33] underline underline-offset-4 decoration-[#2E3E33]/40 transition-opacity group-hover:opacity-70 whitespace-nowrap">
+                <span className="text-[13px] font-medium text-[#2F3E30] underline underline-offset-4 decoration-[#2F3E30]/35 transition-opacity group-hover:opacity-70 whitespace-nowrap">
                   Customize in 3D →
                 </span>
               </figcaption>
@@ -133,9 +133,9 @@ export function EditorialLookbook() {
               </div>
               <figcaption className="mt-4 flex flex-wrap items-baseline justify-between gap-2">
                 <span className="text-[14px] md:text-[15px] font-medium text-[#181A18] tabular-nums">
-                  03 · Bauhaus Creator Desk — From $494
+                  03 · Bauhaus Creator Desk — From $537
                 </span>
-                <span className="text-[13px] font-medium text-[#2E3E33] underline underline-offset-4 decoration-[#2E3E33]/40 transition-opacity group-hover:opacity-70 whitespace-nowrap">
+                <span className="text-[13px] font-medium text-[#2F3E30] underline underline-offset-4 decoration-[#2F3E30]/35 transition-opacity group-hover:opacity-70 whitespace-nowrap">
                   Customize in 3D →
                 </span>
               </figcaption>

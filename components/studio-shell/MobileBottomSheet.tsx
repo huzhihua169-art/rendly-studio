@@ -103,7 +103,7 @@ export function MobileBottomSheet() {
       onClick={onClick}
       className={`cursor-pointer w-10 h-10 rounded-full border border-black/15 shrink-0 transition-transform duration-150 apple-ease active:scale-95 ${
         active
-          ? "ring-2 ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A] scale-105"
+          ? "ring-2 ring-offset-2 ring-offset-[#FAF8F4] ring-[#2F3E30] scale-105"
           : "opacity-90"
       }`}
       style={{ backgroundColor: hex }}
@@ -111,10 +111,10 @@ export function MobileBottomSheet() {
   );
 
   const moveBtnCls =
-    "cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed w-10 h-10 rounded-full bg-[#EAE6DD] border border-[#D8D2C7]/80 hover:bg-[#E4DED2] active:scale-95 inline-flex items-center justify-center text-[#282A27] shrink-0 transition-all";
+    "cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed w-10 h-10 rounded-full bg-[#F5F2EB] border border-[#D8D2C7]/80 hover:bg-[#E4DED2] active:scale-95 inline-flex items-center justify-center text-[#282A27] shrink-0 transition-all";
 
   const dupBtnCls =
-    "cursor-pointer h-10 px-2.5 rounded-full bg-[#EAE6DD] border border-[#D8D2C7]/80 active:scale-95 text-[#282A27] text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all";
+    "cursor-pointer h-10 px-2.5 rounded-full bg-[#F5F2EB] border border-[#D8D2C7]/80 active:scale-95 text-[#282A27] text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all";
 
   const delBtnCls =
     "cursor-pointer h-10 px-2.5 rounded-full bg-[#FBF1EE] border border-[#E5C5BC]/70 active:scale-95 text-[#A43B2C] text-[11px] font-semibold whitespace-nowrap shrink-0 transition-all";
@@ -153,9 +153,9 @@ export function MobileBottomSheet() {
       mod.finishId ??
       (mod.type === "pegboard" ? deskFrameVariantId : deskTopVariantId);
     const swatches = FINISH_ORBS.filter((sw) =>
-      mod.type === "pegboard"
-        ? sw.id === "matte_black" || sw.id === "brushed_silver" || sw.id === "warm_white"
-        : sw.id === "walnut" || sw.id === "birch" || sw.id === "oak" || sw.id === "matte_black"
+      mod.type === "pegboard" || mod.type === "rail_bar"
+        ? sw.id === "warm_white" || sw.id === "brushed_silver" || sw.id === "matte_black"
+        : sw.id === "warm_white" || sw.id === "walnut" || sw.id === "birch" || sw.id === "matte_black"
     );
 
     body = (
@@ -169,19 +169,33 @@ export function MobileBottomSheet() {
             )}
           </div>
           {mod.type === "shelf" && (
-            <div className="flex items-center gap-1" role="group" aria-label="Shelf width">
+            <div className="flex items-center gap-1" role="group" aria-label="Shelf width and depth">
               {([60, 80] as const).map((w) => (
                 <button
                   key={w}
                   type="button"
                   onClick={() => setWallModuleWidth(mod.id, w)}
-                  className={`cursor-pointer h-10 px-3 rounded-full text-[12px] font-semibold tabular-nums border ${
+                  className={`cursor-pointer h-10 px-2.5 rounded-full text-[11.5px] font-semibold tabular-nums border ${
                     bayW === w
-                      ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
-                      : "bg-[#EAE6DD] text-[#282A27] border-[#D8D2C7]/80"
+                      ? "bg-[#2F3E30] text-[#FAF8F4] border-[#2F3E30]"
+                      : "bg-[#F5F2EB] text-[#181A18] border-[#181A18]/[0.08]"
                   }`}
                 >
-                  {w}cm
+                  {unit === "in" ? (w === 60 ? '24"' : '31"') : `${w}cm`}
+                </button>
+              ))}
+              {([20, 30] as const).map((d) => (
+                <button
+                  key={`d-${d}`}
+                  type="button"
+                  onClick={() => useDeskStore.getState().setWallModuleDepth(mod.id, d)}
+                  className={`cursor-pointer h-10 px-2.5 rounded-full text-[11.5px] font-semibold tabular-nums border ${
+                    (mod.depthCm ?? 30) === d
+                      ? "bg-[#EBF0EA] text-[#2F3E30] border-[#2F3E30]/35"
+                      : "bg-[#F5F2EB] text-[#6E6A63] border-[#181A18]/[0.08]"
+                  }`}
+                >
+                  {unit === "in" ? (d === 20 ? '8"D' : '12"D') : `${d}cm`}
                 </button>
               ))}
             </div>
@@ -465,7 +479,7 @@ export function MobileBottomSheet() {
               type="button"
               onClick={() => rotatePlacedItem(item.instanceId, 45)}
               aria-label="Rotate 45 degrees"
-              className="cursor-pointer h-10 px-3 rounded-full bg-[#EAE6DD] border border-[#D8D2C7]/80 text-[12px] font-semibold text-[#282A27] inline-flex items-center gap-1"
+              className="cursor-pointer h-10 px-3 rounded-full bg-[#F5F2EB] border border-[#D8D2C7]/80 text-[12px] font-semibold text-[#282A27] inline-flex items-center gap-1"
             >
               <RotateCw className="w-3.5 h-3.5" />
               <span>45°</span>
@@ -574,8 +588,8 @@ export function MobileBottomSheet() {
                 onClick={() => setDeskLength(opt.cm as DeskSpanCm)}
                 className={`cursor-pointer h-10 px-3 rounded-full text-[11.5px] font-semibold tabular-nums border ${
                   deskLength === opt.cm
-                    ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
-                    : "bg-[#EAE6DD] text-[#282A27] border-[#D8D2C7]/80"
+                    ? "bg-[#2F3E30] text-[#FAF8F4] border-[#2F3E30]"
+                    : "bg-[#F5F2EB] text-[#282A27] border-[#D8D2C7]/80"
                 }`}
               >
                 {unit === "in" ? opt.labelIn : `${opt.cm}cm`}
@@ -622,12 +636,16 @@ export function MobileBottomSheet() {
       if (!mod) return "";
       const t =
         mod.type === "shelf"
-          ? "Wall Shelf"
-          : mod.type === "drawer_cabinet"
-            ? "Drawers"
-            : mod.type === "glass_cabinet"
-              ? "Glass Cabinet"
-              : "Pegboard";
+          ? "U-Shelf"
+          : mod.type === "slanted_shelf"
+            ? "Display Shelf"
+            : mod.type === "rail_bar"
+              ? "Rail Bar"
+              : mod.type === "drawer_cabinet"
+                ? "Drawers"
+                : mod.type === "glass_cabinet"
+                  ? "Glass Cabinet"
+                  : "Pegboard";
       return `${t} · S${mod.bayIndex + 1} · ${mod.yCm}cm`;
     }
     if (selectedTarget.type === "obstacle") {
@@ -648,7 +666,7 @@ export function MobileBottomSheet() {
       onPointerDown={stop}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center animate-apple-sheet-up"
     >
-      <div className="pointer-events-auto w-full rounded-t-[24px] border-t border-x border-[#D8D2C7]/85 bg-[#F6F3EC]/95 backdrop-blur-xl shadow-[0_-12px_40px_rgba(30,36,31,0.16)] px-3.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="pointer-events-auto w-full rounded-t-[24px] border-t border-x border-[#D8D2C7]/85 bg-[#FAF8F4]/95 backdrop-blur-xl shadow-[0_-12px_40px_rgba(30,36,31,0.16)] px-3.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="w-9 h-1 rounded-full bg-[#D8D2C7] mx-auto mb-1" aria-hidden="true" />
         <div className="flex items-center justify-between gap-2 mb-2 min-h-[36px]">
           <span className="min-w-0 truncate text-[12.5px] font-semibold text-[#282A27]">
@@ -658,7 +676,7 @@ export function MobileBottomSheet() {
             type="button"
             onClick={() => setSelectedTarget(null)}
             aria-label="Close item controls"
-            className="cursor-pointer w-10 h-10 rounded-full bg-[#EAE6DD] text-[#77766F] hover:text-[#282A27] inline-flex items-center justify-center shrink-0 -my-1"
+            className="cursor-pointer w-10 h-10 rounded-full bg-[#F5F2EB] text-[#77766F] hover:text-[#282A27] inline-flex items-center justify-center shrink-0 -my-1"
           >
             <X className="w-4 h-4" />
           </button>

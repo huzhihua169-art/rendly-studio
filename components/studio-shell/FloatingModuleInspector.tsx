@@ -13,13 +13,14 @@ const MODULE_FINISH_SWATCHES: Array<{
   id: WoodFinishId | MetalFinishId | "warm_white";
   label: string;
   hex: string;
+  thumb?: string;
 }> = [
-  { id: "walnut", label: "American Walnut", hex: "#805536" },
-  { id: "birch", label: "Birch Marine Ply", hex: "#D4C1A5" },
+  { id: "warm_white", label: "Pure Matte White", hex: "#F3EFE6", thumb: "/images/macro-white-rail.jpg" },
+  { id: "walnut", label: "American Walnut", hex: "#805536", thumb: "/images/macro-walnut-rail.jpg" },
+  { id: "birch", label: "Birch Marine Ply", hex: "#D4C1A5", thumb: "/images/macro-cream-pegboard.jpg" },
   { id: "oak", label: "Nordic Light Oak", hex: "#C7A47C" },
-  { id: "matte_black", label: "Charcoal Black", hex: "#26282B" },
+  { id: "matte_black", label: "Charcoal Black", hex: "#232522" },
   { id: "brushed_silver", label: "Brushed Silver", hex: "#C9CDD1" },
-  { id: "warm_white", label: "Warm Chalk", hex: "#F3EFE6" },
 ];
 
 export function FloatingModuleInspector() {
@@ -42,6 +43,7 @@ export function FloatingModuleInspector() {
   const setSelectedTarget = useDeskStore((s) => s.setSelectedTarget);
   const updateWallModuleFinish = useDeskStore((s) => s.updateWallModuleFinish);
   const setWallModuleWidth = useDeskStore((s) => s.setWallModuleWidth);
+  const setWallModuleDepth = useDeskStore((s) => s.setWallModuleDepth);
   const duplicateWallModule = useDeskStore((s) => s.duplicateWallModule);
   const removeWallModule = useDeskStore((s) => s.removeWallModule);
 
@@ -62,51 +64,63 @@ export function FloatingModuleInspector() {
     return null;
   }
 
-  // Strictly single-line frosted-glass floating pill (zero wrapping, zero orphan dividers)
   const pillCls =
-    "pointer-events-auto apple-glass animate-apple-pop rounded-full h-11 px-4 flex flex-nowrap items-center gap-3 text-[12px] whitespace-nowrap max-w-[calc(100vw-24px)] overflow-x-auto no-scrollbar";
+    "pointer-events-auto apple-glass animate-apple-pop rounded-full h-12 px-4 flex flex-nowrap items-center gap-3 text-[12px] whitespace-nowrap max-w-[calc(100vw-24px)] overflow-x-auto no-scrollbar";
 
   const orbBaseCls =
-    "cursor-pointer w-6 h-6 rounded-full border border-black/15 shrink-0 transition-transform duration-150 apple-ease hover:scale-110 active:scale-95";
+    "cursor-pointer w-7 h-7 rounded-full border border-black/15 shrink-0 transition-transform duration-150 apple-ease hover:scale-110 active:scale-95 bg-cover bg-center";
 
   const actionBtnCls =
-    "cursor-pointer h-7 px-3 rounded-full bg-[#EAE6DD]/80 hover:bg-[#E4DED2] text-[#282A27] text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors";
+    "cursor-pointer h-7 px-3 rounded-full bg-[#F5F2EB] hover:bg-[#EBF0EA] border border-[#181A18]/[0.08] text-[#181A18] text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors";
 
   const dangerBtnCls =
-    "cursor-pointer h-7 px-3 rounded-full bg-[#EAE6DD]/80 hover:bg-[#F9E6E2] text-[#A43B2C] text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors";
+    "cursor-pointer h-7 px-3 rounded-full bg-[#F5F2EB] hover:bg-[#F9E6E2] border border-[#181A18]/[0.08] text-[#A43B2C] text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors";
 
   const closeBtnCls =
-    "cursor-pointer w-7 h-7 rounded-full hover:bg-[#E4DED2]/80 text-[#77766F] hover:text-[#282A27] inline-flex items-center justify-center shrink-0 transition-colors";
+    "cursor-pointer w-7 h-7 rounded-full hover:bg-[#EBF0EA] text-[#6E6A63] hover:text-[#181A18] inline-flex items-center justify-center shrink-0 transition-colors";
 
   const stopBubble = (e: React.SyntheticEvent) => {
     e.stopPropagation();
   };
 
-  // 1. Selected Wall Module (Shelf / Drawer Cabinet / Glass Cabinet / Pegboard)
   if (selectedTarget.type === "wall_module") {
     const mod = wallModules.find((m) => m.id === selectedTarget.moduleId);
     if (!mod) return null;
     const bayW = wallBays[mod.bayIndex]?.widthCm ?? 80;
     const activeFinish =
       mod.finishId ??
-      (mod.type === "pegboard" ? deskFrameVariantId : deskTopVariantId);
+      (mod.type === "pegboard"
+        ? "warm_white"
+        : mod.type === "rail_bar"
+          ? deskFrameVariantId
+          : deskTopVariantId);
     const title =
       mod.type === "shelf"
-        ? "Wall Shelf"
-        : mod.type === "drawer_cabinet"
-          ? "Drawers"
-          : mod.type === "glass_cabinet"
-            ? "Glass Cabinet"
-            : "Pegboard";
+        ? "U-Shelf"
+        : mod.type === "slanted_shelf"
+          ? "Display Shelf"
+          : mod.type === "rail_bar"
+            ? "Rail Bar"
+            : mod.type === "drawer_cabinet"
+              ? "Drawers"
+              : mod.type === "glass_cabinet"
+                ? "Glass Cabinet"
+                : "Pegboard";
+
+    const canResizeWidth =
+      mod.type === "shelf" ||
+      mod.type === "slanted_shelf" ||
+      mod.type === "pegboard" ||
+      mod.type === "rail_bar";
 
     const swatches = MODULE_FINISH_SWATCHES.filter((sw) =>
-      mod.type === "pegboard"
-        ? sw.id === "matte_black" ||
+      mod.type === "pegboard" || mod.type === "rail_bar"
+        ? sw.id === "warm_white" ||
           sw.id === "brushed_silver" ||
-          sw.id === "warm_white"
-        : sw.id === "walnut" ||
+          sw.id === "matte_black"
+        : sw.id === "warm_white" ||
+          sw.id === "walnut" ||
           sw.id === "birch" ||
-          sw.id === "oak" ||
           sw.id === "matte_black"
     );
 
@@ -117,10 +131,12 @@ export function FloatingModuleInspector() {
         onClick={stopBubble}
         className={pillCls}
       >
-        <span className="font-semibold text-[#282A27] shrink-0">{title}</span>
+        <span className="font-medium tracking-[-0.01em] text-[#181A18] shrink-0">
+          {title}
+        </span>
 
-        {mod.type === "shelf" && (
-          <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Shelf width">
+        {canResizeWidth && (
+          <div className="flex items-center gap-1 shrink-0" role="group" aria-label="Module width">
             {([60, 80] as const).map((w) => (
               <button
                 key={w}
@@ -128,13 +144,36 @@ export function FloatingModuleInspector() {
                 onClick={() => setWallModuleWidth(mod.id, w)}
                 className={`cursor-pointer h-6 px-2.5 rounded-full text-[11px] font-medium tabular-nums whitespace-nowrap transition-colors ${
                   bayW === w
-                    ? "bg-[#34483A] text-[#F6F3EC]"
-                    : "bg-[#EAE6DD]/80 text-[#77766F] hover:text-[#282A27]"
+                    ? "bg-[#2F3E30] text-[#FAF8F4]"
+                    : "bg-[#F5F2EB] text-[#6E6A63] hover:text-[#181A18]"
                 }`}
               >
-                {formatLength(w, unit, { compact: true })}
+                {unit === "in" ? (w === 60 ? '24"' : '31"') : `${w}cm`}
               </button>
             ))}
+          </div>
+        )}
+
+        {mod.type === "shelf" && (
+          <div className="flex items-center gap-1 shrink-0" role="group" aria-label="U-Shelf depth">
+            {([20, 30] as const).map((d) => {
+              const active = (mod.depthCm ?? 30) === d;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  data-shelf-depth={d}
+                  onClick={() => setWallModuleDepth(mod.id, d)}
+                  className={`cursor-pointer h-6 px-2 rounded-full text-[10.5px] font-medium tabular-nums whitespace-nowrap transition-colors ${
+                    active
+                      ? "bg-[#EBF0EA] text-[#2F3E30] border border-[#2F3E30]/35"
+                      : "bg-[#F5F2EB] text-[#6E6A63] hover:text-[#181A18]"
+                  }`}
+                >
+                  {unit === "in" ? (d === 20 ? '8" D' : '12" D') : `${d}cm`}
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -149,10 +188,12 @@ export function FloatingModuleInspector() {
               onClick={() => updateWallModuleFinish(mod.id, sw.id)}
               className={`${orbBaseCls} ${
                 activeFinish === sw.id
-                  ? "ring-2 ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A] scale-105"
+                  ? "ring-2 ring-offset-2 ring-offset-[#FAF8F4] ring-[#2F3E30] scale-105"
                   : "opacity-90 hover:opacity-100"
               }`}
-              style={{ backgroundColor: sw.hex }}
+              style={{
+                backgroundColor: sw.hex,
+              }}
             />
           ))}
         </div>
@@ -190,7 +231,6 @@ export function FloatingModuleInspector() {
     );
   }
 
-  // 2. Selected Door / Window / Outlet
   if (selectedTarget.type === "obstacle") {
     const obs = obstacles.find((o) => o.id === selectedTarget.obstacleId);
     if (!obs) return null;
@@ -201,27 +241,24 @@ export function FloatingModuleInspector() {
         onClick={stopBubble}
         className={pillCls}
       >
-        <span className="font-semibold text-[#282A27] shrink-0">
-          {obs.label}
-        </span>
-
+        <span className="font-medium text-[#181A18] shrink-0">{obs.label}</span>
         <div className="flex items-center gap-1.5 shrink-0 tabular-nums">
           <button
             type="button"
             onClick={() => updateObstacle(obs.id, { xCm: obs.xCm - 10 })}
             aria-label="Shift left 10cm"
-            className="cursor-pointer w-7 h-7 rounded-full bg-[#EAE6DD]/80 hover:bg-[#E4DED2] inline-flex items-center justify-center shrink-0"
+            className="cursor-pointer w-7 h-7 rounded-full bg-[#F5F2EB] hover:bg-[#EBF0EA] inline-flex items-center justify-center shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
           </button>
-          <span className="text-[11.5px] text-[#77766F] w-14 text-center">
+          <span className="text-[11.5px] text-[#6E6A63] w-14 text-center">
             {formatLength(obs.widthCm, unit, { compact: true })}
           </span>
           <button
             type="button"
             onClick={() => updateObstacle(obs.id, { xCm: obs.xCm + 10 })}
             aria-label="Shift right 10cm"
-            className="cursor-pointer w-7 h-7 rounded-full bg-[#EAE6DD]/80 hover:bg-[#E4DED2] inline-flex items-center justify-center shrink-0"
+            className="cursor-pointer w-7 h-7 rounded-full bg-[#F5F2EB] hover:bg-[#EBF0EA] inline-flex items-center justify-center shrink-0"
           >
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
@@ -249,7 +286,6 @@ export function FloatingModuleInspector() {
     );
   }
 
-  // 3. Selected Placed Gear or Free Decor
   if (selectedTarget.type === "instance") {
     const item = placedItems.find(
       (p) => p.instanceId === selectedTarget.instanceId
@@ -266,9 +302,7 @@ export function FloatingModuleInspector() {
         onClick={stopBubble}
         className={pillCls}
       >
-        <span className="font-semibold text-[#282A27] shrink-0">
-          {cat.shortName}
-        </span>
+        <span className="font-medium text-[#181A18] shrink-0">{cat.shortName}</span>
 
         {cat.variants.length > 1 && (
           <div className="flex items-center gap-2 shrink-0" role="group" aria-label="Item finish">
@@ -282,7 +316,7 @@ export function FloatingModuleInspector() {
                 onClick={() => updatePlacedItemVariant(item.instanceId, v.id)}
                 className={`${orbBaseCls} ${
                   item.variantId === v.id
-                    ? "ring-2 ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A] scale-105"
+                    ? "ring-2 ring-offset-2 ring-offset-[#FAF8F4] ring-[#2F3E30] scale-105"
                     : "opacity-90 hover:opacity-100"
                 }`}
                 style={{ backgroundColor: v.colorHex }}
@@ -335,7 +369,6 @@ export function FloatingModuleInspector() {
     );
   }
 
-  // 4. Desk Top or Steel Frame selected
   return (
     <div
       data-floating-inspector="desk"
@@ -343,7 +376,7 @@ export function FloatingModuleInspector() {
       onClick={stopBubble}
       className={pillCls}
     >
-      <span className="font-semibold text-[#282A27] shrink-0">
+      <span className="font-medium text-[#181A18] shrink-0">
         {hasDesk
           ? `${locale === "zh" ? "参考桌面" : "Ref Desk"} · ${formatLength(deskLength, unit, { compact: true })} ($0)`
           : locale === "zh"
@@ -359,8 +392,8 @@ export function FloatingModuleInspector() {
             onClick={() => setDeskLength(opt.cm as DeskSpanCm)}
             className={`cursor-pointer h-6 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap transition-colors ${
               deskLength === opt.cm
-                ? "bg-[#34483A] text-[#F6F3EC]"
-                : "bg-[#EAE6DD]/80 text-[#77766F] hover:text-[#282A27]"
+                ? "bg-[#2F3E30] text-[#FAF8F4]"
+                : "bg-[#F5F2EB] text-[#6E6A63] hover:text-[#181A18]"
             }`}
           >
             {unit === "in" ? opt.labelIn : `${opt.cm}cm`}
@@ -370,7 +403,7 @@ export function FloatingModuleInspector() {
 
       <div className="flex items-center gap-2 shrink-0" role="group" aria-label="Desk finish">
         {selectedTarget.type === "desk_frame"
-          ? MODULE_FINISH_SWATCHES.slice(3, 5).map((sw) => (
+          ? MODULE_FINISH_SWATCHES.slice(4, 6).map((sw) => (
               <button
                 key={sw.id}
                 type="button"
@@ -380,13 +413,13 @@ export function FloatingModuleInspector() {
                 onClick={() => setDeskFrameVariant(sw.id as MetalFinishId)}
                 className={`${orbBaseCls} ${
                   deskFrameVariantId === sw.id
-                    ? "ring-2 ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A] scale-105"
+                    ? "ring-2 ring-offset-2 ring-offset-[#FAF8F4] ring-[#2F3E30] scale-105"
                     : "opacity-90 hover:opacity-100"
                 }`}
                 style={{ backgroundColor: sw.hex }}
               />
             ))
-          : MODULE_FINISH_SWATCHES.slice(0, 3).map((sw) => (
+          : MODULE_FINISH_SWATCHES.slice(1, 4).map((sw) => (
               <button
                 key={sw.id}
                 type="button"
@@ -396,7 +429,7 @@ export function FloatingModuleInspector() {
                 onClick={() => setDeskTopVariant(sw.id as WoodFinishId)}
                 className={`${orbBaseCls} ${
                   deskTopVariantId === sw.id
-                    ? "ring-2 ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A] scale-105"
+                    ? "ring-2 ring-offset-2 ring-offset-[#FAF8F4] ring-[#2F3E30] scale-105"
                     : "opacity-90 hover:opacity-100"
                 }`}
                 style={{ backgroundColor: sw.hex }}

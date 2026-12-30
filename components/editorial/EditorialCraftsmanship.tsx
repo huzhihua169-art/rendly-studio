@@ -317,7 +317,7 @@ export function EditorialCraftsmanship() {
                     onClick={() => ctrlRef.current?.selectFeature(feat.id)}
                     className={`cursor-pointer pb-1 text-[13px] font-medium tracking-[0.01em] border-b transition-colors tabular-nums ${
                       isOn
-                        ? "border-[#181A18] text-[#181A18]"
+                        ? "border-[#2F3E30] text-[#2F3E30]"
                         : "border-transparent text-[#6E6A63] hover:text-[#181A18]"
                     }`}
                   >
@@ -360,12 +360,13 @@ export function EditorialCraftsmanship() {
         </div>
 
         {/* 3 understated hairline commitments */}
-        <div className="mt-20 md:mt-24 pt-9 border-t border-[#181A18]/12 grid grid-cols-1 gap-4 sm:grid-cols-3 text-center sm:text-left">
+        <div className="mt-20 md:mt-24 pt-9 border-t border-[#181A18]/[0.08] grid grid-cols-1 gap-4 sm:grid-cols-3 text-center sm:text-left">
           {COMMITMENTS.map((line) => (
             <p
               key={line}
-              className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#181A18]"
+              className="inline-flex items-center justify-center sm:justify-start gap-2 text-[11.5px] font-medium uppercase tracking-[0.16em] text-[#2F3E30]"
             >
+              <span className="w-1.5 h-1.5 rounded-full bg-[#4A5D4B] shrink-0" aria-hidden="true" />
               {line}
             </p>
           ))}

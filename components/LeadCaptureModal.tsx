@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { Check, Copy, Link2, Mail, X } from "lucide-react";
 import { getCopy } from "@/lib/i18n";
+import { submitLead } from "@/lib/leads";
 import { formatLength, formatMonthlyUsd } from "@/lib/units";
 import { computeBomSummary, useDeskStore } from "@/store/useDeskStore";
 import { useLocaleStore } from "@/store/useLocaleStore";
@@ -93,37 +94,24 @@ export function LeadCaptureModal() {
     setErrorMsg(null);
     setLeadEmail(trimmed);
 
-    const payload = {
+    const result = await submitLead({
       email: trimmed,
+      source: "studio",
+      configUrl: shareUrl,
+      estimatedTotal: bom.phase1TotalUsd,
+      unit,
       intent,
       presetId: roomSetupId,
-      totalUsd: bom.phase1TotalUsd,
       monthlyUsd,
       dimensionsLabel,
-      unit,
       locale,
-      cfgUrl: shareUrl,
       shopifyCartUrl: bom.shopifyCartUrl,
-      savedAt: new Date().toISOString(),
-    };
+    });
 
-    try {
-      const res = await fetch("/api/leads", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error("Save failed");
-    } catch {
-      // Fallback: still record locally so user never loses their saved layout link
-    }
-
-    try {
-      const prev = JSON.parse(localStorage.getItem("rendly-leads-v1") || "[]");
-      prev.push(payload);
-      localStorage.setItem("rendly-leads-v1", JSON.stringify(prev));
-    } catch {
-      // ignore storage quota errors
+    if (!result.ok) {
+      setStatus("error");
+      setErrorMsg(result.error ?? t.invalidEmail);
+      return;
     }
 
     if (typeof window !== "undefined") {
@@ -150,15 +138,18 @@ export function LeadCaptureModal() {
       aria-label={isReserve ? t.reserveTitle : t.emailTitle}
       data-lead-modal={intent}
       onClick={closeModal}
-      className="fixed inset-0 z-[60] bg-[#1E241F]/35 backdrop-blur-sm flex items-center justify-center p-4 animate-apple-backdrop"
+      className="fixed inset-0 z-[60] bg-[#181A18]/36 backdrop-blur-sm flex items-center justify-center p-4 animate-apple-backdrop"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[440px] rounded-[24px] border border-[#D8D2C7] bg-[#F6F3EC] p-6 md:p-7 shadow-[0_24px_60px_rgba(30,36,31,0.22)] animate-apple-modal"
+        className="w-full max-w-[440px] rounded-[26px] border border-[#181A18]/[0.08] bg-[#FAF8F4] p-6 md:p-7 shadow-[0_24px_60px_rgba(24,26,24,0.2)] animate-apple-modal"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-[20px] font-semibold leading-tight tracking-[-0.02em] text-[#282A27]">
+            <p className="text-[10.5px] font-medium uppercase tracking-[0.18em] text-[#4A5D4B]">
+              Early Access
+            </p>
+            <h2 className="mt-1 text-[21px] font-medium leading-tight tracking-[-0.025em] text-[#181A18]">
               {status === "success"
                 ? isReserve
                   ? t.successReserveTitle
@@ -179,24 +170,24 @@ export function LeadCaptureModal() {
             type="button"
             onClick={closeModal}
             aria-label="Close"
-            className="cursor-pointer w-8 h-8 rounded-full bg-[#EAE6DD] hover:bg-[#E4DED2] text-[#77766F] hover:text-[#282A27] inline-flex items-center justify-center shrink-0"
+            className="cursor-pointer w-8 h-8 rounded-full bg-[#F5F2EB] hover:bg-[#E4DED2] text-[#77766F] hover:text-[#282A27] inline-flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Summary pill */}
-        <div className="mt-4 rounded-2xl border border-[#D8D2C7]/80 bg-[#EAE6DD]/60 px-4 py-3 flex items-center justify-between gap-2 text-[12px] tabular-nums">
+        <div className="mt-4 rounded-2xl border border-[#D8D2C7]/80 bg-[#F5F2EB]/60 px-4 py-3 flex items-center justify-between gap-2 text-[12px] tabular-nums">
           <span className="text-[#5B5A53] truncate">{dimensionsLabel}</span>
-          <span className="font-semibold text-[#34483A] shrink-0">
+          <span className="font-semibold text-[#2F3E30] shrink-0">
             ${bom.phase1TotalUsd.toLocaleString()} · ${monthlyUsd}/mo
           </span>
         </div>
 
         {status === "success" ? (
           <div className="mt-5 space-y-3">
-            <div className="flex items-center gap-2 rounded-full border border-[#D8D2C7] bg-[#EAE6DD]/45 px-3.5 py-2">
-              <Link2 className="w-3.5 h-3.5 text-[#34483A] shrink-0" />
+            <div className="flex items-center gap-2 rounded-full border border-[#D8D2C7] bg-[#F5F2EB]/45 px-3.5 py-2">
+              <Link2 className="w-3.5 h-3.5 text-[#2F3E30] shrink-0" />
               <input
                 type="text"
                 readOnly
@@ -208,9 +199,9 @@ export function LeadCaptureModal() {
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="cursor-pointer inline-flex items-center gap-1 rounded-full bg-[#F6F3EC] border border-[#D8D2C7] px-2.5 py-1 text-[11px] font-medium text-[#282A27] hover:border-[#34483A]"
+                className="cursor-pointer inline-flex items-center gap-1 rounded-full bg-[#FAF8F4] border border-[#D8D2C7] px-2.5 py-1 text-[11px] font-medium text-[#282A27] hover:border-[#2F3E30]"
               >
-                {copied ? <Check className="w-3 h-3 text-[#34483A]" /> : <Copy className="w-3 h-3" />}
+                {copied ? <Check className="w-3 h-3 text-[#2F3E30]" /> : <Copy className="w-3 h-3" />}
                 <span>{copied ? t.copied : t.copyLink}</span>
               </button>
             </div>
@@ -218,7 +209,7 @@ export function LeadCaptureModal() {
             <button
               type="button"
               onClick={closeModal}
-              className="cursor-pointer w-full h-11 rounded-full bg-[#34483A] hover:bg-[#2A3B2F] text-[#F6F3EC] text-[13.5px] font-medium transition-colors"
+              className="cursor-pointer w-full h-11 rounded-full bg-[#2F3E30] hover:bg-[#233024] text-[#FAF8F4] text-[13.5px] font-medium transition-colors"
             >
               {t.done}
             </button>
@@ -232,7 +223,7 @@ export function LeadCaptureModal() {
               >
                 {t.emailLabel}
               </label>
-              <div className="flex items-center gap-2 h-11 rounded-full border border-[#D8D2C7] bg-[#FFFFFF]/70 px-4 focus-within:border-[#34483A]">
+              <div className="flex items-center gap-2 h-11 rounded-full border border-[#D8D2C7] bg-[#FFFFFF]/70 px-4 focus-within:border-[#2F3E30]">
                 <Mail className="w-4 h-4 text-[#77766F] shrink-0" />
                 <input
                   id="rendly-lead-email"
@@ -257,7 +248,7 @@ export function LeadCaptureModal() {
               type="submit"
               disabled={status === "submitting"}
               data-lead-submit="true"
-              className="cursor-pointer w-full h-11 rounded-full bg-[#34483A] hover:bg-[#2A3B2F] disabled:opacity-60 text-[#F6F3EC] text-[13.5px] font-medium shadow-[0_8px_20px_rgba(52,72,58,0.22)] transition-all active:scale-[0.985]"
+              className="cursor-pointer w-full h-11 rounded-full bg-[#2F3E30] hover:bg-[#233024] disabled:opacity-60 text-[#FAF8F4] text-[13.5px] font-medium shadow-[0_8px_20px_rgba(47,62,48,0.22)] transition-all active:scale-[0.985]"
             >
               {status === "submitting"
                 ? t.submitting

@@ -166,7 +166,9 @@ interface DeskGameStoreState {
   applyPalettePreset: (
     wood: WoodFinishId,
     metal: MetalFinishId,
-    label?: string
+    label?: string,
+    moduleOverride?: WoodFinishId | MetalFinishId | "warm_white",
+    pegboardOverride?: WoodFinishId | MetalFinishId | "warm_white"
   ) => void;
   setActiveBayIndex: (bayIndex: number) => void;
   setStudioMode: (mode: StudioMode) => void;
@@ -241,6 +243,7 @@ interface DeskGameStoreState {
   setWallModulePhase: (moduleId: string | string[], phase: BuyPhase) => void;
   setWallModulesPhase: (moduleIds: string[], phase: BuyPhase) => void;
   setWallModuleWidth: (moduleId: string, widthCm: 60 | 80) => boolean;
+  setWallModuleDepth: (moduleId: string, depthCm: 20 | 30) => void;
   duplicateWallModule: (moduleId: string) => void;
   removeWallModule: (moduleId: string) => void;
 
@@ -596,7 +599,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
 
       setSceneMode: (mode) => set({ sceneMode: mode, selectedTarget: null }),
       setActiveStep: (step) => set({ activeStep: step }),
-      applyPalettePreset: (wood, metal, label) => {
+      applyPalettePreset: (wood, metal, label, moduleOverride, pegboardOverride) => {
         playSnapSound("snap");
         set((state) => ({
           ...withHistory(state),
@@ -604,12 +607,17 @@ export const useDeskStore = create<DeskGameStoreState>()(
           deskFrameVariantId: metal,
           wallModules: state.wallModules.map((m) => ({
             ...m,
-            finishId: m.type === "pegboard" ? metal : wood,
+            finishId:
+              m.type === "pegboard"
+                ? (pegboardOverride ?? metal)
+                : m.type === "rail_bar"
+                  ? metal
+                  : (moduleOverride ?? wood),
           })),
           placedItems: state.placedItems.map((p) =>
             p.skuId === "RND-RSR-120" ? { ...p, variantId: wood } : p
           ),
-          statusToast: label ? `Palette applied: ${label}` : "Updated palette finishes",
+          statusToast: label ? `Finish applied: ${label}` : "Updated finishes",
         }));
       },
       setActiveBayIndex: (bayIndex) =>
@@ -873,10 +881,15 @@ export const useDeskStore = create<DeskGameStoreState>()(
               bayIndex: targetBayIdx,
               type: session.wallModuleType,
               yCm: targetY,
+              ...(session.wallModuleType === "shelf"
+                ? { depthCm: session.sourceSkuId.endsWith("20") ? 20 : 30 }
+                : {}),
               finishId:
                 session.wallModuleType === "pegboard"
-                  ? state.deskFrameVariantId
-                  : state.deskTopVariantId,
+                  ? "warm_white"
+                  : session.wallModuleType === "rail_bar"
+                    ? state.deskFrameVariantId
+                    : state.deskTopVariantId,
               isOpen: false,
               buyPhase: "phase_1",
             };
@@ -924,12 +937,16 @@ export const useDeskStore = create<DeskGameStoreState>()(
           playSnapSound("place");
           const label =
             session.wallModuleType === "shelf"
-              ? "Wall Shelf"
-              : session.wallModuleType === "pegboard"
-                ? "Steel Pegboard"
-                : session.wallModuleType === "drawer_cabinet"
-                  ? "Dual Drawers"
-                  : "Glass Cabinet";
+              ? "U-Shelf"
+              : session.wallModuleType === "slanted_shelf"
+                ? "Display Shelf"
+                : session.wallModuleType === "rail_bar"
+                  ? "Rail Bar"
+                  : session.wallModuleType === "pegboard"
+                    ? "Steel Pegboard"
+                    : session.wallModuleType === "drawer_cabinet"
+                      ? "Dual Drawers"
+                      : "Glass Cabinet";
           const baseToast =
             state.wallBays.length === 0
               ? `Added ${label} with new pillars`
@@ -1611,12 +1628,16 @@ export const useDeskStore = create<DeskGameStoreState>()(
         const needs80 = needs80cmSection(type);
         const label =
           type === "shelf"
-            ? "Wall Shelf"
-            : type === "drawer_cabinet"
-              ? "Dual Drawers"
-              : type === "glass_cabinet"
-                ? "Glass Cabinet"
-                : "Steel Pegboard";
+            ? "U-Shelf"
+            : type === "slanted_shelf"
+              ? "Display Shelf"
+              : type === "rail_bar"
+                ? "Rail Bar"
+                : type === "drawer_cabinet"
+                  ? "Dual Drawers"
+                  : type === "glass_cabinet"
+                    ? "Glass Cabinet"
+                    : "Steel Pegboard";
 
         const baseCol = detectRoomCollisions({
           obstacles: state.obstacles,
@@ -1744,8 +1765,13 @@ export const useDeskStore = create<DeskGameStoreState>()(
             bayIndex: bIdx,
             type,
             yCm: chosenY,
+            ...(type === "shelf" ? { depthCm: 20 as const } : {}),
             finishId:
-              type === "pegboard" ? state.deskFrameVariantId : state.deskTopVariantId,
+              type === "pegboard"
+                ? "warm_white"
+                : type === "rail_bar"
+                  ? state.deskFrameVariantId
+                  : state.deskTopVariantId,
             isOpen: false,
             buyPhase: "phase_1",
           };
@@ -1910,7 +1936,14 @@ export const useDeskStore = create<DeskGameStoreState>()(
       setWallModuleWidth: (moduleId, widthCm) => {
         const state = get();
         const mod = state.wallModules.find((m) => m.id === moduleId);
-        if (!mod || mod.type !== "shelf") return false;
+        if (
+          !mod ||
+          (mod.type !== "shelf" &&
+            mod.type !== "slanted_shelf" &&
+            mod.type !== "pegboard" &&
+            mod.type !== "rail_bar")
+        )
+          return false;
         const bay = state.wallBays[mod.bayIndex];
         if (!bay || bay.widthCm === widthCm) return false;
 
@@ -2015,6 +2048,17 @@ export const useDeskStore = create<DeskGameStoreState>()(
         return true;
       },
 
+      setWallModuleDepth: (moduleId, depthCm) => {
+        playSnapSound("snap");
+        set((state) => ({
+          ...withHistory(state),
+          wallModules: state.wallModules.map((m) =>
+            m.id === moduleId && m.type === "shelf" ? { ...m, depthCm } : m
+          ),
+          statusToast: `Shelf depth updated to ${depthCm === 20 ? '8" (20cm)' : '12" (30cm)'}`,
+        }));
+      },
+
       duplicateWallModule: (moduleId) => {
         const state = get();
         const src = state.wallModules.find((m) => m.id === moduleId);
@@ -2022,12 +2066,16 @@ export const useDeskStore = create<DeskGameStoreState>()(
         const needs80 = needs80cmSection(src.type);
         const label =
           src.type === "shelf"
-            ? "Wall Shelf"
-            : src.type === "drawer_cabinet"
-              ? "Dual Drawers"
-              : src.type === "glass_cabinet"
-                ? "Glass Cabinet"
-                : "Steel Pegboard";
+            ? "U-Shelf"
+            : src.type === "slanted_shelf"
+              ? "Display Shelf"
+              : src.type === "rail_bar"
+                ? "Rail Bar"
+                : src.type === "drawer_cabinet"
+                  ? "Dual Drawers"
+                  : src.type === "glass_cabinet"
+                    ? "Glass Cabinet"
+                    : "Steel Pegboard";
 
         // Candidate bay indices ordered by proximity: adjacent right, adjacent left, self, others
         const bayOrder: number[] = [];
@@ -2188,12 +2236,16 @@ export const useDeskStore = create<DeskGameStoreState>()(
 
           const label =
             target.type === "shelf"
-              ? "Wall Shelf"
-              : target.type === "drawer_cabinet"
-                ? "Dual Drawers"
-                : target.type === "glass_cabinet"
-                  ? "Glass Cabinet"
-                  : "Steel Pegboard";
+              ? "U-Shelf"
+              : target.type === "slanted_shelf"
+                ? "Display Shelf"
+                : target.type === "rail_bar"
+                  ? "Rail Bar"
+                  : target.type === "drawer_cabinet"
+                    ? "Dual Drawers"
+                    : target.type === "glass_cabinet"
+                      ? "Glass Cabinet"
+                      : "Steel Pegboard";
 
           return {
             ...withHistory(state),
@@ -2441,16 +2493,20 @@ export const useDeskStore = create<DeskGameStoreState>()(
           0,
           Math.min(Math.max(0, get().wallBays.length - 1), get().activeBayIndex)
         );
-        if (item.category === "overhead_shelf") {
+        if (item.category === "overhead_shelf" || item.category === "u_shelf") {
           get().addWallModule(bayIdx, "shelf");
           return null;
         }
+        if (item.category === "slanted_shelf") {
+          get().addWallModule(bayIdx, "slanted_shelf");
+          return null;
+        }
+        if (item.category === "rail_bar") {
+          get().addWallModule(bayIdx, "rail_bar");
+          return null;
+        }
         if (item.category === "pegboard") {
-          const pegBay =
-            get().wallBays[bayIdx]?.widthCm === 80
-              ? bayIdx
-              : Math.max(0, get().wallBays.findIndex((b) => b.widthCm === 80));
-          get().addWallModule(pegBay, "pegboard");
+          get().addWallModule(bayIdx, "pegboard");
           return null;
         }
         if (item.category === "cabinet_drawer") {
@@ -3117,6 +3173,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             b: m.bayIndex,
             t: m.type,
             y: m.yCm,
+            ...(m.depthCm ? { d: m.depthCm } : {}),
             f: m.finishId,
             o: m.isOpen,
             p: m.buyPhase,
@@ -3175,6 +3232,7 @@ export const useDeskStore = create<DeskGameStoreState>()(
             bayIndex: m.b,
             type: m.t,
             yCm: m.y,
+            ...(m.d === 20 || m.d === 30 ? { depthCm: m.d } : {}),
             finishId: m.f as WallModule["finishId"],
             isOpen: m.o,
             buyPhase: m.p ?? "phase_1",
@@ -3306,6 +3364,9 @@ export interface BomLineItem {
   instanceIds: string[];
   moduleIds?: string[];
   supplierNote?: string;
+  offerId?: string;
+  supplierSkuCode?: string;
+  unitCostCny?: number;
   observedPriceCny?: string | null;
   priceBasis?: "detail_sku" | "listing_promo" | "pending_detail" | "owned";
 }
@@ -3373,21 +3434,40 @@ export function computeBomSummary(state: {
     const bay = bays[mod.bayIndex];
     const widthCm = bay?.widthCm ?? 80;
     const phase: BuyPhase = mod.buyPhase ?? "phase_1";
+    const depthCm = mod.depthCm === 20 ? 20 : 30;
     const skuId =
       mod.type === "shelf"
         ? widthCm === 60
-          ? "RND-SHF-60"
-          : "RND-SHF-80"
-        : mod.type === "drawer_cabinet"
-          ? "RND-DRW-80"
-          : mod.type === "glass_cabinet"
-            ? "RND-CAB-80"
-            : "RND-PEG-8040";
+          ? depthCm === 20
+            ? "RND-USHF-6020"
+            : "RND-SHF-60"
+          : depthCm === 20
+            ? "RND-USHF-8020"
+            : "RND-SHF-80"
+        : mod.type === "slanted_shelf"
+          ? widthCm === 60
+            ? "RND-SLNT-60"
+            : "RND-SLNT-80"
+          : mod.type === "rail_bar"
+            ? widthCm === 60
+              ? "RND-RAILBAR-60"
+              : "RND-RAILBAR-80"
+            : mod.type === "drawer_cabinet"
+              ? "RND-DRW-80"
+              : mod.type === "glass_cabinet"
+                ? "RND-CAB-80"
+                : widthCm === 60
+                  ? "RND-PEG-6060"
+                  : "RND-PEG-8060";
     const item = catalogItemsBySku[skuId];
     if (!item) continue;
     const preferredFinish =
       mod.finishId ??
-      (mod.type === "pegboard" ? state.deskFrameVariantId : state.deskTopVariantId);
+      (mod.type === "pegboard"
+        ? "warm_white"
+        : mod.type === "rail_bar"
+          ? state.deskFrameVariantId
+          : state.deskTopVariantId);
     const v =
       item.variants.find((x) => x.id === preferredFinish) ??
       item.variants.find((x) => x.id === item.defaultVariantId) ??
@@ -3407,7 +3487,10 @@ export function computeBomSummary(state: {
         variantLabel: v.enLabel ?? v.label,
         shopifyVariantId: v.shopifyVariantId,
         colorHex: v.colorHex,
-        dimensionsCm: { ...item.dimensionsCm, w: widthCm },
+        dimensionsCm:
+          mod.type === "shelf"
+            ? { ...item.dimensionsCm, w: widthCm, d: depthCm }
+            : { ...item.dimensionsCm, w: widthCm },
         unitPriceUsd: item.priceUsd,
         quantity: 1,
         subtotalUsd: item.priceUsd,
@@ -3417,6 +3500,9 @@ export function computeBomSummary(state: {
         instanceIds: [],
         moduleIds: [mod.id],
         supplierNote: item.supplier?.supplierName,
+        offerId: item.supplier?.offerId,
+        supplierSkuCode: item.supplier?.supplierSkuCode,
+        unitCostCny: item.supplier?.unitCostCny,
         observedPriceCny: item.supplier?.observedPriceCny,
         priceBasis: item.supplier?.priceBasis,
       });

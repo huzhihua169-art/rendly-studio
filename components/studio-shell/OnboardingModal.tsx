@@ -66,7 +66,7 @@ function SetupThumb({ setupId }: { setupId: RoomSetupId }) {
 
   return (
     <svg viewBox="0 0 180 86" className="w-full h-full" aria-hidden="true">
-      <rect width="180" height="86" fill="#EAE6DD" />
+      <rect width="180" height="86" fill="#F5F2EB" />
       <rect x="0" y="72" width="180" height="14" fill="#DFD9CE" />
       {[36, 94, 144].map((x) => (
         <rect
@@ -89,7 +89,7 @@ function SetupThumb({ setupId }: { setupId: RoomSetupId }) {
         width="124"
         height="4"
         rx="0.8"
-        fill="#F6F3EC"
+        fill="#FAF8F4"
         stroke="#9A9386"
         strokeWidth="0.8"
         strokeDasharray="3 2"
@@ -140,9 +140,9 @@ function OnboardingModalBody() {
       aria-label={t.onboardingTitle}
       data-onboarding-modal="true"
       onClick={(e) => e.stopPropagation()}
-      className="ios-scroll fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto overscroll-contain touch-pan-y px-3 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 bg-[#EAE6DD]/46 backdrop-blur-md animate-apple-backdrop"
+      className="ios-scroll fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto overscroll-contain touch-pan-y px-3 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 bg-[#F5F2EB]/55 backdrop-blur-md animate-apple-backdrop"
     >
-      <div className="my-auto w-full max-w-[680px] shrink-0 rounded-[24px] border border-[#D8D2C7]/85 bg-[#F6F3EC]/96 backdrop-blur-xl shadow-[0_24px_70px_rgba(30,36,31,0.16)] overflow-hidden animate-apple-modal">
+      <div className="my-auto w-full max-w-[680px] shrink-0 rounded-[26px] border border-[#181A18]/[0.08] bg-[#FAF8F4]/96 backdrop-blur-xl shadow-[0_24px_70px_rgba(24,26,24,0.12)] overflow-hidden animate-apple-modal">
         {/* Header */}
         <div className="px-5 sm:px-8 pt-5 sm:pt-6 pb-3.5 sm:pb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -153,12 +153,12 @@ function OnboardingModalBody() {
               <span className="inline-flex items-center gap-1">
                 <span
                   className={`h-1.5 rounded-full transition-all duration-200 apple-ease ${
-                    step === 1 ? "w-5 bg-[#34483A]" : "w-1.5 bg-[#D8D2C7]"
+                    step === 1 ? "w-5 bg-[#2F3E30]" : "w-1.5 bg-[#D8D2C7]"
                   }`}
                 />
                 <span
                   className={`h-1.5 rounded-full transition-all duration-200 apple-ease ${
-                    step === 2 ? "w-5 bg-[#34483A]" : "w-1.5 bg-[#D8D2C7]"
+                    step === 2 ? "w-5 bg-[#2F3E30]" : "w-1.5 bg-[#D8D2C7]"
                   }`}
                 />
               </span>
@@ -176,7 +176,7 @@ function OnboardingModalBody() {
             data-onboarding-skip="true"
             onClick={() => setOnboardingOpen(false)}
             aria-label={t.skip}
-            className="cursor-pointer shrink-0 h-9 px-3 sm:px-4 rounded-full text-[12px] font-medium text-[#77766F] hover:text-[#282A27] bg-[#EAE6DD]/70 sm:bg-transparent hover:bg-[#E4DED2]/80 inline-flex items-center gap-1 whitespace-nowrap"
+            className="cursor-pointer shrink-0 h-9 px-3 sm:px-4 rounded-full text-[12px] font-medium text-[#77766F] hover:text-[#282A27] bg-[#F5F2EB]/70 sm:bg-transparent hover:bg-[#E4DED2]/80 inline-flex items-center gap-1 whitespace-nowrap"
           >
             <span>{t.skip}</span>
             <X className="w-3.5 h-3.5" />
@@ -197,17 +197,17 @@ function OnboardingModalBody() {
                       type="button"
                       data-onboarding-space={setup.id}
                       onClick={() => handleSelectSetup(setup.id)}
-                      className={`group cursor-pointer rounded-2xl border overflow-hidden text-left bg-[#F6F3EC] transition-all duration-200 apple-ease active:scale-[0.985] ${
+                      className={`group cursor-pointer rounded-2xl border overflow-hidden text-left bg-[#FAF8F4] transition-all duration-200 apple-ease active:scale-[0.985] ${
                         isSelected
-                          ? "border-[#34483A] ring-2 ring-[#34483A]/18 shadow-[0_10px_28px_rgba(30,36,31,0.09)]"
-                          : "border-[#D8D2C7]/85 hover:border-[#71816E]"
+                          ? "border-[#2F3E30] ring-2 ring-[#2F3E30]/18 shadow-[0_10px_28px_rgba(30,36,31,0.09)]"
+                          : "border-[#D8D2C7]/85 hover:border-[#4A5D4B]"
                       }`}
                     >
                       <div className="relative h-[68px] sm:h-[94px] w-full overflow-hidden border-b border-[#D8D2C7]/70">
                         <SetupThumb setupId={setup.id} />
                         {setup.id === "minimal_work" && (
                           <span
-                            className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#C77D5B] ring-2 ring-[#F6F3EC]"
+                            className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#C77D5B] ring-2 ring-[#FAF8F4]"
                             aria-hidden="true"
                           />
                         )}
@@ -217,7 +217,7 @@ function OnboardingModalBody() {
                           <div className="min-w-0 text-[12px] sm:text-[13.5px] font-semibold text-[#282A27] truncate">
                             {setup.name}
                           </div>
-                          <span className="shrink-0 text-[11px] sm:text-[12px] font-semibold text-[#34483A] tabular-nums">
+                          <span className="shrink-0 text-[11px] sm:text-[12px] font-semibold text-[#2F3E30] tabular-nums">
                             ${setup.referencePriceUsd}
                           </span>
                         </div>
@@ -234,7 +234,7 @@ function OnboardingModalBody() {
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between text-[12px] font-medium text-[#282A27]">
                   <span>{t.deskWidthLabel}</span>
-                  <span className="text-[11px] text-[#71816E] font-medium">
+                  <span className="text-[11px] text-[#4A5D4B] font-medium">
                     $0
                   </span>
                 </div>
@@ -249,8 +249,8 @@ function OnboardingModalBody() {
                         onClick={() => setSelectedDeskCm(opt.cm)}
                         className={`cursor-pointer rounded-xl border px-3 py-2.5 text-center transition-all tabular-nums ${
                           active
-                            ? "bg-[#34483A] text-[#F6F3EC] border-[#34483A]"
-                            : "bg-[#EAE6DD]/55 text-[#282A27] border-[#D8D2C7] hover:border-[#71816E]"
+                            ? "bg-[#2F3E30] text-[#FAF8F4] border-[#2F3E30]"
+                            : "bg-[#F5F2EB]/55 text-[#282A27] border-[#D8D2C7] hover:border-[#4A5D4B]"
                         }`}
                       >
                         <div className="text-[14px] font-semibold">
@@ -258,7 +258,7 @@ function OnboardingModalBody() {
                         </div>
                         <div
                           className={`text-[10.5px] ${
-                            active ? "text-[#F6F3EC]/80" : "text-[#77766F]"
+                            active ? "text-[#FAF8F4]/80" : "text-[#77766F]"
                           }`}
                         >
                           {locale === "zh" ? opt.tagZh : opt.tagEn}
@@ -274,7 +274,7 @@ function OnboardingModalBody() {
                   type="button"
                   data-onboarding-next="true"
                   onClick={() => setStep(2)}
-                  className="cursor-pointer h-11 px-6 rounded-full bg-[#34483A] hover:bg-[#2A3B2F] text-[#F6F3EC] text-[13.5px] font-medium inline-flex items-center gap-2 transition-all active:scale-[0.98]"
+                  className="cursor-pointer h-11 px-6 rounded-full bg-[#2F3E30] hover:bg-[#233024] text-[#FAF8F4] text-[13.5px] font-medium inline-flex items-center gap-2 transition-all active:scale-[0.98]"
                 >
                   <span>{chosenSetup.name} · Next</span>
                   <ArrowRight className="w-4 h-4" />
@@ -299,20 +299,20 @@ function OnboardingModalBody() {
                         onClick={() => setSelectedWood(orb.id)}
                         className={`cursor-pointer rounded-2xl border py-3.5 px-3 flex flex-col items-center gap-2 transition-all active:scale-[0.98] ${
                           active
-                            ? "border-[#34483A] bg-[#EAE6DD]/80"
-                            : "border-[#D8D2C7]/85 bg-[#F6F3EC] hover:border-[#71816E]"
+                            ? "border-[#2F3E30] bg-[#F5F2EB]/80"
+                            : "border-[#D8D2C7]/85 bg-[#FAF8F4] hover:border-[#4A5D4B]"
                         }`}
                       >
                         <span
                           className={`w-12 h-12 sm:w-14 sm:h-14 rounded-full shadow-md flex items-center justify-center transition-transform ${
                             active
-                              ? "ring-2 ring-offset-2 ring-offset-[#F6F3EC] ring-[#34483A] scale-105"
+                              ? "ring-2 ring-offset-2 ring-offset-[#FAF8F4] ring-[#2F3E30] scale-105"
                               : ""
                           }`}
                           style={{ background: orb.gradient }}
                         >
                           {active && (
-                            <Check className="w-4 h-4 text-[#F6F3EC] drop-shadow" />
+                            <Check className="w-4 h-4 text-[#FAF8F4] drop-shadow" />
                           )}
                         </span>
                         <span className="text-[12.5px] font-semibold text-[#282A27]">
@@ -340,13 +340,13 @@ function OnboardingModalBody() {
                         onClick={() => setSelectedMetal(orb.id)}
                         className={`cursor-pointer rounded-2xl border px-4 py-3 flex items-center gap-3 transition-all active:scale-[0.98] ${
                           active
-                            ? "border-[#34483A] bg-[#EAE6DD]/80"
-                            : "border-[#D8D2C7]/85 bg-[#F6F3EC] hover:border-[#71816E]"
+                            ? "border-[#2F3E30] bg-[#F5F2EB]/80"
+                            : "border-[#D8D2C7]/85 bg-[#FAF8F4] hover:border-[#4A5D4B]"
                         }`}
                       >
                         <span
                           className={`w-8 h-8 rounded-full border border-black/15 shrink-0 flex items-center justify-center ${
-                            active ? "ring-2 ring-offset-2 ring-[#34483A]" : ""
+                            active ? "ring-2 ring-offset-2 ring-[#2F3E30]" : ""
                           }`}
                           style={{ backgroundColor: orb.hex }}
                         >
@@ -355,7 +355,7 @@ function OnboardingModalBody() {
                               className={`w-3.5 h-3.5 ${
                                 orb.id === "brushed_silver"
                                   ? "text-[#282A27]"
-                                  : "text-[#F6F3EC]"
+                                  : "text-[#FAF8F4]"
                               }`}
                             />
                           )}
@@ -373,7 +373,7 @@ function OnboardingModalBody() {
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="cursor-pointer h-11 px-5 rounded-full border border-[#D8D2C7] bg-[#EAE6DD]/55 hover:bg-[#E4DED2] text-[13px] font-medium text-[#282A27] inline-flex items-center gap-1.5 transition-colors"
+                  className="cursor-pointer h-11 px-5 rounded-full border border-[#D8D2C7] bg-[#F5F2EB]/55 hover:bg-[#E4DED2] text-[13px] font-medium text-[#282A27] inline-flex items-center gap-1.5 transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>{t.back}</span>
@@ -390,7 +390,7 @@ function OnboardingModalBody() {
                       selectedMetal
                     )
                   }
-                  className="cursor-pointer h-11 px-6 rounded-full bg-[#34483A] hover:bg-[#2A3B2F] text-[#F6F3EC] text-[13.5px] font-medium inline-flex items-center gap-2 whitespace-nowrap shadow-[0_8px_22px_rgba(52,72,58,0.28)] transition-all active:scale-[0.98]"
+                  className="cursor-pointer h-11 px-6 rounded-full bg-[#2F3E30] hover:bg-[#233024] text-[#FAF8F4] text-[13.5px] font-medium inline-flex items-center gap-2 whitespace-nowrap shadow-[0_8px_22px_rgba(52,72,58,0.28)] transition-all active:scale-[0.98]"
                 >
                   <span>{t.startBuilding}</span>
                   <ArrowRight className="w-4 h-4" />

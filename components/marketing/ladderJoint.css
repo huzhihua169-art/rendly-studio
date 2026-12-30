@@ -4,38 +4,38 @@
  */
 
 .rn-iso-scope {
-  --anatomy-page: #eae6dd;
-  --anatomy-card: #f6f3ec;
-  --anatomy-paper: #f6f3ec;
-  --anatomy-face: #ede8de;
+  --anatomy-page: #f5f2eb;
+  --anatomy-card: #faf8f4;
+  --anatomy-paper: #faf8f4;
+  --anatomy-face: #f0ece3;
   --anatomy-top: #e8e9ec;
   --anatomy-text: #4c4b45;
-  --anatomy-strong: #282a27;
-  --anatomy-muted: #77766f;
+  --anatomy-strong: #181a18;
+  --anatomy-muted: #6e6a63;
   --anatomy-shade-0: #9da2a8;
   --anatomy-shade-1: #b4b9bf;
   --anatomy-shade-2: #c9cdd1;
   --anatomy-shade-3: #d7dbe0;
-  --anatomy-lit-top: #f2f4f0;
-  --anatomy-lit-shade: #dce3dc;
-  --anatomy-hi: #282a27;
-  --anatomy-mid: #6e6d66;
+  --anatomy-lit-top: #ebf0ea;
+  --anatomy-lit-shade: #d6dfd5;
+  --anatomy-hi: #181a18;
+  --anatomy-mid: #6e6a63;
   --anatomy-lo: #a6a095;
   --anatomy-faint: #d8d2c7;
-  --anatomy-lit: #34483a;
+  --anatomy-lit: #2f3e30;
   --anatomy-halo: #6a6458;
-  --anatomy-halo-opacity: 0.2;
-  --anatomy-dot: #282a27;
+  --anatomy-halo-opacity: 0.16;
+  --anatomy-dot: #181a18;
   --anatomy-red: #c77d5b;
-  --anatomy-green: #34483a;
-  --anatomy-blue: #71816e;
+  --anatomy-green: #2f3e30;
+  --anatomy-blue: #4a5d4b;
   --anatomy-weight: 0.6px;
   --anatomy-ease: cubic-bezier(0.32, 0.72, 0, 1);
-  --rn-forest: #34483a;
-  --rn-moss: #71816e;
+  --rn-forest: #2f3e30;
+  --rn-moss: #4a5d4b;
   --rn-terracotta: #c77d5b;
-  --rn-surface-2: #e4ded2;
-  --rn-border: #d8d2c7;
+  --rn-surface-2: #ebe6dc;
+  --rn-border: rgba(24, 26, 24, 0.08);
   font-variant-numeric: tabular-nums;
 }
 
@@ -246,15 +246,15 @@
 }
 
 .rn-iso-scope .it[data-mat="forest"] {
-  --anatomy-top: #4f6957;
-  --anatomy-shade-3: #415848;
-  --anatomy-shade-2: #34483a;
-  --anatomy-shade-1: #28382d;
-  --anatomy-shade-0: #1d2921;
-  --anatomy-hi: #71816e;
-  --anatomy-mid: #536658;
-  --anatomy-lo: #3e5043;
-  --anatomy-faint: #5e7263;
+  --anatomy-top: #4a5d4b;
+  --anatomy-shade-3: #3c4f3d;
+  --anatomy-shade-2: #2f3e30;
+  --anatomy-shade-1: #233024;
+  --anatomy-shade-0: #1a241b;
+  --anatomy-hi: #4a5d4b;
+  --anatomy-mid: #3e503f;
+  --anatomy-lo: #2f3e30;
+  --anatomy-faint: #586c59;
 }
 
 /* Alternate Finish: Walnut + Matte Black */

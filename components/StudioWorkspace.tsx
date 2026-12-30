@@ -84,7 +84,7 @@ const StudioCanvas = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="pointer-events-none w-full h-full flex flex-col items-center justify-center bg-[#EAE6DD] text-[#77766F]">
+      <div className="pointer-events-none w-full h-full flex flex-col items-center justify-center bg-[#F5F2EB] text-[#77766F]">
         <div className="text-[22px] font-semibold tracking-tight text-[#282A27]">
           rendly
         </div>
@@ -386,7 +386,7 @@ export function StudioWorkspace() {
   return (
     <div
       data-studio-root="true"
-      className="fixed inset-0 w-full h-dvh overflow-hidden bg-[#EAE6DD] text-[#282A27] select-none"
+      className="fixed inset-0 w-full h-dvh overflow-hidden bg-[#F5F2EB] text-[#181A18] select-none"
     >
       {/* 100% Full-Screen Spatial Stage (3D Room or Instant 2D Fallback) */}
       <section
@@ -394,7 +394,7 @@ export function StudioWorkspace() {
         data-stage-dropzone="true"
         className={`absolute inset-0 w-full h-full transition-shadow duration-200 ${
           dragPreview || dragSession
-            ? "ring-2 ring-inset ring-[#34483A]/28"
+            ? "ring-2 ring-inset ring-[#2F3E30]/28"
             : ""
         }`}
       >
@@ -423,8 +423,8 @@ export function StudioWorkspace() {
         <div
           className={`pointer-events-none fixed left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[calc(100vw-24px)] md:max-w-[calc(100vw-40px)] ${
             tapToPlaceSku
-              ? "top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] md:top-[68px] z-40"
-              : "top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] md:top-[68px] z-20"
+              ? "top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] md:top-[68px] z-30"
+              : "top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] md:top-[68px] z-25"
           }`}
         >
           {tapToPlaceSku ? (
@@ -432,24 +432,30 @@ export function StudioWorkspace() {
               data-tap-place-pill="true"
               onClick={(e) => e.stopPropagation()}
               onPointerDown={(e) => e.stopPropagation()}
-              className="pointer-events-auto animate-apple-pop min-h-[44px] pl-3.5 pr-1.5 rounded-full border border-[#B7CDB9]/85 bg-[#F6F3EC]/95 backdrop-blur-md shadow-[0_8px_26px_rgba(47,74,55,0.14)] inline-flex items-center gap-2.5 max-w-full"
+              className="pointer-events-auto animate-apple-pop min-h-[44px] pl-3.5 pr-1.5 rounded-full border border-[#B7CDB9]/85 bg-[#FAF8F4]/95 backdrop-blur-md shadow-[0_8px_26px_rgba(47,74,55,0.14)] inline-flex items-center gap-2.5 max-w-full"
             >
-              <span className="w-5 h-5 rounded-full bg-[#3F664B] text-[#F6F3EC] inline-flex items-center justify-center shrink-0">
+              <span className="w-5 h-5 rounded-full bg-[#3F664B] text-[#FAF8F4] inline-flex items-center justify-center shrink-0">
                 <Plus className="w-3.5 h-3.5" />
               </span>
               <span className="text-[12.5px] font-medium text-[#282A27] truncate">
                 Tap a + spot to place{" "}
                 <span className="font-semibold text-[#2F4A37]">
-                  {tapToPlaceSku.startsWith("RND-SHF-")
-                    ? "Wall Shelf"
-                    : catalogItemsBySku[tapToPlaceSku]?.shortName ?? "item"}
+                  {tapToPlaceSku.startsWith("RND-SHF-") || tapToPlaceSku.startsWith("RND-USHF-")
+                    ? "U-Shelf"
+                    : tapToPlaceSku.startsWith("RND-SLNT-")
+                      ? "Display Shelf"
+                      : tapToPlaceSku.startsWith("RND-PEG-")
+                        ? "Pegboard"
+                        : tapToPlaceSku.startsWith("RND-RAILBAR-")
+                          ? "Rail Bar"
+                          : catalogItemsBySku[tapToPlaceSku]?.shortName ?? "item"}
                 </span>
               </span>
               <button
                 type="button"
                 data-tap-place-cancel="true"
                 onClick={() => cancelTapToPlace()}
-                className="cursor-pointer h-9 px-3.5 rounded-full bg-[#EAE6DD] hover:bg-[#E4DED2] text-[#282A27] text-[12px] font-semibold shrink-0 transition-colors"
+                className="cursor-pointer h-9 px-3.5 rounded-full bg-[#F5F2EB] hover:bg-[#E4DED2] text-[#282A27] text-[12px] font-semibold shrink-0 transition-colors"
               >
                 Cancel
               </button>
@@ -484,7 +490,7 @@ export function StudioWorkspace() {
         !posterModalOpen &&
         !(isMobile && activeErrorMsg) && (
           <div
-            className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-[#34483A]/92 backdrop-blur-md text-[#F6F3EC] text-[11.5px] font-medium shadow-[0_8px_22px_rgba(30,36,31,0.16)] whitespace-nowrap animate-apple-pop max-w-[calc(100vw-24px)] truncate ${
+            className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-[#2F3E30]/92 backdrop-blur-md text-[#FAF8F4] text-[11.5px] font-medium shadow-[0_8px_22px_rgba(30,36,31,0.16)] whitespace-nowrap animate-apple-pop max-w-[calc(100vw-24px)] truncate ${
               isMobile
                 ? "top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] z-40"
                 : dockCollapsed
@@ -500,7 +506,7 @@ export function StudioWorkspace() {
       {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && !hintDismissed && !statusToast && (
         <div
           data-interaction-hint="true"
-          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-10 px-4 py-1 rounded-full bg-[#F6F3EC]/72 backdrop-blur-sm text-[11px] font-medium text-[#77766F] whitespace-nowrap transition-opacity duration-500 apple-ease hidden md:block ${
+          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 z-10 px-4 py-1 rounded-full bg-[#FAF8F4]/72 backdrop-blur-sm text-[11px] font-medium text-[#77766F] whitespace-nowrap transition-opacity duration-500 apple-ease hidden md:block ${
             dockCollapsed ? "bottom-[76px]" : "bottom-[176px]"
           }`}
         >
@@ -524,7 +530,7 @@ export function StudioWorkspace() {
             dockCollapsed ? "bottom-[72px] md:bottom-4" : "bottom-[164px] md:bottom-4"
           }`}
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-[#34483A]" aria-hidden="true" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#2F3E30]" aria-hidden="true" />
           <span>
             {hasDesk
               ? `${locale === "zh" ? "参考桌面" : "Ref Desk"} · ${formatLength(deskLength, unit, { compact: true })} · $0`
@@ -566,8 +572,8 @@ export function StudioWorkspace() {
             aria-label={viewDimension === "2d" ? "Switch to 3D" : "Switch to 2D"}
             className={`cursor-pointer h-8 px-3 md:px-3.5 rounded-full text-[11.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
               viewDimension === "2d"
-                ? "bg-[#34483A] text-[#F6F3EC]"
-                : "text-[#282A27] hover:bg-[#E4DED2]/80"
+                ? "bg-[#2F3E30] text-[#FAF8F4]"
+                : "text-[#181A18] hover:bg-[#EBF0EA]/70"
             }`}
           >
             {viewDimension === "2d" ? (

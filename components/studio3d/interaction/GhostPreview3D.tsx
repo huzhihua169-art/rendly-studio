@@ -40,7 +40,7 @@ export function GhostPreview3D() {
 
   if (!dragSession) return null;
 
-  const color = dragSession.isValid ? "#34483A" : "#C75B4B";
+  const color = dragSession.isValid ? "#2F3E30" : "#C75B4B";
   let wM = Math.max(0.08, dragSession.snappedWidthCm / 100);
   let dM = Math.max(0.04, dragSession.snappedDepthCm / 100);
   let hM = Math.max(0.03, dragSession.snappedHeightCm / 100);
@@ -52,16 +52,32 @@ export function GhostPreview3D() {
     // Match physical module body (innerW = bayW - 2.4cm) for faithful preview
     wM = Math.max(0.2, (dragSession.snappedWidthCm - 2.4) / 100);
     if (dragSession.wallModuleType === "pegboard") {
-      hM = 0.4;
+      hM = 0.6;
       dM = 0.022;
       pos = [
         dragSession.snappedXCm / 100,
         yM,
         BACK_WALL_Z_M + 0.018 + dM / 2,
       ];
+    } else if (dragSession.wallModuleType === "slanted_shelf") {
+      hM = 0.28;
+      dM = 0.1;
+      pos = [
+        dragSession.snappedXCm / 100,
+        yM,
+        BACK_WALL_Z_M + 0.022 + dM / 2,
+      ];
+    } else if (dragSession.wallModuleType === "rail_bar") {
+      hM = 0.08;
+      dM = 0.12;
+      pos = [
+        dragSession.snappedXCm / 100,
+        yM,
+        BACK_WALL_Z_M + 0.022 + dM / 2,
+      ];
     } else if (dragSession.wallModuleType === "shelf") {
-      hM = 0.026;
-      dM = 0.29;
+      hM = 0.032;
+      dM = dragSession.snappedDepthCm === 20 ? 0.2 : 0.29;
       pos = [
         dragSession.snappedXCm / 100,
         yM,

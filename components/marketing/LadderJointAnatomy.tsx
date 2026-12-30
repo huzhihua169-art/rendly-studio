@@ -492,7 +492,7 @@ export function LadderJointAnatomy() {
       >
         {/* Left: Pure Isometric Vector Plate */}
         <div className="lg:col-span-7 relative rounded-[24px] border border-[#D8D2C7] bg-[#F6F3EC] p-5 md:p-8 flex flex-col justify-between overflow-hidden shadow-[0_18px_46px_-34px_rgba(40,42,39,0.2)]">
-          {/* Clean corner label row (zero Fig 01 / Ortho FOV jargon) */}
+          {/* Clean corner label row */}
           <div className="flex items-center justify-between gap-2 text-[11px] font-medium tracking-[0.07em] uppercase text-[#77766F]">
             <span className="text-[#282A27] font-semibold">{t.cardTitle}</span>
             <span className="text-[#34483A] truncate tabular-nums">

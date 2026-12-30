@@ -101,8 +101,8 @@ export function TopLeftIsland() {
                   }}
                   className={`cursor-pointer w-full rounded-xl px-3 py-2.5 text-left flex items-center justify-between gap-2.5 transition-colors duration-150 ${
                     active
-                      ? "bg-[#34483A] text-[#F6F3EC]"
-                      : "text-[#282A27] hover:bg-[#E4DED2]/75"
+                      ? "bg-[#2F3E30] text-[#FAF8F4]"
+                      : "text-[#181A18] hover:bg-[#EBF0EA]/70"
                   }`}
                 >
                   <div className="min-w-0">
@@ -119,7 +119,7 @@ export function TopLeftIsland() {
                     </div>
                     <div
                       className={`text-[10.5px] truncate mt-0.5 tabular-nums ${
-                        active ? "text-[#F6F3EC]/80" : "text-[#77766F]"
+                        active ? "text-[#FAF8F4]/80" : "text-[#77766F]"
                       }`}
                     >
                       {setup.styleTag} ·{" "}
@@ -150,7 +150,7 @@ export function TopLeftIsland() {
               }}
               className="cursor-pointer w-full rounded-xl px-3 py-2 text-left text-[12px] font-medium text-[#282A27] hover:bg-[#E4DED2]/75 flex items-center gap-2 transition-colors"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#34483A]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#2F3E30]" />
               <span>{locale === "zh" ? "重新引导选择" : "Quick Setup Guide"}</span>
             </button>
             <button
@@ -162,7 +162,7 @@ export function TopLeftIsland() {
               }}
               className="cursor-pointer w-full rounded-xl px-3 py-2 text-left text-[12px] font-medium text-[#282A27] hover:bg-[#E4DED2]/75 flex items-center gap-2 transition-colors"
             >
-              <Share2 className="w-3.5 h-3.5 text-[#34483A]" />
+              <Share2 className="w-3.5 h-3.5 text-[#2F3E30]" />
               <span>{locale === "zh" ? "保存与分享海报" : "Save & Share Moodboard"}</span>
             </button>
           </div>

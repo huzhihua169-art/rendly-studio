@@ -116,7 +116,7 @@ export function EditorialHero() {
               <Link
                 href="/studio"
                 data-hero-cta="true"
-                className="inline-flex h-12 md:h-[52px] items-center justify-center rounded-full bg-white px-7 md:px-8 text-[14px] font-medium text-[#181A18] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#F5F2EB] active:scale-[0.98]"
+                className="inline-flex h-12 md:h-[52px] items-center justify-center rounded-full bg-[#2F3E30] px-7 md:px-8 text-[14px] font-medium text-[#FAF8F4] shadow-[0_10px_30px_rgba(24,26,24,0.22)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#233024] active:scale-[0.98]"
               >
                 Design Your Wall →
               </Link>

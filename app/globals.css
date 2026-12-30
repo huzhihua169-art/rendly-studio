@@ -1,17 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  --studio-bg: #eae6dd;
-  --studio-surface: #f6f3ec;
-  --studio-surface-secondary: #e4ded2;
-  --brand-green: #34483a;
-  --brand-green-light: #71816e;
+  --studio-bg: #f5f2eb;
+  --studio-surface: #faf8f4;
+  --studio-surface-secondary: #ebe6dc;
+  --brand-green: #2f3e30;
+  --brand-green-hover: #233024;
+  --brand-green-light: #4a5d4b;
+  --brand-green-mist: #ebf0ea;
   --material-walnut: #805536;
   --material-beige: #d4c1a5;
   --accent-terracotta: #c77d5b;
-  --ink-primary: #282a27;
-  --ink-muted: #77766f;
-  --border-subtle: #d8d2c7;
+  --ink-primary: #181a18;
+  --ink-muted: #6e6a63;
+  --border-subtle: rgba(24, 26, 24, 0.08);
 }
 
 @theme inline {
@@ -59,16 +61,16 @@ svg text {
 
 /* Warm architectural plaster background (compatible with PNG poster export) */
 .paper-grain {
-  background-color: #eae6dd;
+  background-color: #f5f2eb;
   background-image: linear-gradient(
     180deg,
-    rgba(246, 243, 236, 0.45) 0%,
-    rgba(234, 230, 221, 0.25) 100%
+    rgba(250, 248, 244, 0.5) 0%,
+    rgba(245, 242, 235, 0.25) 100%
   );
 }
 
 .card-paper {
-  background-color: #f6f3ec;
+  background-color: #faf8f4;
 }
 
 /* Subtle architectural scrollbar */
@@ -99,13 +101,13 @@ svg text {
   display: none;
 }
 
-/* Apple-grade restrained damping curves (200-260ms) */
+/* Editorial translucent frosted glass (hairline border, quiet shadow) */
 .apple-glass {
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  background-color: rgba(246, 243, 236, 0.85);
-  border: 1px solid rgba(216, 210, 199, 0.7);
-  box-shadow: 0 8px 30px rgba(30, 36, 31, 0.08);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  background-color: rgba(250, 248, 244, 0.88);
+  border: 1px solid rgba(24, 26, 24, 0.08);
+  box-shadow: 0 8px 28px rgba(24, 26, 24, 0.06);
 }
 
 .apple-ease {

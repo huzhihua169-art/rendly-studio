@@ -49,10 +49,10 @@ export function TopRightIsland({
             data-studio-unit={u}
             aria-pressed={unit === u}
             onClick={() => setUnit(u)}
-            className={`cursor-pointer h-6 px-2 rounded-full transition-colors ${
+            className={`cursor-pointer h-6 px-2.5 rounded-full transition-colors ${
               unit === u
-                ? "bg-[#282A27] text-[#F6F3EC]"
-                : "text-[#77766F] hover:text-[#282A27]"
+                ? "bg-[#2F3E30] text-[#FAF8F4]"
+                : "text-[#6E6A63] hover:text-[#181A18]"
             }`}
           >
             {u}
@@ -109,7 +109,7 @@ export function TopRightIsland({
         data-review-buy-btn="true"
         onClick={() => setBomDrawerOpen(true)}
         aria-label={`${t.reviewSave} ($${phase1TotalUsd.toLocaleString()})`}
-        className="cursor-pointer h-9 md:h-8 px-3 md:px-4 rounded-full bg-[#34483A] hover:bg-[#2A3B2F] text-[#F6F3EC] text-[11.5px] md:text-[12.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 tabular-nums transition-all duration-200 apple-ease active:scale-[0.97] shadow-[0_4px_14px_rgba(52,72,58,0.25)]"
+        className="cursor-pointer h-9 md:h-8 px-3 md:px-4 rounded-full bg-[#2F3E30] hover:bg-[#233024] text-[#FAF8F4] text-[11.5px] md:text-[12.5px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 tabular-nums transition-all duration-200 apple-ease active:scale-[0.97] shadow-[0_4px_14px_rgba(47,62,48,0.2)]"
       >
         <span className="lg:hidden">
           ${phase1TotalUsd.toLocaleString()} · {t.saveShort}

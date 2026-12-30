@@ -10,6 +10,7 @@ import {
   getVariant,
 } from "@/lib/catalog";
 import { ROOM_SETUPS } from "@/lib/sandbox";
+import { submitLead } from "@/lib/leads";
 import { formatLength } from "@/lib/units";
 import { computeBomSummary, useDeskStore } from "@/store/useDeskStore";
 import { useLocaleStore } from "@/store/useLocaleStore";
@@ -118,17 +119,24 @@ export function PosterModal() {
     setTimeout(() => setCopiedLink(false), 2600);
   };
 
-  const handleLeadSubmit = (e: React.FormEvent) => {
+  const handleLeadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = emailInput.trim();
-    if (!trimmed || !trimmed.includes("@")) {
-      setEmailNotice("Enter a valid email address first.");
+    const result = await submitLead({
+      email: trimmed,
+      source: "studio",
+      intent: "save_email_design",
+      configUrl: shareUrl,
+      estimatedTotal: bom.phase1TotalUsd,
+      unit,
+      presetId: roomSetupId,
+    });
+    if (!result.ok) {
+      setEmailNotice(result.error ?? "Enter a valid email address first.");
       return;
     }
     setLeadEmail(trimmed);
-    setEmailNotice(
-      "Draft saved locally with your ?cfg archive link · Automated email dispatch connects on Shopify publish."
-    );
+    setEmailNotice("Saved with your permanent layout link.");
   };
 
   const handleDownloadPng = async () => {
@@ -143,7 +151,7 @@ export function PosterModal() {
       const dataUrl = await toPng(posterRef.current, {
         pixelRatio: 2,
         cacheBust: true,
-        backgroundColor: "#EAE6DD",
+        backgroundColor: "#F5F2EB",
       });
 
       const link = document.createElement("a");
@@ -169,7 +177,7 @@ export function PosterModal() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="my-auto w-full max-w-[880px] max-h-[92dvh] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] shadow-2xl flex flex-col overflow-hidden"
+        className="my-auto w-full max-w-[880px] max-h-[92dvh] rounded-[12px] border border-[#D8D2C7] bg-[#FAF8F4] shadow-2xl flex flex-col overflow-hidden"
       >
         {/* Modal Toolbar */}
         <div className="px-6 py-3.5 border-b border-[#D8D2C7] flex flex-wrap items-center justify-between gap-3">
@@ -187,10 +195,10 @@ export function PosterModal() {
               type="button"
               onClick={handleCopyShareLink}
               data-copy-share-link="true"
-              className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border border-[#D8D2C7] bg-[#EAE6DD] text-[#282A27] text-[12px] font-medium hover:border-[#34483A] transition-colors"
+              className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[8px] border border-[#D8D2C7] bg-[#F5F2EB] text-[#282A27] text-[12px] font-medium hover:border-[#2F3E30] transition-colors"
             >
               {copiedLink ? (
-                <Check className="w-3.5 h-3.5 text-[#34483A]" />
+                <Check className="w-3.5 h-3.5 text-[#2F3E30]" />
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )}
@@ -201,7 +209,7 @@ export function PosterModal() {
               type="button"
               onClick={handleDownloadPng}
               disabled={exportStatus === "exporting"}
-              className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#34483A] text-[#F6F3EC] text-[12px] font-medium hover:bg-[#2A3B2F] disabled:opacity-60 transition-colors"
+              className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-[8px] bg-[#2F3E30] text-[#FAF8F4] text-[12px] font-medium hover:bg-[#233024] disabled:opacity-60 transition-colors"
             >
               {exportStatus === "done" ? (
                 <Check className="w-3.5 h-3.5 text-[#D4C1A5]" aria-hidden="true" />
@@ -221,7 +229,7 @@ export function PosterModal() {
               type="button"
               onClick={() => setPosterModalOpen(false)}
               aria-label="Close save and share dialog"
-              className="cursor-pointer p-2 rounded-[8px] border border-[#D8D2C7] bg-[#EAE6DD] text-[#77766F] hover:text-[#282A27]"
+              className="cursor-pointer p-2 rounded-[8px] border border-[#D8D2C7] bg-[#F5F2EB] text-[#77766F] hover:text-[#282A27]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -229,9 +237,9 @@ export function PosterModal() {
         </div>
 
         {/* Share URL & Lead Capture Row */}
-        <div className="px-6 py-3 border-b border-[#D8D2C7] bg-[#EAE6DD]/45 grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="flex items-center gap-2 rounded-[8px] border border-[#D8D2C7] bg-[#F6F3EC] px-2.5 py-1.5">
-            <Link2 className="w-3.5 h-3.5 text-[#34483A] shrink-0" />
+        <div className="px-6 py-3 border-b border-[#D8D2C7] bg-[#F5F2EB]/45 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="flex items-center gap-2 rounded-[8px] border border-[#D8D2C7] bg-[#FAF8F4] px-2.5 py-1.5">
+            <Link2 className="w-3.5 h-3.5 text-[#2F3E30] shrink-0" />
             <input
               type="text"
               readOnly
@@ -243,7 +251,7 @@ export function PosterModal() {
           </div>
 
           <form onSubmit={handleLeadSubmit} className="flex items-center gap-2">
-            <div className="flex-1 flex items-center gap-1.5 rounded-[8px] border border-[#D8D2C7] bg-[#F6F3EC] px-2.5 py-1.5">
+            <div className="flex-1 flex items-center gap-1.5 rounded-[8px] border border-[#D8D2C7] bg-[#FAF8F4] px-2.5 py-1.5">
               <Mail className="w-3.5 h-3.5 text-[#77766F] shrink-0" />
               <input
                 type="email"
@@ -255,13 +263,13 @@ export function PosterModal() {
             </div>
             <button
               type="submit"
-              className="cursor-pointer shrink-0 px-3 py-1.5 rounded-[8px] bg-[#282A27] text-[#F6F3EC] text-[11px] font-medium hover:bg-[#34483A] transition-colors"
+              className="cursor-pointer shrink-0 px-3 py-1.5 rounded-[8px] bg-[#282A27] text-[#FAF8F4] text-[11px] font-medium hover:bg-[#2F3E30] transition-colors"
             >
               Save Setup
             </button>
           </form>
           {emailNotice && (
-            <div className="md:col-span-2 text-[10.5px] text-[#34483A]">
+            <div className="md:col-span-2 text-[10.5px] text-[#2F3E30]">
               {emailNotice}
             </div>
           )}
@@ -424,12 +432,12 @@ export function PosterModal() {
                             </span>
                           )}
                           {line.buyPhase === "phase_2" && (
-                            <span className="absolute bottom-0 left-1 text-[8.5px] px-1.5 py-0.5 rounded bg-[#71816E]/20 text-[#34483A]">
+                            <span className="absolute bottom-0 left-1 text-[8.5px] px-1.5 py-0.5 rounded bg-[#4A5D4B]/20 text-[#2F3E30]">
                               Saved for Later
                             </span>
                           )}
                           {line.isOwnedPlaceholder && (
-                            <span className="absolute bottom-0 right-1 text-[9px] px-1.5 py-0.5 rounded bg-[#EAE2D3] text-[#71816E]">
+                            <span className="absolute bottom-0 right-1 text-[9px] px-1.5 py-0.5 rounded bg-[#EAE2D3] text-[#4A5D4B]">
                               Free Prop
                             </span>
                           )}

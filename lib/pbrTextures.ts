@@ -198,7 +198,7 @@ export function getMetalTextures(mode: "brushed" | "matte"): MetalTextureSet {
   const size = 256;
   const rough = makeCanvas(size, size);
   const bump = makeCanvas(size, size);
-  const rand = mulberry32(mode === "brushed" ? 505 : 606);
+  const rand = mulberry32(mode === "brushed" ? 505 : 709);
 
   if (mode === "brushed") {
     rough.ctx.fillStyle = "rgb(72,72,72)";

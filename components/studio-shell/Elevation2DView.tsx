@@ -12,7 +12,6 @@ import {
 import { useMobileLayout } from "@/lib/useMobileLayout";
 import { formatLength } from "@/lib/units";
 import { useDeskStore, type SelectedTarget } from "@/store/useDeskStore";
-import { useContextMenuStore } from "@/store/useContextMenuStore";
 import { useLocaleStore } from "@/store/useLocaleStore";
 import type { DeskSpanCm } from "@/lib/supply-chain";
 
@@ -77,20 +76,13 @@ export function Elevation2DView() {
 
   const { isMobile } = useMobileLayout();
   const unit = useLocaleStore((s) => s.unit);
-  const openContextMenu = useContextMenuStore((s) => s.openMenu);
-  const closeContextMenu = useContextMenuStore((s) => s.closeMenu);
   const fmt = (cm: number) => formatLength(cm, unit, { compact: true });
-
-  const handle2DContextMenu = (
-    e: React.MouseEvent<SVGElement>,
-    target: NonNullable<SelectedTarget>
-  ) => {
-    if (isMobile) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setSelectedTarget(target);
-    openContextMenu({ x: e.clientX, y: e.clientY, target });
+  const pointerDownOnItemRef = useRef(0);
+  const markItemPointerDown = () => {
+    pointerDownOnItemRef.current = Date.now();
   };
+  const shouldIgnoreBackgroundClick = () =>
+    Date.now() - pointerDownOnItemRef.current < 260;
   const svgRef = useRef<SVGSVGElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragSession | null>(null);
@@ -273,7 +265,7 @@ export function Elevation2DView() {
             y={wallTopY}
             width={wallPxW}
             height={floorY - wallTopY}
-            fill="#EAE6DD"
+            fill="#F5F2EB"
             fillOpacity={0.52}
             stroke="#C7BFB0"
             strokeWidth="1"
@@ -365,7 +357,7 @@ export function Elevation2DView() {
             const strokeColor = isCol
               ? "#B93829"
               : isSel
-                ? "#34483A"
+                ? "#2F3E30"
                 : "#77766F";
 
             return (
@@ -375,12 +367,10 @@ export function Elevation2DView() {
                   e.stopPropagation();
                   setSelectedTarget({ type: "obstacle", obstacleId: obs.id });
                 }}
-                onContextMenu={(e) =>
-                  handle2DContextMenu(e, { type: "obstacle", obstacleId: obs.id })
-                }
                 onPointerDown={(e) => {
-                  if (e.button === 2) return;
+                  if (e.button !== 0) return;
                   e.stopPropagation();
+                  markItemPointerDown();
                   setSelectedTarget({ type: "obstacle", obstacleId: obs.id });
                   dragRef.current = {
                     kind: "obstacle",
@@ -405,7 +395,7 @@ export function Elevation2DView() {
                       : obs.type === "door"
                         ? "#DFD7C8"
                         : obs.type === "outlet"
-                          ? "#F6F3EC"
+                          ? "#FAF8F4"
                           : "#DCE5E8"
                   }
                   stroke={strokeColor}
@@ -498,7 +488,7 @@ export function Elevation2DView() {
                     height={Math.max(12, trackBottomY - trackTopY - 4)}
                     rx="2"
                     fill={isActiveBay ? "rgba(52, 72, 58, 0.08)" : "transparent"}
-                    stroke={isActiveBay ? "#34483A" : "#C7BFB0"}
+                    stroke={isActiveBay ? "#2F3E30" : "#C7BFB0"}
                     strokeWidth={isActiveBay ? "1.3" : "0.6"}
                     strokeDasharray={isActiveBay ? "4 2" : "2 4"}
                     strokeOpacity={isActiveBay ? 0.65 : 0.45}
@@ -507,7 +497,7 @@ export function Elevation2DView() {
                     x={bx + bw / 2}
                     y={trackTopY + 13}
                     textAnchor="middle"
-                    fill={isActiveBay ? "#34483A" : "#77766F"}
+                    fill={isActiveBay ? "#2F3E30" : "#77766F"}
                     fontSize={isMobile ? "9.5" : "8.5"}
                     fontWeight={isActiveBay ? "600" : "400"}
                     fontFamily="var(--font-poppins), sans-serif"
@@ -533,7 +523,7 @@ export function Elevation2DView() {
               />
             ))}
 
-          {/* Wall Modules (Interactive vertical & cross-bay drag + Phase 2 Blueprint Ghost + Red collision) */}
+          {/* Wall Modules (Interactive vertical & cross-bay drag + generous hit targets for left-click selection) */}
           {wallModules.map((mod) => {
             const bay = wallBays[mod.bayIndex];
             if (!bay) return null;
@@ -547,31 +537,45 @@ export function Elevation2DView() {
             const isCol = collision.collidingModuleIds.includes(mod.id);
             const h =
               mod.type === "shelf"
-                ? Math.max(6, 3.2 * pxPerCm)
-                : mod.type === "pegboard"
-                  ? 40 * pxPerCm
-                  : mod.type === "drawer_cabinet"
-                    ? 24 * pxPerCm
-                    : 32 * pxPerCm;
+                ? Math.max(8, 3.6 * pxPerCm)
+                : mod.type === "rail_bar"
+                  ? Math.max(8, 5 * pxPerCm)
+                  : mod.type === "slanted_shelf"
+                    ? 28 * pxPerCm
+                    : mod.type === "pegboard"
+                      ? 60 * pxPerCm
+                      : mod.type === "drawer_cabinet"
+                        ? 24 * pxPerCm
+                        : 32 * pxPerCm;
 
             const modFill =
               mod.type === "pegboard"
-                ? FINISH_HEX[mod.finishId ?? deskFrameVariantId] ?? "#2E302C"
-                : FINISH_HEX[mod.finishId ?? deskTopVariantId] ?? woodFill;
+                ? FINISH_HEX[mod.finishId ?? "warm_white"] ?? "#EDE8DD"
+                : mod.type === "rail_bar"
+                  ? FINISH_HEX[mod.finishId ?? deskFrameVariantId] ?? "#B9BDC2"
+                  : FINISH_HEX[mod.finishId ?? deskTopVariantId] ?? woodFill;
+
+            const strokeCol = isCol
+              ? "#B93829"
+              : isSel
+                ? "#2F3E30"
+                : "#181A18";
+
+            const hitH = Math.max(h, 24);
 
             return (
               <g
                 key={mod.id}
+                data-elevation-module={mod.type}
+                data-elevation-module-id={mod.id}
                 onClick={(e) => {
                   e.stopPropagation();
                   setSelectedTarget({ type: "wall_module", moduleId: mod.id });
                 }}
-                onContextMenu={(e) =>
-                  handle2DContextMenu(e, { type: "wall_module", moduleId: mod.id })
-                }
                 onPointerDown={(e) => {
-                  if (e.button === 2) return;
+                  if (e.button !== 0) return;
                   e.stopPropagation();
+                  markItemPointerDown();
                   setSelectedTarget({ type: "wall_module", moduleId: mod.id });
                   dragRef.current = {
                     kind: "wall_module",
@@ -582,44 +586,125 @@ export function Elevation2DView() {
                 }}
                 className="cursor-grab active:cursor-grabbing"
               >
+                {/* Invisible generous hit target for slim shelves & rail bars */}
                 <rect
                   x={x1}
-                  y={y - h / 2}
+                  y={y - hitH / 2}
                   width={w}
-                  height={h}
-                  rx="2"
-                  fill={isGhost ? "#8FA191" : modFill}
-                  fillOpacity={
-                    isCol
-                      ? 0.55
-                      : isGhost
-                        ? 0.25
-                        : mod.type === "glass_cabinet"
-                          ? 0.85
-                          : 1
-                  }
-                  stroke={
-                    isCol
-                      ? "#B93829"
-                      : isGhost
-                        ? "#34483A"
-                        : isSel
-                          ? "#34483A"
-                          : "#282A27"
-                  }
-                  strokeWidth={isCol || isSel ? "2.2" : "1"}
-                  strokeDasharray={isGhost ? "5 3" : undefined}
+                  height={hitH}
+                  fill="transparent"
                 />
-                {mod.type === "drawer_cabinet" && (
-                  <line
-                    x1={x1 + 4}
-                    y1={y}
-                    x2={x1 + w - 4}
-                    y2={y}
-                    stroke={isGhost ? "#34483A" : "#282A27"}
-                    strokeWidth="0.9"
-                    strokeDasharray={isGhost ? "3 2" : undefined}
-                  />
+
+                {mod.type === "rail_bar" ? (
+                  <g>
+                    <rect
+                      x={x1}
+                      y={y - 5}
+                      width="4"
+                      height="10"
+                      rx="1"
+                      fill={modFill}
+                      stroke={strokeCol}
+                      strokeWidth={isSel ? "1.6" : "0.7"}
+                    />
+                    <rect
+                      x={x1 + w - 4}
+                      y={y - 5}
+                      width="4"
+                      height="10"
+                      rx="1"
+                      fill={modFill}
+                      stroke={strokeCol}
+                      strokeWidth={isSel ? "1.6" : "0.7"}
+                    />
+                    <rect
+                      x={x1 + 2}
+                      y={y - 2.4}
+                      width={Math.max(4, w - 4)}
+                      height="4.8"
+                      rx="2.4"
+                      fill={modFill}
+                      stroke={strokeCol}
+                      strokeWidth={isSel ? "1.8" : "0.8"}
+                    />
+                    {[0.28, 0.5, 0.72].map((frac) => (
+                      <line
+                        key={frac}
+                        x1={x1 + w * frac}
+                        y1={y + 2.4}
+                        x2={x1 + w * frac}
+                        y2={y + 9}
+                        stroke="#6E6A63"
+                        strokeWidth="1.2"
+                        strokeLinecap="round"
+                      />
+                    ))}
+                  </g>
+                ) : (
+                  <g>
+                    <rect
+                      x={x1}
+                      y={y - h / 2}
+                      width={w}
+                      height={h}
+                      rx="2"
+                      fill={isGhost ? "#8FA191" : modFill}
+                      fillOpacity={
+                        isCol
+                          ? 0.55
+                          : isGhost
+                            ? 0.25
+                            : mod.type === "glass_cabinet"
+                              ? 0.85
+                              : 1
+                      }
+                      stroke={strokeCol}
+                      strokeWidth={isCol || isSel ? "2.2" : "0.95"}
+                      strokeDasharray={isGhost ? "5 3" : undefined}
+                    />
+                    {mod.type === "shelf" && (
+                      <>
+                        {/* U-Shelf folded side wings */}
+                        <line x1={x1 + 2} y1={y - h / 2 - 4} x2={x1 + 2} y2={y + h / 2} stroke={strokeCol} strokeWidth="1.6" />
+                        <line x1={x1 + w - 2} y1={y - h / 2 - 4} x2={x1 + w - 2} y2={y + h / 2} stroke={strokeCol} strokeWidth="1.6" />
+                      </>
+                    )}
+                    {mod.type === "slanted_shelf" && (
+                      <>
+                        <rect x={x1 + w * 0.14} y={y - h * 0.36} width={w * 0.28} height={h * 0.66} rx="1" fill="#FAF8F4" fillOpacity="0.88" stroke="#BDB5A6" strokeWidth="0.7" />
+                        <rect x={x1 + w * 0.56} y={y - h * 0.3} width={w * 0.26} height={h * 0.6} rx="1" fill="#4A5D4B" fillOpacity="0.82" />
+                        <line x1={x1} y1={y + h / 2 - 3} x2={x1 + w} y2={y + h / 2 - 3} stroke={strokeCol} strokeWidth="1.4" />
+                      </>
+                    )}
+                    {mod.type === "pegboard" && (
+                      <g opacity="0.45">
+                        {[0.18, 0.34, 0.5, 0.66, 0.82].map((ry) =>
+                          [0.14, 0.28, 0.42, 0.56, 0.7, 0.84].map((rx) => (
+                            <rect
+                              key={`${ry}-${rx}`}
+                              x={x1 + w * rx - 0.8}
+                              y={y - h / 2 + h * ry - 2.6}
+                              width="1.6"
+                              height="5.2"
+                              rx="0.8"
+                              fill="#181A18"
+                            />
+                          ))
+                        )}
+                      </g>
+                    )}
+                    {mod.type === "drawer_cabinet" && (
+                      <line
+                        x1={x1 + 4}
+                        y1={y}
+                        x2={x1 + w - 4}
+                        y2={y}
+                        stroke={isGhost ? "#2F3E30" : "#181A18"}
+                        strokeWidth="0.9"
+                        strokeDasharray={isGhost ? "3 2" : undefined}
+                      />
+                    )}
+                  </g>
                 )}
               </g>
             );
@@ -660,7 +745,7 @@ export function Elevation2DView() {
                   collision.deskColliding
                     ? "#B93829"
                     : selectedTarget?.type === "desk_top"
-                      ? "#34483A"
+                      ? "#2F3E30"
                       : "#282A27"
                 }
                 strokeWidth={
@@ -673,7 +758,10 @@ export function Elevation2DView() {
                   e.stopPropagation();
                   setSelectedTarget({ type: "desk_top" });
                 }}
-                onContextMenu={(e) => handle2DContextMenu(e, { type: "desk_top" })}
+                onPointerDown={(e) => {
+                  if (e.button !== 0) return;
+                  markItemPointerDown();
+                }}
                 className="cursor-pointer"
               />
               <line
@@ -681,14 +769,14 @@ export function Elevation2DView() {
                 y1={floorY + 18}
                 x2={deskLeft + deskPxW}
                 y2={floorY + 18}
-                stroke="#34483A"
+                stroke="#2F3E30"
                 strokeWidth="1.1"
               />
               <text
                 x={centerX + deskOffsetXCm * pxPerCm}
                 y={floorY + 32}
                 textAnchor="middle"
-                fill="#34483A"
+                fill="#2F3E30"
                 fontSize="10.5"
                 fontWeight="600"
                 fontFamily="var(--font-poppins), sans-serif"
@@ -733,8 +821,9 @@ export function Elevation2DView() {
             const isGhost = item.buyPhase === "phase_2";
 
             const dragStart = (e: React.PointerEvent<SVGElement>) => {
-              if (e.button === 2) return;
+              if (e.button !== 0) return;
               e.stopPropagation();
+              markItemPointerDown();
               setSelectedTarget({ type: "instance", instanceId: item.instanceId });
               dragRef.current = {
                 kind: "placed_item",
@@ -743,9 +832,6 @@ export function Elevation2DView() {
                 startXCm: item.xCm,
               };
             };
-
-            const itemContextMenu = (e: React.MouseEvent<SVGElement>) =>
-              handle2DContextMenu(e, { type: "instance", instanceId: item.instanceId });
 
             if (item.skuId === "RND-RSR-120") {
               return (
@@ -757,11 +843,10 @@ export function Elevation2DView() {
                   height="5"
                   fill={isGhost ? "#8FA191" : woodFill}
                   fillOpacity={isGhost ? 0.32 : 1}
-                  stroke={isSel ? "#34483A" : "#282A27"}
+                  stroke={isSel ? "#2F3E30" : "#181A18"}
                   strokeWidth={isSel ? "2" : "0.8"}
                   strokeDasharray={isGhost ? "4 3" : undefined}
                   onPointerDown={dragStart}
-                  onContextMenu={itemContextMenu}
                   onClick={(e) => e.stopPropagation()}
                   className="cursor-grab active:cursor-grabbing"
                 />
@@ -773,7 +858,6 @@ export function Elevation2DView() {
                 <g
                   key={item.instanceId}
                   onPointerDown={dragStart}
-                  onContextMenu={itemContextMenu}
                   onClick={(e) => e.stopPropagation()}
                   className="cursor-grab active:cursor-grabbing"
                 >
@@ -784,7 +868,7 @@ export function Elevation2DView() {
                     height={33 * pxPerCm}
                     rx="2"
                     fill="#282A27"
-                    stroke={isSel ? "#34483A" : "#77766F"}
+                    stroke={isSel ? "#2F3E30" : "#77766F"}
                     strokeWidth={isSel ? "2.4" : "1"}
                   />
                   <rect
@@ -813,7 +897,6 @@ export function Elevation2DView() {
                   data-elevation-item={item.skuId}
                   data-variant-color={potColor}
                   onPointerDown={dragStart}
-                  onContextMenu={itemContextMenu}
                   onClick={(e) => e.stopPropagation()}
                   className="cursor-grab active:cursor-grabbing"
                 >
@@ -849,7 +932,7 @@ export function Elevation2DView() {
                     rx="2"
                     fill={isGhost ? "#8FA191" : potColor}
                     fillOpacity={isGhost ? 0.35 : 0.98}
-                    stroke={isSel ? "#34483A" : "#282A27"}
+                    stroke={isSel ? "#2F3E30" : "#181A18"}
                     strokeWidth={isSel ? "2.2" : "1"}
                   />
                 </g>
@@ -892,11 +975,10 @@ export function Elevation2DView() {
                 rx="2.5"
                 fill={isGhost ? "#8FA191" : propFill}
                 fillOpacity={isGhost ? 0.35 : 0.95}
-                stroke={isSel ? "#34483A" : "#77766F"}
+                stroke={isSel ? "#2F3E30" : "#6E6A63"}
                 strokeWidth={isSel ? "2.2" : "1"}
                 strokeDasharray={isGhost ? "4 3" : undefined}
                 onPointerDown={dragStart}
-                onContextMenu={itemContextMenu}
                 onClick={(e) => e.stopPropagation()}
                 className="cursor-grab active:cursor-grabbing"
               />
@@ -909,7 +991,7 @@ export function Elevation2DView() {
     return (
       <div
         onClick={() => setSelectedTarget(null)}
-        className="w-full h-full flex flex-col bg-[#EAE6DD] overflow-hidden pt-[max(4rem,calc(env(safe-area-inset-top)+3.75rem))] pb-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.75rem))]"
+        className="w-full h-full flex flex-col bg-[#F5F2EB] overflow-hidden pt-[max(4rem,calc(env(safe-area-inset-top)+3.75rem))] pb-[max(4.25rem,calc(env(safe-area-inset-bottom)+3.75rem))]"
       >
         {/* My Room Dimensions Quick Bar (thumb-friendly wall/ceiling/desk + openings) */}
         <div
@@ -926,18 +1008,18 @@ export function Elevation2DView() {
                 type="button"
                 data-room-add="door"
                 onClick={() => addObstacle("door")}
-                className="cursor-pointer h-8 px-2.5 rounded-full bg-[#EAE6DD] border border-[#D8D2C7] text-[11px] font-medium text-[#282A27] inline-flex items-center gap-0.5 active:scale-95"
+                className="cursor-pointer h-8 px-2.5 rounded-full bg-[#F5F2EB] border border-[#D8D2C7] text-[11px] font-medium text-[#282A27] inline-flex items-center gap-0.5 active:scale-95"
               >
-                <Plus className="w-3 h-3 text-[#34483A]" />
+                <Plus className="w-3 h-3 text-[#2F3E30]" />
                 <span>Door</span>
               </button>
               <button
                 type="button"
                 data-room-add="window"
                 onClick={() => addObstacle("window")}
-                className="cursor-pointer h-8 px-2.5 rounded-full bg-[#EAE6DD] border border-[#D8D2C7] text-[11px] font-medium text-[#282A27] inline-flex items-center gap-0.5 active:scale-95"
+                className="cursor-pointer h-8 px-2.5 rounded-full bg-[#F5F2EB] border border-[#D8D2C7] text-[11px] font-medium text-[#282A27] inline-flex items-center gap-0.5 active:scale-95"
               >
-                <Plus className="w-3 h-3 text-[#34483A]" />
+                <Plus className="w-3 h-3 text-[#2F3E30]" />
                 <span>Window</span>
               </button>
             </div>
@@ -949,7 +1031,7 @@ export function Elevation2DView() {
               <div className="mb-0.5 text-[9.5px] font-medium text-[#77766F] text-center">
                 Wall Width
               </div>
-              <div className="h-10 rounded-full bg-[#EAE6DD]/85 border border-[#D8D2C7]/80 flex items-center px-0.5">
+              <div className="h-10 rounded-full bg-[#F5F2EB]/85 border border-[#D8D2C7]/80 flex items-center px-0.5">
                 <button
                   type="button"
                   data-room-dim="wall-minus"
@@ -980,7 +1062,7 @@ export function Elevation2DView() {
               <div className="mb-0.5 text-[9.5px] font-medium text-[#77766F] text-center">
                 Ceiling
               </div>
-              <div className="h-10 rounded-full bg-[#EAE6DD]/85 border border-[#D8D2C7]/80 flex items-center px-0.5">
+              <div className="h-10 rounded-full bg-[#F5F2EB]/85 border border-[#D8D2C7]/80 flex items-center px-0.5">
                 <button
                   type="button"
                   data-room-dim="ceiling-minus"
@@ -1012,7 +1094,7 @@ export function Elevation2DView() {
               <div className="mb-0.5 text-[9.5px] font-medium text-[#77766F] text-center">
                 Desk Width
               </div>
-              <div className="h-10 rounded-full bg-[#EAE6DD]/85 border border-[#D8D2C7]/80 flex items-center px-0.5">
+              <div className="h-10 rounded-full bg-[#F5F2EB]/85 border border-[#D8D2C7]/80 flex items-center px-0.5">
                 <button
                   type="button"
                   data-room-dim="desk-minus"
@@ -1072,20 +1154,16 @@ export function Elevation2DView() {
   return (
     <div
       onClick={() => {
+        if (shouldIgnoreBackgroundClick()) return;
         setSelectedTarget(null);
-        closeContextMenu();
       }}
-      onContextMenu={(e) => {
-        if (!isMobile) closeContextMenu();
-        if (e.target === e.currentTarget) return;
-      }}
-      className="w-full h-full flex flex-col items-center justify-center bg-[#EAE6DD] px-3 sm:px-6 pt-20 pb-40 overflow-y-auto"
+      className="w-full h-full flex flex-col items-center justify-center bg-[#F5F2EB] px-3 sm:px-6 pt-24 pb-40 overflow-y-auto"
     >
-      <div className="w-full max-w-[780px] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] p-4 sm:p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8D2C7] pb-2.5 mb-2.5">
+      <div className="w-full max-w-[780px] rounded-[20px] border border-[#181A18]/[0.08] bg-[#FAF8F4] p-4 sm:p-5 shadow-[0_12px_40px_rgba(24,26,24,0.06)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#181A18]/[0.08] pb-2.5 mb-2.5">
           <div>
-            <div className="text-[10px] tracking-[0.14em] uppercase text-[#77766F]">
-              2D Room Blueprint · Drag items, right-click for quick menu, or click a column
+            <div className="text-[10px] tracking-[0.18em] uppercase text-[#4A5D4B] font-medium">
+              2D Elevation Blueprint · Click any module to edit, or drag to reposition
             </div>
             <div className="text-[13.5px] font-medium text-[#282A27] tabular-nums">
               {fmt(wallWidthCm)}×{fmt(ceilingHeightCm)} Wall
@@ -1098,12 +1176,12 @@ export function Elevation2DView() {
 
           <div className="flex items-center gap-2">
             {hoverSnapCm && (
-              <span className="px-2 py-0.5 rounded-[5px] bg-[#34483A] text-[#F6F3EC] text-[10.5px] tabular-nums">
+              <span className="px-2 py-0.5 rounded-[5px] bg-[#2F3E30] text-[#FAF8F4] text-[10.5px] tabular-nums">
                 {hoverSnapCm}
               </span>
             )}
             <span className="text-[11px] text-[#77766F] tabular-nums inline-flex items-center gap-1">
-              <Layers className="w-3.5 h-3.5 text-[#34483A]" />
+              <Layers className="w-3.5 h-3.5 text-[#2F3E30]" />
               {wallBays.length === 0
                 ? "No Wall Track"
                 : mountMode === "floor_tension"

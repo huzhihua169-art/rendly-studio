@@ -78,7 +78,7 @@ function SelectedWireframe({
   visible,
   position = [0, 0, 0],
   size,
-  color = "#34483A",
+  color = "#2F3E30",
   opacity = 0.78,
 }: {
   visible: boolean;
@@ -309,7 +309,7 @@ export function DeskAssembly3D() {
                     [xTop, legH - 0.01, zPos],
                     [xTop, DESK_HEIGHT + 0.12, zPos],
                   ]}
-                  color="#71816E"
+                  color="#4A5D4B"
                   lineWidth={1}
                   dashed
                   dashSize={0.025}
@@ -344,7 +344,7 @@ export function DeskAssembly3D() {
         <SelectedWireframe
           visible={isTopSelected || collision.deskColliding}
           size={[1.004, DESK_TOP_THICK + 0.006, 1.004]}
-          color={collision.deskColliding ? "#B93829" : "#34483A"}
+          color={collision.deskColliding ? "#B93829" : "#2F3E30"}
           opacity={collision.deskColliding ? 0.92 : 0.72}
         />
       </group>
@@ -509,7 +509,7 @@ export function DeskAssembly3D() {
 
       {(isTopSelected || isFrameSelected) && !posterModalOpen && !bomDrawerOpen && (
         <Html position={[0, isTopSelected ? DESK_HEIGHT + 0.22 : 0.42, depthM / 2 + 0.02]} center zIndexRange={[10, 0]}>
-          <div className="pointer-events-none flex items-center gap-2 rounded-full border border-[#D8D2C7]/85 bg-[#F6F3EC]/94 backdrop-blur-md px-2.5 py-1.5 shadow-[0_8px_22px_rgba(30,36,31,0.14)] whitespace-nowrap">
+          <div className="pointer-events-none flex items-center gap-2 rounded-full border border-[#D8D2C7]/85 bg-[#FAF8F4]/94 backdrop-blur-md px-2.5 py-1.5 shadow-[0_8px_22px_rgba(30,36,31,0.14)] whitespace-nowrap">
             <span className="text-[10.5px] font-medium text-[#282A27]">
               $0 Reference Desk
             </span>
@@ -525,7 +525,7 @@ export function DeskAssembly3D() {
                       useDeskStore.getState().setDeskTopVariant(w);
                     }}
                     className={`cursor-pointer pointer-events-auto w-4 h-4 rounded-full border border-black/20 transition-transform hover:scale-110 ${
-                      woodFinish === w ? "ring-2 ring-offset-1 ring-[#34483A]" : ""
+                      woodFinish === w ? "ring-2 ring-offset-1 ring-[#2F3E30]" : ""
                     }`}
                     style={{
                       backgroundColor:
@@ -654,26 +654,35 @@ function PegboardHoles3D({
   const mats = useStudioMaterials();
   const meshRef = useRef<THREE.InstancedMesh>(null);
 
-  const cols = Math.max(8, Math.floor((widthM - 0.06) / 0.042));
-  const rows = Math.max(4, Math.floor((heightM - 0.05) / 0.042));
+  const cols = Math.max(8, Math.floor((widthM - 0.08) / 0.052));
+  const rows = Math.max(6, Math.floor((heightM - 0.08) / 0.058));
   const total = cols * rows;
 
   useEffect(() => {
     if (!meshRef.current) return;
     const dummy = new THREE.Object3D();
-    const startX = -((cols - 1) * 0.042) / 2;
-    const startY = -((rows - 1) * 0.042) / 2;
+    const startX = -((cols - 1) * 0.052) / 2;
+    const startY = -((rows - 1) * 0.058) / 2;
     let idx = 0;
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        dummy.position.set(startX + c * 0.042, startY + r * 0.042, zFront);
-        dummy.rotation.set(Math.PI / 2, 0, 0);
+        // Stagger alternate rows like real vertical-slot steel pegboards
+        const xOff = r % 2 === 1 ? 0.026 : 0;
+        const px = startX + c * 0.052 + xOff;
+        if (Math.abs(px) > widthM / 2 - 0.032) {
+          dummy.position.set(0, -99, -99);
+          dummy.scale.set(0, 0, 0);
+        } else {
+          dummy.position.set(px, startY + r * 0.058, zFront);
+          dummy.scale.set(1, 1, 1);
+        }
+        dummy.rotation.set(0, 0, 0);
         dummy.updateMatrix();
         meshRef.current.setMatrixAt(idx++, dummy.matrix);
       }
     }
     meshRef.current.instanceMatrix.needsUpdate = true;
-  }, [cols, rows, zFront]);
+  }, [cols, rows, widthM, zFront]);
 
   return (
     <instancedMesh
@@ -681,7 +690,7 @@ function PegboardHoles3D({
       args={[undefined, undefined, total]}
       material={mats.holeDark}
     >
-      <cylinderGeometry args={[0.0045, 0.0045, 0.003, 10]} />
+      <boxGeometry args={[0.006, 0.02, 0.003]} />
     </instancedMesh>
   );
 }
@@ -739,13 +748,27 @@ function WallModuleMesh3D({
   const moduleSkuId =
     mod.type === "shelf"
       ? widthM < 0.7
-        ? "RND-SHF-60"
-        : "RND-SHF-80"
-      : mod.type === "drawer_cabinet"
-        ? "RND-DRW-80"
-        : mod.type === "glass_cabinet"
-          ? "RND-CAB-80"
-          : "RND-PEG-8040";
+        ? mod.depthCm === 20
+          ? "RND-USHF-6020"
+          : "RND-SHF-60"
+        : mod.depthCm === 20
+          ? "RND-USHF-8020"
+          : "RND-SHF-80"
+      : mod.type === "slanted_shelf"
+        ? widthM < 0.7
+          ? "RND-SLNT-60"
+          : "RND-SLNT-80"
+        : mod.type === "rail_bar"
+          ? widthM < 0.7
+            ? "RND-RAILBAR-60"
+            : "RND-RAILBAR-80"
+          : mod.type === "drawer_cabinet"
+            ? "RND-DRW-80"
+            : mod.type === "glass_cabinet"
+              ? "RND-CAB-80"
+              : widthM < 0.7
+                ? "RND-PEG-6060"
+                : "RND-PEG-8060";
   const dragUserData = useMemo(
     () => ({
       dragTarget: {
@@ -864,8 +887,24 @@ function WallModuleMesh3D({
   };
 
   if (mod.type === "shelf") {
-    const shelfD = 0.29;
+    const shelfD = mod.depthCm === 20 ? 0.2 : 0.29;
     const shelfZ = BACK_WALL_Z + 0.022 + shelfD / 2;
+    const shelfMat = isGhost
+      ? ghostMat
+      : mod.finishId === "matte_black"
+        ? mats.matteBlack
+        : mod.finishId === "brushed_silver"
+          ? mats.brushedSilver
+          : mod.finishId === "warm_white"
+            ? mats.warmWhite
+            : mod.finishId === "birch"
+              ? mats.woodFace.birch
+              : mod.finishId === "oak"
+                ? mats.woodFace.oak
+                : mod.finishId === "walnut"
+                  ? mats.woodFace.walnut
+                  : mats.woodFace[woodFinish];
+
     return (
       <group
         ref={modGroupRef}
@@ -873,40 +912,46 @@ function WallModuleMesh3D({
         userData={dragUserData}
         onClick={handleClick}
       >
+        {/* U-Shelf folded steel deck + crisp side return wings */}
         <RoundedBox
           position={[0, 0, shelfZ]}
-          args={[innerW, 0.024, shelfD]}
-          radius={0.0032}
+          args={[innerW, 0.018, shelfD]}
+          radius={0.0028}
           smoothness={2}
           castShadow={!isGhost}
           receiveShadow={!isGhost}
-          material={
-            isGhost
-              ? ghostMat
-              : mod.finishId === "matte_black"
-                ? mats.matteBlack
-                : mod.finishId === "brushed_silver"
-                  ? mats.brushedSilver
-                  : mod.finishId === "warm_white"
-                    ? mats.warmWhite
-                    : mod.finishId === "birch"
-                      ? mats.woodFace.birch
-                      : mod.finishId === "oak"
-                        ? mats.woodFace.oak
-                        : mod.finishId === "walnut"
-                          ? mats.woodFace.walnut
-                          : mats.woodFace[woodFinish]
-          }
+          material={shelfMat}
         />
+        {/* U-Shelf upturned left/right side flanges */}
+        {[-innerW / 2 + 0.004, innerW / 2 - 0.004].map((fx, i) => (
+          <RoundedBox
+            key={`uwing-${i}`}
+            position={[fx, 0.024, shelfZ]}
+            args={[0.006, 0.056, shelfD - 0.004]}
+            radius={0.0018}
+            smoothness={2}
+            castShadow={!isGhost}
+            receiveShadow={!isGhost}
+            material={shelfMat}
+          />
+        ))}
+        {/* Folded rear lip */}
+        <mesh
+          position={[0, 0.022, BACK_WALL_Z + 0.025]}
+          castShadow={!isGhost}
+          material={shelfMat}
+        >
+          <boxGeometry args={[innerW, 0.048, 0.006]} />
+        </mesh>
 
         {isSelected && (
           <Html position={[0, 0.24, shelfZ + shelfD / 2]} center zIndexRange={[12, 0]}>
-            <div className="pointer-events-none flex items-center gap-1.5 rounded-full border border-[#D8D2C7]/85 bg-[#F6F3EC]/94 backdrop-blur-md px-2.5 py-1.5 shadow-[0_8px_22px_rgba(30,36,31,0.16)]">
+            <div className="pointer-events-none flex items-center gap-1.5 rounded-full border border-[#181A18]/10 bg-[#FAF8F4]/94 backdrop-blur-md px-2.5 py-1.5 shadow-[0_8px_22px_rgba(24,26,24,0.12)]">
               {(
                 [
+                  { id: "warm_white", hex: "#F3EFE6", label: "Pure White" },
                   { id: "walnut", hex: "#805536", label: "Walnut" },
                   { id: "birch", hex: "#D4C1A5", label: "Birch" },
-                  { id: "oak", hex: "#C7A47C", label: "Oak" },
                   { id: "matte_black", hex: "#282A27", label: "Matte Black" },
                 ] as const
               ).map((sw) => (
@@ -921,7 +966,7 @@ function WallModuleMesh3D({
                   }}
                   className={`cursor-pointer pointer-events-auto w-5 h-5 rounded-full border border-black/18 transition-transform hover:scale-110 ${
                     (mod.finishId ?? woodFinish) === sw.id
-                      ? "ring-2 ring-offset-1 ring-[#34483A] scale-105"
+                      ? "ring-2 ring-offset-1 ring-[#2F3E30] scale-105"
                       : ""
                   }`}
                   style={{ backgroundColor: sw.hex }}
@@ -984,7 +1029,7 @@ function WallModuleMesh3D({
           visible={isSelected || isColliding}
           position={[0, 0, shelfZ]}
           size={[innerW + 0.01, 0.036, shelfD + 0.01]}
-          color={isColliding ? "#B93829" : "#34483A"}
+          color={isColliding ? "#B93829" : "#2F3E30"}
           opacity={isColliding ? 0.92 : 0.78}
         />
       </group>
@@ -1053,7 +1098,7 @@ function WallModuleMesh3D({
           visible={isSelected || isColliding}
           position={[0, 0, cabZ]}
           size={[innerW + 0.012, cabH + 0.012, cabD + 0.012]}
-          color={isColliding ? "#B93829" : "#34483A"}
+          color={isColliding ? "#B93829" : "#2F3E30"}
           opacity={isColliding ? 0.92 : 0.78}
         />
       </group>
@@ -1124,15 +1169,148 @@ function WallModuleMesh3D({
           visible={isSelected || isColliding}
           position={[0, 0, cabZ]}
           size={[innerW + 0.012, cabH + 0.012, cabD + 0.012]}
-          color={isColliding ? "#B93829" : "#34483A"}
+          color={isColliding ? "#B93829" : "#2F3E30"}
           opacity={isColliding ? 0.92 : 0.78}
         />
       </group>
     );
   }
 
-  // Pegboard (80x40cm perforated magnetic steel pegboard)
-  const pegH = 0.4;
+  if (mod.type === "slanted_shelf") {
+    const slatZ = BACK_WALL_Z + 0.072;
+    const slantMat = isGhost
+      ? ghostMat
+      : mod.finishId === "matte_black"
+        ? mats.matteBlack
+        : mod.finishId === "brushed_silver"
+          ? mats.brushedSilver
+          : mod.finishId === "warm_white"
+            ? mats.warmWhite
+            : mod.finishId === "birch"
+              ? mats.woodFace.birch
+              : mod.finishId === "oak"
+                ? mats.woodFace.oak
+                : mod.finishId === "walnut"
+                  ? mats.woodFace.walnut
+                  : mats.woodFace[woodFinish];
+
+    return (
+      <group
+        ref={modGroupRef}
+        position={[centerX, yM, 0]}
+        userData={dragUserData}
+        onClick={handleClick}
+      >
+        {/* Angled gallery backplate for vinyl / art monographs */}
+        <group position={[0, 0.01, slatZ]} rotation={[-0.24, 0, 0]}>
+          <RoundedBox
+            args={[innerW, 0.25, 0.008]}
+            radius={0.002}
+            smoothness={2}
+            castShadow={!isGhost}
+            receiveShadow={!isGhost}
+            material={slantMat}
+          />
+          {/* Front retention lip */}
+          <RoundedBox
+            position={[0, -0.118, 0.026]}
+            args={[innerW, 0.022, 0.052]}
+            radius={0.002}
+            smoothness={2}
+            castShadow={!isGhost}
+            material={slantMat}
+          />
+          {/* Editorial vinyl / art book display silhouettes */}
+          {!isGhost && (
+            <>
+              <mesh position={[-innerW * 0.21, 0.02, 0.018]} castShadow material={mats.creamLeather}>
+                <boxGeometry args={[Math.min(0.24, innerW * 0.36), 0.24, 0.012]} />
+              </mesh>
+              <mesh position={[-innerW * 0.21, 0.04, 0.026]} material={mats.terracotta}>
+                <boxGeometry args={[Math.min(0.14, innerW * 0.22), 0.06, 0.002]} />
+              </mesh>
+              <mesh position={[innerW * 0.2, 0.0, 0.018]} castShadow material={mats.bookCovers[2]}>
+                <boxGeometry args={[Math.min(0.2, innerW * 0.3), 0.2, 0.014]} />
+              </mesh>
+            </>
+          )}
+        </group>
+
+        {/* Side slot mounting brackets */}
+        {[-innerW / 2 + 0.012, innerW / 2 - 0.012].map((bx, i) => (
+          <mesh key={i} position={[bx, -0.02, BACK_WALL_Z + 0.04]} castShadow={!isGhost} material={metalMat}>
+            <boxGeometry args={[0.008, 0.14, 0.05]} />
+          </mesh>
+        ))}
+
+        <SelectedWireframe
+          visible={isSelected || isColliding}
+          position={[0, 0, slatZ]}
+          size={[innerW + 0.012, 0.29, 0.12]}
+          color={isColliding ? "#B93829" : "#2F3E30"}
+          opacity={isColliding ? 0.92 : 0.8}
+        />
+      </group>
+    );
+  }
+
+  if (mod.type === "rail_bar") {
+    const barZ = BACK_WALL_Z + 0.12;
+    const barMat = isGhost
+      ? ghostMat
+      : mod.finishId === "matte_black"
+        ? mats.matteBlack
+        : mod.finishId === "warm_white"
+          ? mats.warmWhite
+          : mats.brushedSilver;
+
+    return (
+      <group
+        ref={modGroupRef}
+        position={[centerX, yM, 0]}
+        userData={dragUserData}
+        onClick={handleClick}
+      >
+        {/* Horizontal brushed stainless rail bar */}
+        <mesh
+          position={[0, 0, barZ]}
+          rotation={[0, 0, Math.PI / 2]}
+          castShadow={!isGhost}
+          material={barMat}
+        >
+          <cylinderGeometry args={[0.009, 0.009, innerW - 0.01, 20]} />
+        </mesh>
+        {/* Left & right wall-track cantilever arms */}
+        {[-innerW / 2 + 0.012, innerW / 2 - 0.012].map((bx, i) => (
+          <group key={i}>
+            <mesh position={[bx, 0, BACK_WALL_Z + 0.072]} castShadow={!isGhost} material={barMat}>
+              <boxGeometry args={[0.01, 0.018, 0.105]} />
+            </mesh>
+            <mesh position={[bx, 0, BACK_WALL_Z + 0.024]} castShadow={!isGhost} material={barMat}>
+              <boxGeometry args={[0.014, 0.056, 0.012]} />
+            </mesh>
+          </group>
+        ))}
+        {/* Minimalist S-hooks */}
+        {!isGhost &&
+          [-innerW * 0.24, 0, innerW * 0.24].map((hx, hi) => (
+            <mesh key={`shook-${hi}`} position={[hx, -0.022, barZ]} material={mats.brushedSilver}>
+              <torusGeometry args={[0.012, 0.0022, 8, 16, Math.PI * 1.4]} />
+            </mesh>
+          ))}
+        <SelectedWireframe
+          visible={isSelected || isColliding}
+          position={[0, -0.01, barZ - 0.04]}
+          size={[innerW + 0.012, 0.09, 0.12]}
+          color={isColliding ? "#B93829" : "#2F3E30"}
+          opacity={isColliding ? 0.92 : 0.8}
+        />
+      </group>
+    );
+  }
+
+  // Pegboard (60×60cm / 80×60cm vertical-slot magnetic steel pegboard)
+  const pegH = 0.6;
   const pegD = 0.022;
   const pegZ = BACK_WALL_Z + 0.018 + pegD / 2;
   const pegMat = isGhost
@@ -1173,17 +1351,17 @@ function WallModuleMesh3D({
         visible={isSelected || isColliding}
         position={[0, 0, pegZ]}
         size={[innerW + 0.01, pegH + 0.01, pegD + 0.01]}
-        color={isColliding ? "#B93829" : "#34483A"}
+        color={isColliding ? "#B93829" : "#2F3E30"}
         opacity={isColliding ? 0.92 : 0.78}
       />
       {isSelected && (
-        <Html position={[0, pegH / 2 + 0.22, pegZ + 0.03]} center zIndexRange={[12, 0]}>
-          <div className="pointer-events-none flex items-center gap-1.5 rounded-full border border-[#D8D2C7]/85 bg-[#F6F3EC]/94 backdrop-blur-md px-2.5 py-1.5 shadow-[0_8px_22px_rgba(30,36,31,0.16)]">
+        <Html position={[0, pegH / 2 + 0.2, pegZ + 0.03]} center zIndexRange={[12, 0]}>
+          <div className="pointer-events-none flex items-center gap-1.5 rounded-full border border-[#181A18]/10 bg-[#FAF8F4]/94 backdrop-blur-md px-2.5 py-1.5 shadow-[0_8px_22px_rgba(24,26,24,0.12)]">
             {(
               [
-                { id: "matte_black", hex: "#282A27", label: "Matte Black" },
+                { id: "warm_white", hex: "#F2ECE1", label: "Matte Cream" },
                 { id: "brushed_silver", hex: "#C9CDD1", label: "Brushed Silver" },
-                { id: "warm_white", hex: "#F2ECE1", label: "Warm Ivory" },
+                { id: "matte_black", hex: "#282A27", label: "Matte Black" },
               ] as const
             ).map((sw) => (
               <button
@@ -1196,8 +1374,8 @@ function WallModuleMesh3D({
                   useDeskStore.getState().updateWallModuleFinish(mod.id, sw.id);
                 }}
                 className={`cursor-pointer pointer-events-auto w-5 h-5 rounded-full border border-black/18 transition-transform hover:scale-110 ${
-                  (mod.finishId ?? "brushed_silver") === sw.id
-                    ? "ring-2 ring-offset-1 ring-[#34483A] scale-105"
+                  (mod.finishId ?? "warm_white") === sw.id
+                    ? "ring-2 ring-offset-1 ring-[#2F3E30] scale-105"
                     : ""
                 }`}
                 style={{ backgroundColor: sw.hex }}
@@ -1281,7 +1459,7 @@ export function WallTrackSystem3D() {
             >
               <planeGeometry args={[bay.widthM - 0.05, bayZoneH]} />
               <meshBasicMaterial
-                color="#34483A"
+                color="#2F3E30"
                 transparent
                 opacity={isActive ? 0.035 : 0.0}
                 depthWrite={false}
@@ -1290,7 +1468,7 @@ export function WallTrackSystem3D() {
             <SelectedWireframe
               visible={isActive}
               size={[bay.widthM - 0.04, bayZoneH - 0.02, 0.008]}
-              color="#34483A"
+              color="#2F3E30"
               opacity={0.35}
             />
           </group>
@@ -1402,7 +1580,7 @@ export function RoomObstacles3D() {
               <SelectedWireframe
                 visible={isCol || isSel}
                 size={[wM + 0.02, hM + 0.02, 0.022]}
-                color={isCol ? "#B93829" : "#34483A"}
+                color={isCol ? "#B93829" : "#2F3E30"}
                 opacity={0.9}
               />
             </group>
@@ -1440,7 +1618,7 @@ export function RoomObstacles3D() {
               <SelectedWireframe
                 visible={isCol || isSel}
                 size={[wM + 0.02, hM + 0.02, 0.06]}
-                color={isCol ? "#B93829" : "#34483A"}
+                color={isCol ? "#B93829" : "#2F3E30"}
                 opacity={0.92}
               />
             </group>
@@ -1492,7 +1670,7 @@ export function RoomObstacles3D() {
             <SelectedWireframe
               visible={isCol || isSel}
               size={[wM + 0.02, hM + 0.02, sillDepth + 0.02]}
-              color={isCol ? "#B93829" : "#34483A"}
+              color={isCol ? "#B93829" : "#2F3E30"}
               opacity={0.92}
             />
           </group>
@@ -1659,7 +1837,7 @@ function DesktopSingleItem3D({
             visible={isSelected}
             position={[0, riserH / 2, 0]}
             size={[1.2, riserH + 0.01, 0.25]}
-            color="#34483A"
+            color="#2F3E30"
           />
         </group>
       );
@@ -1690,7 +1868,7 @@ function DesktopSingleItem3D({
               />
             </mesh>
           </group>
-          <SelectedWireframe visible={isSelected} position={[0, 0.23, 0]} size={[0.63, 0.45, 0.2]} color="#34483A" />
+          <SelectedWireframe visible={isSelected} position={[0, 0.23, 0]} size={[0.63, 0.45, 0.2]} color="#2F3E30" />
         </group>
       );
     }
@@ -1719,7 +1897,7 @@ function DesktopSingleItem3D({
             <boxGeometry args={[0.004, 0.14, 0.006]} />
             <meshStandardMaterial color="#5885B5" emissive="#5885B5" emissiveIntensity={0.45} roughness={0.2} />
           </mesh>
-          <SelectedWireframe visible={isSelected} position={[0, 0.19, 0]} size={[0.14, 0.4, 0.25]} color="#34483A" />
+          <SelectedWireframe visible={isSelected} position={[0, 0.19, 0]} size={[0.14, 0.4, 0.25]} color="#2F3E30" />
         </group>
       );
     }
@@ -1744,7 +1922,7 @@ function DesktopSingleItem3D({
             <sphereGeometry args={[0.005, 10, 10]} />
             <meshStandardMaterial color="#C77D5B" emissive="#C77D5B" emissiveIntensity={0.5} />
           </mesh>
-          <SelectedWireframe visible={isSelected} position={[0, 0.2, 0]} size={[0.22, 0.42, 0.27]} color="#34483A" />
+          <SelectedWireframe visible={isSelected} position={[0, 0.2, 0]} size={[0.22, 0.42, 0.27]} color="#2F3E30" />
         </group>
       );
     }
@@ -1773,7 +1951,7 @@ function DesktopSingleItem3D({
           <mesh position={[0.08, 0.086, 0]} rotation={[0.04, -0.35, Math.PI / 2]} material={mats.brushedSilver}>
             <cylinderGeometry args={[0.0035, 0.0035, 0.14, 10]} />
           </mesh>
-          <SelectedWireframe visible={isSelected} position={[0, 0.05, 0]} size={[0.4, 0.11, 0.25]} color="#34483A" />
+          <SelectedWireframe visible={isSelected} position={[0, 0.05, 0]} size={[0.4, 0.11, 0.25]} color="#2F3E30" />
         </group>
       );
     }
@@ -1792,7 +1970,7 @@ function DesktopSingleItem3D({
           <mesh position={[-0.006, 0.072, 0]} rotation={[0, -0.04, 0]} castShadow material={mats.warmWhite}>
             <boxGeometry args={[0.2, 0.024, 0.15]} />
           </mesh>
-          <SelectedWireframe visible={isSelected} position={[0, 0.05, 0]} size={[0.27, 0.11, 0.2]} color="#34483A" />
+          <SelectedWireframe visible={isSelected} position={[0, 0.05, 0]} size={[0.27, 0.11, 0.2]} color="#2F3E30" />
         </group>
       );
     }
@@ -1841,7 +2019,7 @@ function DesktopSingleItem3D({
               />
             )}
           </group>
-          <SelectedWireframe visible={isSelected || isGhost} position={[0, 0.25, 0]} size={[0.28, 0.52, 0.24]} color={isGhost ? "#34483A" : "#C7A47C"} />
+          <SelectedWireframe visible={isSelected || isGhost} position={[0, 0.25, 0]} size={[0.28, 0.52, 0.24]} color={isGhost ? "#2F3E30" : "#C7A47C"} />
         </group>
       );
     }
@@ -1883,7 +2061,7 @@ function DesktopSingleItem3D({
           <mesh position={[-0.04, 0.024, 0]} rotation={[0, 0.2, Math.PI / 2]} material={isGhost ? ghostMat : mats.brass}>
             <cylinderGeometry args={[0.004, 0.004, 0.11, 10]} />
           </mesh>
-          <SelectedWireframe visible={isSelected || isGhost} position={[0, 0.015, 0]} size={[0.28, 0.04, 0.18]} color={isGhost ? "#34483A" : "#C7A47C"} />
+          <SelectedWireframe visible={isSelected || isGhost} position={[0, 0.015, 0]} size={[0.28, 0.04, 0.18]} color={isGhost ? "#2F3E30" : "#C7A47C"} />
         </group>
       );
     }
@@ -1973,7 +2151,7 @@ function DesktopSingleItem3D({
               <cylinderGeometry args={[0.026, 0.026, 0.022, 16]} />
             </mesh>
           ))}
-          <SelectedWireframe visible={isSelected || isGhost} position={[0, -0.03, 0.02]} size={[0.14, 0.12, 0.09]} color={isGhost ? "#34483A" : "#C7A47C"} />
+          <SelectedWireframe visible={isSelected || isGhost} position={[0, -0.03, 0.02]} size={[0.14, 0.12, 0.09]} color={isGhost ? "#2F3E30" : "#C7A47C"} />
         </group>
       );
     }
@@ -2001,7 +2179,7 @@ function DesktopSingleItem3D({
           <mesh position={[0, 0.045, 0]} material={isGhost ? ghostMat : mats.holeDark}>
             <boxGeometry args={[0.145, 0.015, 0.075]} />
           </mesh>
-          <SelectedWireframe visible={isSelected || isGhost} size={[0.18, 0.12, 0.11]} color={isGhost ? "#34483A" : "#C7A47C"} />
+          <SelectedWireframe visible={isSelected || isGhost} size={[0.18, 0.12, 0.11]} color={isGhost ? "#2F3E30" : "#C7A47C"} />
         </group>
       );
     }
@@ -2024,7 +2202,7 @@ function DesktopSingleItem3D({
           <mesh castShadow={!isGhost} material={metalMat}>
             <boxGeometry args={[0.03, 0.05, 0.05]} />
           </mesh>
-          <SelectedWireframe visible={isSelected || isGhost} size={[0.06, 0.08, 0.08]} color={isGhost ? "#34483A" : "#C7A47C"} />
+          <SelectedWireframe visible={isSelected || isGhost} size={[0.06, 0.08, 0.08]} color={isGhost ? "#2F3E30" : "#C7A47C"} />
         </group>
       );
     }
@@ -2338,7 +2516,7 @@ export function SmartSnapGuides3D() {
     ceilingHeightCm,
   });
 
-  const guideColor = snap.valid ? "#34483A" : "#C77D5B";
+  const guideColor = snap.valid ? "#2F3E30" : "#C77D5B";
   const { pillarXs } = computeBayLayout(wallBays);
 
   const wM = Math.max(0.12, snap.widthCm / 100);
@@ -2368,7 +2546,7 @@ export function SmartSnapGuides3D() {
     <group>
       {hasDesk && snap.kind !== "obstacle" && (
         <gridHelper
-          args={[Math.max(2.4, deskLength / 100 + 0.2), 18, "#71816E", "#C8C1B4"]}
+          args={[Math.max(2.4, deskLength / 100 + 0.2), 18, "#4A5D4B", "#C8C1B4"]}
           position={[0, DESK_HEIGHT + 0.003, DESK_Z]}
         />
       )}

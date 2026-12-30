@@ -313,7 +313,12 @@ function computeSurfacePropSpots(
       const host = s.hostWallModuleId
         ? state.wallModules.find((m) => m.id === s.hostWallModuleId)
         : undefined;
-      const depthM = host?.type === "drawer_cabinet" ? 0.31 : 0.29;
+      const depthM =
+        host?.type === "drawer_cabinet"
+          ? 0.31
+          : host?.type === "shelf" && host.depthCm === 20
+            ? 0.2
+            : 0.29;
       pos = [
         s.snappedXCm / 100,
         s.snappedYCm / 100 + 0.055,

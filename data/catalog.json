@@ -19,7 +19,7 @@
       "id": "limewash",
       "name": "Warm Architectural Plaster",
       "subtitle": "Warm Architectural Studio",
-      "wallHex": "#EAE6DD",
+      "wallHex": "#F5F2EB",
       "wallSecondaryHex": "#E3DDD1",
       "floorHex": "#E7E2D8",
       "floorPlankHex": "#DFD9CE",
@@ -436,9 +436,9 @@
     },
     {
       "sku_id": "RND-PIL-SLIM",
-      "name": "606 Slotted Aluminum Pillar",
-      "shortName": "Slotted Pillar",
-      "editorialLabel": "606 Slotted Aluminum Pillar",
+      "name": "Slotted Aluminum Wall Rail",
+      "shortName": "Wall Rail",
+      "editorialLabel": "Slotted Aluminum Wall Rail",
       "category": "pillar",
       "dockTab": "pillars_frames",
       "snapBehavior": "desk_edge_pillar",
@@ -484,18 +484,21 @@
         "supplierName": "铝创家居(泉州)有限公司",
         "city": "福建泉州",
         "storeUrl": "https://shop01i188810v095.1688.com/",
-        "offerUrl": "https://detail.1688.com/offer/1103087395106.html",
-        "factorySkuName": "加厚梯柱 45/60/90/120/150/180/200cm（铝色）· 型号 LC-261203",
-        "observedPriceCny": "¥10.51 红包价 / ¥17.51 起（分1件 ¥19.90；分长度SKU待登录核价）",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "factorySkuName": "短梯柱组合 (60cm: 6122951708037 ¥42 / 90cm: 6122951708034 ¥44)",
+        "observedPriceCny": "¥42 (60cm) / ¥44 (90cm)",
         "priceBasis": "detail_sku",
-        "weightAnomalyNote": "原厂件重尺全SKU占位标注 600g，出货前需按米重实测纠偏"
+        "weightAnomalyNote": "原厂件重尺全SKU占位标注 600g，出货前需按米重实测纠偏",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6122951708034",
+        "unitCostCny": 44
       }
     },
     {
       "sku_id": "RND-SHF-80",
-      "name": "80×30cm Wall Shelf",
-      "shortName": "80cm Shelf",
-      "editorialLabel": "80×30cm Wall Shelf",
+      "name": "31\"×12\" U-Shelf",
+      "shortName": "U-Shelf",
+      "editorialLabel": "31\"×12\" U-Shelf",
       "category": "overhead_shelf",
       "dockTab": "shelves_boards",
       "snapBehavior": "pillar_or_wall",
@@ -503,16 +506,16 @@
       "dimensionsCm": {
         "w": 80,
         "d": 30,
-        "h": 2.6
+        "h": 3
       },
       "variants": [
         {
-          "id": "birch",
-          "label": "Birch Marine Ply",
-          "enLabel": "Birch Marine Ply",
-          "colorHex": "#D6BD98",
-          "materialRole": "wood",
-          "finishNote": "13-ply birch core · Clear matte seal",
+          "id": "warm_white",
+          "label": "Pure Matte White",
+          "enLabel": "Pure Matte White",
+          "colorHex": "#F3EFE6",
+          "materialRole": "neutral",
+          "finishNote": "Fine-textured matte white powder coat",
           "shopifyVariantId": "49201000801"
         },
         {
@@ -525,13 +528,22 @@
           "shopifyVariantId": "49201000802"
         },
         {
+          "id": "birch",
+          "label": "Birch Marine Ply",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201000803"
+        },
+        {
           "id": "oak",
           "label": "Nordic Light Oak",
           "enLabel": "Nordic Light Oak",
           "colorHex": "#C7A47C",
           "materialRole": "wood",
           "finishNote": "Open-pore clear coat · Linear grain",
-          "shopifyVariantId": "49201000803"
+          "shopifyVariantId": "49201000804"
         },
         {
           "id": "matte_black",
@@ -540,11 +552,20 @@
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
           "finishNote": "Fine-textured powder coat",
-          "shopifyVariantId": "49201000804"
+          "shopifyVariantId": "49201000805"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "Brushed Silver Steel",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201000806"
         }
       ],
-      "defaultVariantId": "birch",
-      "priceUsd": 108,
+      "defaultVariantId": "warm_white",
+      "priceUsd": 109,
       "mountType": "wall_or_pillar",
       "compatibleWith": [
         "pillar",
@@ -557,14 +578,16 @@
       "imageUrl": null,
       "supplier": {
         "supplierId": "luchuang",
-        "supplierName": "铝创家居(泉州)有限公司",
-        "city": "福建泉州",
-        "storeUrl": "https://shop01i188810v095.1688.com/",
-        "offerUrl": "https://detail.1688.com/offer/1103087395106.html",
-        "factorySkuName": "层板80*30cm（桦木色）+ 梯柱通用 3MM厚层板支撑托片",
-        "observedPriceCny": "通用层板组件列表 ¥37.84红包价；3MM托片列表 ¥12.9红包价/¥19.9",
-        "priceBasis": "detail_sku",
-        "weightAnomalyNote": "1103087395106 详情页重量统一占位 600g，实际 80×30cm 海洋板约 3.2kg"
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6284020971398",
+        "unitCostCny": 162,
+        "factorySkuName": "U型折边层板 80×30cm (31\"×12\")",
+        "observedPriceCny": "¥162",
+        "priceBasis": "detail_sku"
       }
     },
     {
@@ -645,9 +668,9 @@
     },
     {
       "sku_id": "RND-SHF-60",
-      "name": "60×30cm Compact Shelf",
-      "shortName": "60cm Shelf",
-      "editorialLabel": "60×30cm Compact Shelf",
+      "name": "24\"×12\" U-Shelf",
+      "shortName": "U-Shelf",
+      "editorialLabel": "24\"×12\" U-Shelf",
       "category": "overhead_shelf",
       "dockTab": "shelves_boards",
       "snapBehavior": "pillar_or_wall",
@@ -655,16 +678,16 @@
       "dimensionsCm": {
         "w": 60,
         "d": 30,
-        "h": 2.6
+        "h": 3
       },
       "variants": [
         {
-          "id": "birch",
-          "label": "Birch Marine Ply",
-          "enLabel": "Birch Marine Ply",
-          "colorHex": "#D6BD98",
-          "materialRole": "wood",
-          "finishNote": "13-ply birch core · Clear matte seal",
+          "id": "warm_white",
+          "label": "Pure Matte White",
+          "enLabel": "Pure Matte White",
+          "colorHex": "#F3EFE6",
+          "materialRole": "neutral",
+          "finishNote": "Fine-textured matte white powder coat",
           "shopifyVariantId": "49201001001"
         },
         {
@@ -677,13 +700,22 @@
           "shopifyVariantId": "49201001002"
         },
         {
+          "id": "birch",
+          "label": "Birch Marine Ply",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201001003"
+        },
+        {
           "id": "oak",
           "label": "Nordic Light Oak",
           "enLabel": "Nordic Light Oak",
           "colorHex": "#C7A47C",
           "materialRole": "wood",
           "finishNote": "Open-pore clear coat · Linear grain",
-          "shopifyVariantId": "49201001003"
+          "shopifyVariantId": "49201001004"
         },
         {
           "id": "matte_black",
@@ -692,11 +724,20 @@
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
           "finishNote": "Fine-textured powder coat",
-          "shopifyVariantId": "49201001004"
+          "shopifyVariantId": "49201001005"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "Brushed Silver Steel",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201001006"
         }
       ],
-      "defaultVariantId": "birch",
-      "priceUsd": 88,
+      "defaultVariantId": "warm_white",
+      "priceUsd": 89,
       "mountType": "wall_or_pillar",
       "compatibleWith": [
         "pillar",
@@ -709,12 +750,15 @@
       "imageUrl": null,
       "supplier": {
         "supplierId": "luchuang",
-        "supplierName": "铝创家居(泉州)有限公司",
-        "city": "福建泉州",
-        "storeUrl": "https://shop01i188810v095.1688.com/",
-        "offerUrl": "https://detail.1688.com/offer/1103087395106.html",
-        "factorySkuName": "层板60*30cm（桦木色）/ 层板60*20cm（桦木色）",
-        "observedPriceCny": "详情页未登录仅见起价 ¥17.51（分SKU单价待登录后核价）",
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6284020971395",
+        "unitCostCny": 141,
+        "factorySkuName": "U型折边层板 60×30cm (24\"×12\")",
+        "observedPriceCny": "¥141",
         "priceBasis": "detail_sku"
       }
     },
@@ -841,9 +885,9 @@
     },
     {
       "sku_id": "RND-PEG-8040",
-      "name": "80×40cm Magnetic Steel Pegboard",
-      "shortName": "Steel Pegboard",
-      "editorialLabel": "80×40 Magnetic Steel Pegboard",
+      "name": "31\"×24\" Steel Pegboard",
+      "shortName": "Pegboard",
+      "editorialLabel": "31\"×24\" Steel Pegboard",
       "category": "pegboard",
       "dockTab": "shelves_boards",
       "snapBehavior": "wall_zone",
@@ -851,17 +895,26 @@
       "dimensionsCm": {
         "w": 80,
         "d": 2.4,
-        "h": 40
+        "h": 60
       },
       "variants": [
         {
+          "id": "warm_white",
+          "label": "Matte Cream Steel",
+          "enLabel": "Matte Cream Steel",
+          "colorHex": "#F2ECE1",
+          "materialRole": "neutral",
+          "finishNote": "Soft matte eggshell powder coat",
+          "shopifyVariantId": "49201001301"
+        },
+        {
           "id": "brushed_silver",
-          "label": "Brushed Magnetic Steel",
-          "enLabel": "Brushed Magnetic Steel",
+          "label": "Brushed Silver Steel",
+          "enLabel": "Brushed Silver Steel",
           "colorHex": "#C9CDD1",
           "materialRole": "metal",
           "finishNote": "Satin anodized architectural finish",
-          "shopifyVariantId": "49201001301"
+          "shopifyVariantId": "49201001302"
         },
         {
           "id": "matte_black",
@@ -870,20 +923,11 @@
           "colorHex": "#1F1F1F",
           "materialRole": "metal",
           "finishNote": "Fine-textured powder coat",
-          "shopifyVariantId": "49201001302"
-        },
-        {
-          "id": "warm_white",
-          "label": "Warm Ivory Coat",
-          "enLabel": "Warm Ivory Coat",
-          "colorHex": "#F2ECE1",
-          "materialRole": "neutral",
-          "finishNote": "Soft matte eggshell powder coat",
           "shopifyVariantId": "49201001303"
         }
       ],
-      "defaultVariantId": "brushed_silver",
-      "priceUsd": 110,
+      "defaultVariantId": "warm_white",
+      "priceUsd": 139,
       "mountType": "wall_or_pillar",
       "compatibleWith": [
         "pillar",
@@ -895,14 +939,17 @@
       },
       "imageUrl": null,
       "supplier": {
-        "supplierId": "jijianhui",
-        "supplierName": "极简汇家居(佛山)有限公司",
-        "city": "广东佛山",
-        "storeUrl": "https://jijianhui.1688.com/",
-        "offerUrl": null,
-        "factorySkuName": "拉丝不锈铁洞洞板防指纹可磁吸 / 磁吸金属洞洞板",
-        "observedPriceCny": "列表展示 ¥11~¥16 红包价（原价 ¥18~¥23，待核实尺寸对应价）",
-        "priceBasis": "listing_promo"
+        "supplierId": "luchuang",
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6284020971405",
+        "unitCostCny": 210,
+        "factorySkuName": "竖孔洞洞板 80×60cm (31\"×24\")",
+        "observedPriceCny": "¥210",
+        "priceBasis": "detail_sku"
       }
     },
     {
@@ -1580,6 +1627,798 @@
         "y": 50
       },
       "imageUrl": null
+    },
+    {
+      "sku_id": "RND-USHF-6020",
+      "name": "24\"×8\" U-Shelf",
+      "shortName": "U-Shelf",
+      "editorialLabel": "24\"×8\" U-Shelf",
+      "category": "overhead_shelf",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "pillar_or_wall",
+      "anchorMode": "center",
+      "dimensionsCm": {
+        "w": 60,
+        "d": 20,
+        "h": 3
+      },
+      "variants": [
+        {
+          "id": "warm_white",
+          "label": "Pure Matte White",
+          "enLabel": "Pure Matte White",
+          "colorHex": "#F3EFE6",
+          "materialRole": "neutral",
+          "finishNote": "Fine-textured matte white powder coat",
+          "shopifyVariantId": "49201003001"
+        },
+        {
+          "id": "walnut",
+          "label": "American Walnut",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201003002"
+        },
+        {
+          "id": "birch",
+          "label": "Birch Marine Ply",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201003003"
+        },
+        {
+          "id": "oak",
+          "label": "Nordic Light Oak",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201003004"
+        },
+        {
+          "id": "matte_black",
+          "label": "Matte Black Steel",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201003005"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "Brushed Silver Steel",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201003006"
+        }
+      ],
+      "defaultVariantId": "warm_white",
+      "priceUsd": 69,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": [
+        "pillar",
+        "desk_top"
+      ],
+      "defaultPosition": {
+        "x": 38,
+        "y": 46
+      },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6284020971394",
+        "unitCostCny": 101,
+        "factorySkuName": "U型折边层板 60×20cm (24\"×8\")",
+        "observedPriceCny": "¥101",
+        "priceBasis": "detail_sku"
+      }
+    },
+    {
+      "sku_id": "RND-USHF-8020",
+      "name": "31\"×8\" U-Shelf",
+      "shortName": "U-Shelf",
+      "editorialLabel": "31\"×8\" U-Shelf",
+      "category": "overhead_shelf",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "pillar_or_wall",
+      "anchorMode": "center",
+      "dimensionsCm": {
+        "w": 80,
+        "d": 20,
+        "h": 3
+      },
+      "variants": [
+        {
+          "id": "warm_white",
+          "label": "Pure Matte White",
+          "enLabel": "Pure Matte White",
+          "colorHex": "#F3EFE6",
+          "materialRole": "neutral",
+          "finishNote": "Fine-textured matte white powder coat",
+          "shopifyVariantId": "49201003101"
+        },
+        {
+          "id": "walnut",
+          "label": "American Walnut",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201003102"
+        },
+        {
+          "id": "birch",
+          "label": "Birch Marine Ply",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201003103"
+        },
+        {
+          "id": "oak",
+          "label": "Nordic Light Oak",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201003104"
+        },
+        {
+          "id": "matte_black",
+          "label": "Matte Black Steel",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201003105"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "Brushed Silver Steel",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201003106"
+        }
+      ],
+      "defaultVariantId": "warm_white",
+      "priceUsd": 85,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": [
+        "pillar",
+        "desk_top"
+      ],
+      "defaultPosition": {
+        "x": 38,
+        "y": 36
+      },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6284020971397",
+        "unitCostCny": 121,
+        "factorySkuName": "U型折边层板 80×20cm (31\"×8\")",
+        "observedPriceCny": "¥121",
+        "priceBasis": "detail_sku"
+      }
+    },
+    {
+      "sku_id": "RND-SLNT-60",
+      "name": "24\" Slanted Display Shelf",
+      "shortName": "Display Shelf",
+      "editorialLabel": "24\" Slanted Display Shelf",
+      "category": "slanted_shelf",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "pillar_or_wall",
+      "anchorMode": "center",
+      "dimensionsCm": {
+        "w": 60,
+        "d": 10,
+        "h": 28
+      },
+      "variants": [
+        {
+          "id": "warm_white",
+          "label": "Pure Matte White",
+          "enLabel": "Pure Matte White",
+          "colorHex": "#F3EFE6",
+          "materialRole": "neutral",
+          "finishNote": "Fine-textured matte white powder coat",
+          "shopifyVariantId": "49201003201"
+        },
+        {
+          "id": "walnut",
+          "label": "American Walnut",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201003202"
+        },
+        {
+          "id": "birch",
+          "label": "Birch Marine Ply",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201003203"
+        },
+        {
+          "id": "oak",
+          "label": "Nordic Light Oak",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201003204"
+        },
+        {
+          "id": "matte_black",
+          "label": "Matte Black Steel",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201003205"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "Brushed Silver Steel",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201003206"
+        }
+      ],
+      "defaultVariantId": "warm_white",
+      "priceUsd": 89,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": [
+        "pillar"
+      ],
+      "defaultPosition": {
+        "x": 38,
+        "y": 36
+      },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6284020971402",
+        "unitCostCny": 128,
+        "factorySkuName": "斜挂展示板 60cm (24\")",
+        "observedPriceCny": "¥128",
+        "priceBasis": "detail_sku"
+      }
+    },
+    {
+      "sku_id": "RND-SLNT-80",
+      "name": "31\" Slanted Display Shelf",
+      "shortName": "Display Shelf",
+      "editorialLabel": "31\" Slanted Display Shelf",
+      "category": "slanted_shelf",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "pillar_or_wall",
+      "anchorMode": "center",
+      "dimensionsCm": {
+        "w": 80,
+        "d": 10,
+        "h": 28
+      },
+      "variants": [
+        {
+          "id": "warm_white",
+          "label": "Pure Matte White",
+          "enLabel": "Pure Matte White",
+          "colorHex": "#F3EFE6",
+          "materialRole": "neutral",
+          "finishNote": "Fine-textured matte white powder coat",
+          "shopifyVariantId": "49201003301"
+        },
+        {
+          "id": "walnut",
+          "label": "American Walnut",
+          "enLabel": "American Walnut",
+          "colorHex": "#6E4B35",
+          "materialRole": "wood",
+          "finishNote": "Matte hardwax oil · Cathedral woodgrain",
+          "shopifyVariantId": "49201003302"
+        },
+        {
+          "id": "birch",
+          "label": "Birch Marine Ply",
+          "enLabel": "Birch Marine Ply",
+          "colorHex": "#D6BD98",
+          "materialRole": "wood",
+          "finishNote": "13-ply birch core · Clear matte seal",
+          "shopifyVariantId": "49201003303"
+        },
+        {
+          "id": "oak",
+          "label": "Nordic Light Oak",
+          "enLabel": "Nordic Light Oak",
+          "colorHex": "#C7A47C",
+          "materialRole": "wood",
+          "finishNote": "Open-pore clear coat · Linear grain",
+          "shopifyVariantId": "49201003304"
+        },
+        {
+          "id": "matte_black",
+          "label": "Matte Black Steel",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201003305"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "Brushed Silver Steel",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201003306"
+        }
+      ],
+      "defaultVariantId": "warm_white",
+      "priceUsd": 109,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": [
+        "pillar"
+      ],
+      "defaultPosition": {
+        "x": 38,
+        "y": 36
+      },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6284020971403",
+        "unitCostCny": 162,
+        "factorySkuName": "斜挂展示板 80cm (31\")",
+        "observedPriceCny": "¥162",
+        "priceBasis": "detail_sku"
+      }
+    },
+    {
+      "sku_id": "RND-PEG-6060",
+      "name": "24\"×24\" Steel Pegboard",
+      "shortName": "Pegboard",
+      "editorialLabel": "24\"×24\" Steel Pegboard",
+      "category": "pegboard",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "wall_zone",
+      "anchorMode": "center",
+      "dimensionsCm": {
+        "w": 60,
+        "d": 2.4,
+        "h": 60
+      },
+      "variants": [
+        {
+          "id": "warm_white",
+          "label": "Matte Cream Steel",
+          "enLabel": "Matte Cream Steel",
+          "colorHex": "#F2ECE1",
+          "materialRole": "neutral",
+          "finishNote": "Soft matte eggshell powder coat",
+          "shopifyVariantId": "49201003401"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "Brushed Silver Steel",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201003402"
+        },
+        {
+          "id": "matte_black",
+          "label": "Matte Black Steel",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201003403"
+        }
+      ],
+      "defaultVariantId": "warm_white",
+      "priceUsd": 119,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": [
+        "pillar",
+        "desk_top"
+      ],
+      "defaultPosition": {
+        "x": 65,
+        "y": 40
+      },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6284020971404",
+        "unitCostCny": 170,
+        "factorySkuName": "竖孔洞洞板 60×60cm (24\"×24\")",
+        "observedPriceCny": "¥170",
+        "priceBasis": "detail_sku"
+      }
+    },
+    {
+      "sku_id": "RND-PEG-8060",
+      "name": "31\"×24\" Steel Pegboard",
+      "shortName": "Pegboard",
+      "editorialLabel": "31\"×24\" Steel Pegboard",
+      "category": "pegboard",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "wall_zone",
+      "anchorMode": "center",
+      "dimensionsCm": {
+        "w": 80,
+        "d": 2.4,
+        "h": 60
+      },
+      "variants": [
+        {
+          "id": "warm_white",
+          "label": "Matte Cream Steel",
+          "enLabel": "Matte Cream Steel",
+          "colorHex": "#F2ECE1",
+          "materialRole": "neutral",
+          "finishNote": "Soft matte eggshell powder coat",
+          "shopifyVariantId": "49201003501"
+        },
+        {
+          "id": "brushed_silver",
+          "label": "Brushed Silver Steel",
+          "enLabel": "Brushed Silver Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "Satin anodized architectural finish",
+          "shopifyVariantId": "49201003502"
+        },
+        {
+          "id": "matte_black",
+          "label": "Matte Black Steel",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201003503"
+        }
+      ],
+      "defaultVariantId": "warm_white",
+      "priceUsd": 139,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": [
+        "pillar",
+        "desk_top"
+      ],
+      "defaultPosition": {
+        "x": 65,
+        "y": 40
+      },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6284020971405",
+        "unitCostCny": 210,
+        "factorySkuName": "竖孔洞洞板 80×60cm (31\"×24\")",
+        "observedPriceCny": "¥210",
+        "priceBasis": "detail_sku"
+      }
+    },
+    {
+      "sku_id": "RND-RAILBAR-60",
+      "name": "24\" Bottom Rail Bar",
+      "shortName": "Rail Bar",
+      "editorialLabel": "24\" Bottom Rail Bar",
+      "category": "rail_bar",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "pillar_or_wall",
+      "anchorMode": "center",
+      "dimensionsCm": {
+        "w": 60,
+        "d": 12,
+        "h": 8
+      },
+      "variants": [
+        {
+          "id": "brushed_silver",
+          "label": "Brushed Stainless Steel",
+          "enLabel": "Brushed Stainless Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "Satin brushed stainless rod",
+          "shopifyVariantId": "49201003601"
+        },
+        {
+          "id": "matte_black",
+          "label": "Matte Black Steel",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201003602"
+        },
+        {
+          "id": "warm_white",
+          "label": "Pure Matte White",
+          "enLabel": "Pure Matte White",
+          "colorHex": "#F3EFE6",
+          "materialRole": "neutral",
+          "finishNote": "Fine-textured matte white powder coat",
+          "shopifyVariantId": "49201003603"
+        }
+      ],
+      "defaultVariantId": "brushed_silver",
+      "priceUsd": 59,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": [
+        "pillar"
+      ],
+      "defaultPosition": {
+        "x": 50,
+        "y": 60
+      },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6284020971392",
+        "unitCostCny": 97,
+        "factorySkuName": "不锈钢底部横杆 60cm (24\")",
+        "observedPriceCny": "¥97",
+        "priceBasis": "detail_sku"
+      }
+    },
+    {
+      "sku_id": "RND-RAILBAR-80",
+      "name": "31\" Bottom Rail Bar",
+      "shortName": "Rail Bar",
+      "editorialLabel": "31\" Bottom Rail Bar",
+      "category": "rail_bar",
+      "dockTab": "shelves_boards",
+      "snapBehavior": "pillar_or_wall",
+      "anchorMode": "center",
+      "dimensionsCm": {
+        "w": 80,
+        "d": 12,
+        "h": 8
+      },
+      "variants": [
+        {
+          "id": "brushed_silver",
+          "label": "Brushed Stainless Steel",
+          "enLabel": "Brushed Stainless Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "Satin brushed stainless rod",
+          "shopifyVariantId": "49201003701"
+        },
+        {
+          "id": "matte_black",
+          "label": "Matte Black Steel",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201003702"
+        },
+        {
+          "id": "warm_white",
+          "label": "Pure Matte White",
+          "enLabel": "Pure Matte White",
+          "colorHex": "#F3EFE6",
+          "materialRole": "neutral",
+          "finishNote": "Fine-textured matte white powder coat",
+          "shopifyVariantId": "49201003703"
+        }
+      ],
+      "defaultVariantId": "brushed_silver",
+      "priceUsd": 69,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": [
+        "pillar"
+      ],
+      "defaultPosition": {
+        "x": 50,
+        "y": 60
+      },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6284020971393",
+        "unitCostCny": 121,
+        "factorySkuName": "不锈钢底部横杆 80cm (31\")",
+        "observedPriceCny": "¥121",
+        "priceBasis": "detail_sku"
+      }
+    },
+    {
+      "sku_id": "RND-RAIL-60",
+      "name": "24\" Short Wall Rail (Internal)",
+      "shortName": "Short Rail",
+      "editorialLabel": "24\" Short Wall Rail",
+      "category": "pillar",
+      "dockTab": "pillars_frames",
+      "snapBehavior": "desk_edge_pillar",
+      "anchorMode": "bottom",
+      "dimensionsCm": {
+        "w": 3.2,
+        "d": 2.6,
+        "h": 60
+      },
+      "variants": [
+        {
+          "id": "brushed_silver",
+          "label": "Brushed Stainless Steel",
+          "enLabel": "Brushed Stainless Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "Satin brushed stainless rod",
+          "shopifyVariantId": "49201003801"
+        },
+        {
+          "id": "matte_black",
+          "label": "Matte Black Steel",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201003802"
+        },
+        {
+          "id": "warm_white",
+          "label": "Pure Matte White",
+          "enLabel": "Pure Matte White",
+          "colorHex": "#F3EFE6",
+          "materialRole": "neutral",
+          "finishNote": "Fine-textured matte white powder coat",
+          "shopifyVariantId": "49201003803"
+        }
+      ],
+      "defaultVariantId": "brushed_silver",
+      "priceUsd": 0,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": [
+        "desk_top"
+      ],
+      "defaultPosition": {
+        "x": 24,
+        "y": 71
+      },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6122951708037",
+        "unitCostCny": 42,
+        "factorySkuName": "短梯柱 60cm (24\" · 规避 FedEx 48\" 超长)",
+        "observedPriceCny": "¥42",
+        "priceBasis": "detail_sku"
+      }
+    },
+    {
+      "sku_id": "RND-RAIL-90",
+      "name": "35\" Short Wall Rail (Internal)",
+      "shortName": "Short Rail",
+      "editorialLabel": "35\" Short Wall Rail",
+      "category": "pillar",
+      "dockTab": "pillars_frames",
+      "snapBehavior": "desk_edge_pillar",
+      "anchorMode": "bottom",
+      "dimensionsCm": {
+        "w": 3.2,
+        "d": 2.6,
+        "h": 90
+      },
+      "variants": [
+        {
+          "id": "brushed_silver",
+          "label": "Brushed Stainless Steel",
+          "enLabel": "Brushed Stainless Steel",
+          "colorHex": "#C9CDD1",
+          "materialRole": "metal",
+          "finishNote": "Satin brushed stainless rod",
+          "shopifyVariantId": "49201003901"
+        },
+        {
+          "id": "matte_black",
+          "label": "Matte Black Steel",
+          "enLabel": "Matte Black Steel",
+          "colorHex": "#1F1F1F",
+          "materialRole": "metal",
+          "finishNote": "Fine-textured powder coat",
+          "shopifyVariantId": "49201003902"
+        },
+        {
+          "id": "warm_white",
+          "label": "Pure Matte White",
+          "enLabel": "Pure Matte White",
+          "colorHex": "#F3EFE6",
+          "materialRole": "neutral",
+          "finishNote": "Fine-textured matte white powder coat",
+          "shopifyVariantId": "49201003903"
+        }
+      ],
+      "defaultVariantId": "brushed_silver",
+      "priceUsd": 0,
+      "mountType": "wall_or_pillar",
+      "compatibleWith": [
+        "desk_top"
+      ],
+      "defaultPosition": {
+        "x": 24,
+        "y": 71
+      },
+      "imageUrl": null,
+      "supplier": {
+        "supplierId": "luchuang",
+        "supplierName": "核心供应链直采（商品ID 1068369123719）",
+        "city": "广东 / 福建",
+        "storeUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerUrl": "https://detail.1688.com/offer/1068369123719.html",
+        "offerId": "1068369123719",
+        "supplierSkuCode": "6122951708034",
+        "unitCostCny": 44,
+        "factorySkuName": "短梯柱 90cm (35\" · 规避 FedEx 48\" 超长)",
+        "observedPriceCny": "¥44",
+        "priceBasis": "detail_sku"
+      }
     }
   ]
 }

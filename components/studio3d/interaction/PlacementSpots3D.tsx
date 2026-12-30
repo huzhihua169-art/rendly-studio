@@ -22,19 +22,19 @@ function drawPlusBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, ra
   ctx.fill();
 
   // Outer green ring
-  ctx.fillStyle = "#4F7A5B";
+  ctx.fillStyle = "#2F3E30";
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.fill();
 
   // Inner warm cream disc
-  ctx.fillStyle = "#F6F3EC";
+  ctx.fillStyle = "#FAF8F4";
   ctx.beginPath();
   ctx.arc(cx, cy, radius * 0.84, 0, Math.PI * 2);
   ctx.fill();
 
   // Crisp "+" symbol
-  ctx.fillStyle = "#2F4A37";
+  ctx.fillStyle = "#2F3E30";
   const barLen = radius * 0.92;
   const barThick = radius * 0.2;
   const r = barThick / 2;

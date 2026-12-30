@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import Script from "next/script";
 import "./globals.css";
 
 const poppins = localFont({
@@ -21,28 +22,35 @@ const poppins = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Rendly Studio — Modular Workspace Configurator",
+  title: "Rendly Studio — Modular Wall Systems",
   description:
-    "Warm Architectural Studio · Design your ideal modular space, piece by piece.",
+    "Modular wall shelving engineered for small spaces. Design your layout in 3D, keep your existing desk, and reserve first-batch access.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#EAE6DD",
+  themeColor: "#F5F2EB",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  const clarityId = process.env.NEXT_PUBLIC_CLARITY_ID?.trim();
+
   return (
     <html
       lang="en"
       className={`${poppins.variable} ${poppins.className} h-full antialiased`}
     >
       <body
-        className={`${poppins.className} min-h-full bg-[#EAE6DD] text-[#282A27] selection:bg-[#34483A]/15 selection:text-[#282A27]`}
+        className={`${poppins.className} min-h-full bg-[#F5F2EB] text-[#181A18] selection:bg-[#2F3E30]/15 selection:text-[#181A18]`}
       >
         {children}
+        {clarityId ? (
+          <Script id="microsoft-clarity" strategy="afterInteractive">
+            {`(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window, document, "clarity", "script", ${JSON.stringify(clarityId)});`}
+          </Script>
+        ) : null}
       </body>
     </html>
   );

@@ -13,7 +13,6 @@ import {
 } from "@/lib/building/snapEngine3D";
 import { computePlacementSpots } from "@/lib/building/placementSpots";
 import { useDeskStore, type SelectedTarget } from "@/store/useDeskStore";
-import { useContextMenuStore } from "@/store/useContextMenuStore";
 import { isMobileTouchDevice } from "@/lib/useMobileLayout";
 
 /** Vertical thumb-visibility offset (px) for touch drag raycasting. */
@@ -740,99 +739,6 @@ export function BuildingController3D({
       window.removeEventListener("blur", resetPointers);
     };
   }, [gl, camera, scene, invalidate, onDragCommitTimestamp]);
-
-  // 5. Desktop right-click context menu on interactive 3D furniture / props.
-  //    Right-dragging on empty background continues to rotate/pan the camera normally.
-  useEffect(() => {
-    const dom = gl.domElement;
-    let rightDownPos: { x: number; y: number } | null = null;
-
-    const onPointerDownRight = (ev: PointerEvent) => {
-      if (ev.button === 2) {
-        rightDownPos = { x: ev.clientX, y: ev.clientY };
-      }
-    };
-
-    const onContextMenu = (ev: MouseEvent) => {
-      if (isMobileTouchDevice()) return;
-      const st = useDeskStore.getState();
-      if (
-        st.bomDrawerOpen ||
-        st.posterModalOpen ||
-        st.onboardingOpen ||
-        st.viewDimension !== "3d"
-      ) {
-        return;
-      }
-
-      // If pointer moved > 6px while holding right button, treat as camera drag
-      if (rightDownPos) {
-        const dist = Math.hypot(
-          ev.clientX - rightDownPos.x,
-          ev.clientY - rightDownPos.y
-        );
-        rightDownPos = null;
-        if (dist > 6) return;
-      }
-
-      const rect = dom.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
-      const ndc = new THREE.Vector2(
-        ((ev.clientX - rect.left) / rect.width) * 2 - 1,
-        -((ev.clientY - rect.top) / rect.height) * 2 + 1
-      );
-      camera.updateMatrixWorld();
-      raycasterRef.current.setFromCamera(ndc, camera);
-      const hits = raycasterRef.current.intersectObjects(scene.children, true);
-
-      let matched: DraggableTargetMeta | null = null;
-      for (const hit of hits) {
-        if (!hit.object.visible || shouldIgnoreHit(hit.object)) continue;
-        matched = findDragTargetMeta(hit.object);
-        break;
-      }
-
-      if (!matched) {
-        // Right-click on blank background closes any open menu
-        useContextMenuStore.getState().closeMenu();
-        return;
-      }
-
-      ev.preventDefault();
-      ev.stopPropagation();
-
-      let target: NonNullable<SelectedTarget>;
-      if (matched.kind === "wall_module") {
-        const mod = st.wallModules.find((m) => m.id === matched!.id);
-        if (mod) st.setActiveBayIndex(mod.bayIndex);
-        target = { type: "wall_module", moduleId: matched.id };
-      } else if (matched.kind === "obstacle") {
-        target = { type: "obstacle", obstacleId: matched.id };
-      } else if (matched.kind === "desk") {
-        target = {
-          type: matched.id === "desk_frame" ? "desk_frame" : "desk_top",
-        };
-      } else {
-        target = { type: "instance", instanceId: matched.id };
-      }
-
-      st.setSelectedTarget(target);
-      useContextMenuStore.getState().openMenu({
-        x: ev.clientX,
-        y: ev.clientY,
-        target,
-      });
-      invalidate();
-    };
-
-    dom.addEventListener("pointerdown", onPointerDownRight, { capture: true });
-    dom.addEventListener("contextmenu", onContextMenu);
-    return () => {
-      dom.removeEventListener("pointerdown", onPointerDownRight, { capture: true });
-      dom.removeEventListener("contextmenu", onContextMenu);
-    };
-  }, [gl, camera, scene, invalidate]);
 
   return null;
 }

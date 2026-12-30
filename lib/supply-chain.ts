@@ -2,6 +2,8 @@ import type { BuyPhase, MetalFinishId, WoodFinishId } from "@/types/catalog";
 
 export type WallModuleType =
   | "shelf"
+  | "slanted_shelf"
+  | "rail_bar"
   | "drawer_cabinet"
   | "glass_cabinet"
   | "pegboard";
@@ -11,6 +13,7 @@ export interface WallModule {
   bayIndex: number; // 0, 1, 2...
   type: WallModuleType;
   yCm: number; // Height from floor in cm
+  depthCm?: 20 | 30; // For U-Shelf: 20cm (8") or 30cm (12")
   finishId?: WoodFinishId | MetalFinishId | "warm_white";
   isOpen?: boolean; // Interactive drawer slide / glass cabinet door state in 3D
   buyPhase?: BuyPhase;
@@ -52,14 +55,34 @@ export interface FactoryOrderLine {
   unitNote: string;
   priceDisplay: string;
   offerUrl: string | null;
+  offerId?: string;
+  supplierSkuCode?: string;
+  unitCostCny?: number;
+  unitRetailUsd?: number;
   anomalyFlag?: string;
   isAutoAccessory?: boolean;
+}
+
+export interface PurchaseSkuLine {
+  offerId: string;
+  supplierSkuCode: string;
+  moduleName: string;
+  specLabel: string;
+  quantity: number;
+  unitCostCny: number;
+  lineCostCny: number;
+  unitRetailUsd: number;
+  lineRetailUsd: number;
+  isAutoRail?: boolean;
 }
 
 export interface SupplyChainTraceReport {
   luchuangLines: FactoryOrderLine[];
   jijianhuiLines: FactoryOrderLine[];
   customLines: FactoryOrderLine[];
+  purchaseLines: PurchaseSkuLine[];
+  railSplitPlan: string;
+  totalCostCny: number;
   autoAccessoriesCount: number;
   anomalyWarnings: string[];
   installSteps: Array<{
@@ -108,7 +131,7 @@ export function solveAiRoomRecommendations(
   const pillarCount = baysTwo.length + 1;
 
   const opt1: AiRecommendationOption = {
-    id: "ai-vitsoe-birch",
+    id: "ai-birch-wall",
     title: "Birch Marine Ply · Architectural Wall System",
     subtitle: `${deskLength}cm Desktop + ${baysTwo.map((b) => `${b.widthCm}cm`).join(" + ")} Track Bays`,
     badge: scenario === "rental_no_drill" ? "No-Drill First" : "Balanced Pick",
@@ -245,31 +268,94 @@ export function computeSupplyChainTrace(params: {
   const customLines: FactoryOrderLine[] = [];
   const anomalyWarnings: string[] = [];
 
-  // 1. 梯柱与立柱体系 -> 铝创家居
+  // 1. Auto-split short wall rails (FedEx 48" safe) -> 商品ID 1068369123719
+  const purchaseLines: PurchaseSkuLine[] = [];
+  let rail60PerUpright = 0;
+  let rail90PerUpright = 0;
   if (pillarCount > 0) {
-    const heightLabel =
-      params.mountMode === "floor_tension"
-        ? `顶天立地压紧立柱 (${params.pillarHeightCm}cm+顶撑)`
-        : `加厚梯柱 ${params.pillarHeightCm}cm（${params.metalFinish === "brushed_silver" ? "铝色" : "哑黑定制"}）`;
-    luchuangLines.push({
-      skuName: heightLabel,
-      factoryRef: "铝创家居 · LC-261203 / 顶天立地组件",
-      quantity: pillarCount,
-      unitNote: "根",
-      priceDisplay:
-        params.mountMode === "floor_tension"
-          ? "列表 ¥66 红包价（整组立柱待核价）"
-          : "详情页 ¥17.51 起（分长度SKU待登录核价）",
-      offerUrl: "https://detail.1688.com/offer/1103087395106.html",
-      anomalyFlag: "原厂件重尺全SKU占位 600g，实际铝柱需按长度称重",
+    if (params.pillarHeightCm <= 60) {
+      rail60PerUpright = 1;
+    } else if (params.pillarHeightCm <= 90) {
+      rail90PerUpright = 1;
+    } else if (params.pillarHeightCm <= 120) {
+      rail60PerUpright = 2;
+    } else if (params.pillarHeightCm <= 150) {
+      rail60PerUpright = 1;
+      rail90PerUpright = 1;
+    } else {
+      rail90PerUpright = 2;
+    }
+  }
+  const totalRail60 = pillarCount * rail60PerUpright;
+  const totalRail90 = pillarCount * rail90PerUpright;
+  const railSplitPlan =
+    pillarCount === 0
+      ? "当前无墙面轨道"
+      : `${pillarCount} 根立柱 × (${[
+          rail60PerUpright ? `${rail60PerUpright}×24"(60cm)` : "",
+          rail90PerUpright ? `${rail90PerUpright}×35"(90cm)` : "",
+        ]
+          .filter(Boolean)
+          .join(" + ")}) — 单件最长 ≤ 35"，安全规避 FedEx 48" 超长红线`;
+
+  if (totalRail60 > 0) {
+    purchaseLines.push({
+      offerId: "1068369123719",
+      supplierSkuCode: "6122951708037",
+      moduleName: "短梯柱 24\" Rail (60cm)",
+      specLabel: "后台自动配齐 · 避开 FedEx 48\"",
+      quantity: totalRail60,
+      unitCostCny: 42,
+      lineCostCny: 42 * totalRail60,
+      unitRetailUsd: 0,
+      lineRetailUsd: 0,
+      isAutoRail: true,
     });
-    anomalyWarnings.push(
-      `铝创梯柱（1103087395106）原厂填报所有规格均为 600g 占位值，跨境头程计费前需按 ${params.pillarHeightCm}cm 实重纠偏。`
-    );
+    luchuangLines.push({
+      skuName: `短梯柱 60cm / 24" (自动拆分规避超长)`,
+      factoryRef: "商品ID 1068369123719 · SKU 6122951708037",
+      offerId: "1068369123719",
+      supplierSkuCode: "6122951708037",
+      unitCostCny: 42,
+      quantity: totalRail60,
+      unitNote: "根",
+      priceDisplay: "¥42 / 根（前台隐藏，含在整套轨道承诺内）",
+      offerUrl: "https://detail.1688.com/offer/1068369123719.html",
+      isAutoAccessory: true,
+    });
+  }
+  if (totalRail90 > 0) {
+    purchaseLines.push({
+      offerId: "1068369123719",
+      supplierSkuCode: "6122951708034",
+      moduleName: "短梯柱 35\" Rail (90cm)",
+      specLabel: "后台自动配齐 · 避开 FedEx 48\"",
+      quantity: totalRail90,
+      unitCostCny: 44,
+      lineCostCny: 44 * totalRail90,
+      unitRetailUsd: 0,
+      lineRetailUsd: 0,
+      isAutoRail: true,
+    });
+    luchuangLines.push({
+      skuName: `短梯柱 90cm / 35" (自动拆分规避超长)`,
+      factoryRef: "商品ID 1068369123719 · SKU 6122951708034",
+      offerId: "1068369123719",
+      supplierSkuCode: "6122951708034",
+      unitCostCny: 44,
+      quantity: totalRail90,
+      unitNote: "根",
+      priceDisplay: "¥44 / 根（前台隐藏，含在整套轨道承诺内）",
+      offerUrl: "https://detail.1688.com/offer/1068369123719.html",
+      isAutoAccessory: true,
+    });
   }
 
-  // 2. 统计墙面各模块按宽度的真实 SKU
-  const shelfCounts = new Map<60 | 80, number>();
+  // 2. 统计墙面各模块按真实 1068369123719 SKU 汇总
+  const uShelfCounts = new Map<string, number>();
+  const slantedCounts = new Map<60 | 80, number>();
+  const railBarCounts = new Map<60 | 80, number>();
+  const pegboardCounts = new Map<60 | 80, number>();
   const drawerCounts = new Map<60 | 80, number>();
   const glassCounts = new Map<60 | 80, number>();
   let pegboardCount = 0;
@@ -278,12 +364,19 @@ export function computeSupplyChainTrace(params: {
     const bay = params.wallBays[mod.bayIndex];
     if (!bay) continue;
     if (mod.type === "shelf") {
-      shelfCounts.set(bay.widthCm, (shelfCounts.get(bay.widthCm) ?? 0) + 1);
+      const depth = mod.depthCm === 20 ? 20 : 30;
+      const key = `${bay.widthCm}x${depth}`;
+      uShelfCounts.set(key, (uShelfCounts.get(key) ?? 0) + 1);
+    } else if (mod.type === "slanted_shelf") {
+      slantedCounts.set(bay.widthCm, (slantedCounts.get(bay.widthCm) ?? 0) + 1);
+    } else if (mod.type === "rail_bar") {
+      railBarCounts.set(bay.widthCm, (railBarCounts.get(bay.widthCm) ?? 0) + 1);
     } else if (mod.type === "drawer_cabinet") {
       drawerCounts.set(bay.widthCm, (drawerCounts.get(bay.widthCm) ?? 0) + 1);
     } else if (mod.type === "glass_cabinet") {
       glassCounts.set(bay.widthCm, (glassCounts.get(bay.widthCm) ?? 0) + 1);
     } else if (mod.type === "pegboard") {
+      pegboardCounts.set(bay.widthCm, (pegboardCounts.get(bay.widthCm) ?? 0) + 1);
       pegboardCount += 1;
     }
   }
@@ -295,14 +388,134 @@ export function computeSupplyChainTrace(params: {
         ? "北美胡桃木贴面"
         : "北欧浅橡木";
 
-  for (const [w, qty] of shelfCounts.entries()) {
+  const uShelfSkuMap: Record<
+    string,
+    { sku: string; cost: number; retail: number; spec: string }
+  > = {
+    "60x20": { sku: "6284020971394", cost: 101, retail: 69, spec: '24"×8" (60×20cm)' },
+    "60x30": { sku: "6284020971395", cost: 141, retail: 89, spec: '24"×12" (60×30cm)' },
+    "80x20": { sku: "6284020971397", cost: 121, retail: 85, spec: '31"×8" (80×20cm)' },
+    "80x30": { sku: "6284020971398", cost: 162, retail: 109, spec: '31"×12" (80×30cm)' },
+  };
+
+  for (const [k, qty] of uShelfCounts.entries()) {
+    const meta = uShelfSkuMap[k];
+    if (!meta) continue;
+    purchaseLines.push({
+      offerId: "1068369123719",
+      supplierSkuCode: meta.sku,
+      moduleName: "U-Shelf（U型折边层板）",
+      specLabel: meta.spec,
+      quantity: qty,
+      unitCostCny: meta.cost,
+      lineCostCny: meta.cost * qty,
+      unitRetailUsd: meta.retail,
+      lineRetailUsd: meta.retail * qty,
+    });
     luchuangLines.push({
-      skuName: `层板 ${w}*30cm（${woodLabel}）`,
-      factoryRef: "铝创家居 · LC-261203 / 通用【层板组件】",
+      skuName: `U-Shelf ${meta.spec}`,
+      factoryRef: `商品ID 1068369123719 · SKU ${meta.sku}`,
+      offerId: "1068369123719",
+      supplierSkuCode: meta.sku,
+      unitCostCny: meta.cost,
+      unitRetailUsd: meta.retail,
       quantity: qty,
       unitNote: "块",
-      priceDisplay: "通用层板组件列表 ¥37.84 红包价（待核定尺寸价）",
-      offerUrl: "https://detail.1688.com/offer/1103087395106.html",
+      priceDisplay: `拿货 ¥${meta.cost} · 零售 $${meta.retail}`,
+      offerUrl: "https://detail.1688.com/offer/1068369123719.html",
+    });
+  }
+
+  for (const [w, qty] of slantedCounts.entries()) {
+    const is80 = w === 80;
+    const sku = is80 ? "6284020971403" : "6284020971402";
+    const cost = is80 ? 162 : 128;
+    const retail = is80 ? 109 : 89;
+    const spec = is80 ? '31" (80cm)' : '24" (60cm)';
+    purchaseLines.push({
+      offerId: "1068369123719",
+      supplierSkuCode: sku,
+      moduleName: "Slanted Display Shelf（斜挂展示板）",
+      specLabel: spec,
+      quantity: qty,
+      unitCostCny: cost,
+      lineCostCny: cost * qty,
+      unitRetailUsd: retail,
+      lineRetailUsd: retail * qty,
+    });
+    luchuangLines.push({
+      skuName: `斜挂展示板 ${spec}`,
+      factoryRef: `商品ID 1068369123719 · SKU ${sku}`,
+      offerId: "1068369123719",
+      supplierSkuCode: sku,
+      unitCostCny: cost,
+      unitRetailUsd: retail,
+      quantity: qty,
+      unitNote: "块",
+      priceDisplay: `拿货 ¥${cost} · 零售 $${retail}`,
+      offerUrl: "https://detail.1688.com/offer/1068369123719.html",
+    });
+  }
+
+  for (const [w, qty] of pegboardCounts.entries()) {
+    const is80 = w === 80;
+    const sku = is80 ? "6284020971405" : "6284020971404";
+    const cost = is80 ? 210 : 170;
+    const retail = is80 ? 139 : 119;
+    const spec = is80 ? '31"×24" (80×60cm)' : '24"×24" (60×60cm)';
+    purchaseLines.push({
+      offerId: "1068369123719",
+      supplierSkuCode: sku,
+      moduleName: "Steel Pegboard（竖孔洞洞板）",
+      specLabel: spec,
+      quantity: qty,
+      unitCostCny: cost,
+      lineCostCny: cost * qty,
+      unitRetailUsd: retail,
+      lineRetailUsd: retail * qty,
+    });
+    jijianhuiLines.push({
+      skuName: `竖孔洞洞板 ${spec}`,
+      factoryRef: `商品ID 1068369123719 · SKU ${sku}`,
+      offerId: "1068369123719",
+      supplierSkuCode: sku,
+      unitCostCny: cost,
+      unitRetailUsd: retail,
+      quantity: qty,
+      unitNote: "块",
+      priceDisplay: `拿货 ¥${cost} · 零售 $${retail}`,
+      offerUrl: "https://detail.1688.com/offer/1068369123719.html",
+    });
+  }
+
+  for (const [w, qty] of railBarCounts.entries()) {
+    const is80 = w === 80;
+    const sku = is80 ? "6284020971393" : "6284020971392";
+    const cost = is80 ? 121 : 97;
+    const retail = is80 ? 69 : 59;
+    const spec = is80 ? '31" (80cm)' : '24" (60cm)';
+    purchaseLines.push({
+      offerId: "1068369123719",
+      supplierSkuCode: sku,
+      moduleName: "Bottom Rail Bar（不锈钢底部横杆）",
+      specLabel: spec,
+      quantity: qty,
+      unitCostCny: cost,
+      lineCostCny: cost * qty,
+      unitRetailUsd: retail,
+      lineRetailUsd: retail * qty,
+    });
+    luchuangLines.push({
+      skuName: `不锈钢底部横杆 ${spec}`,
+      factoryRef: `商品ID 1068369123719 · SKU ${sku}`,
+      offerId: "1068369123719",
+      supplierSkuCode: sku,
+      unitCostCny: cost,
+      unitRetailUsd: retail,
+      quantity: qty,
+      unitNote: "根",
+      priceDisplay: `拿货 ¥${cost} · 零售 $${retail}`,
+      offerUrl: "https://detail.1688.com/offer/1068369123719.html",
     });
   }
 
@@ -328,13 +541,14 @@ export function computeSupplyChainTrace(params: {
     });
   }
 
-  // 自动防呆辅料计算：每个层板/柜体左右各需 1 片 3mm 支撑托片
+  // 自动防呆辅料计算：每个层板/斜挂板/柜体左右各需 1 片 3mm 支撑托片
   const totalBracketPairs =
-    Array.from(shelfCounts.values()).reduce((a, b) => a + b, 0) +
+    Array.from(uShelfCounts.values()).reduce((a, b) => a + b, 0) +
+    Array.from(slantedCounts.values()).reduce((a, b) => a + b, 0) +
     Array.from(drawerCounts.values()).reduce((a, b) => a + b, 0) +
     Array.from(glassCounts.values()).reduce((a, b) => a + b, 0);
 
-  let autoAccessoriesCount = 0;
+  let autoAccessoriesCount = totalRail60 + totalRail90;
   if (totalBracketPairs > 0) {
     const bracketPieces = totalBracketPairs * 2;
     autoAccessoriesCount += bracketPieces;
@@ -343,22 +557,14 @@ export function computeSupplyChainTrace(params: {
       factoryRef: "铝创家居 · LC 配件（自动防呆补齐）",
       quantity: bracketPieces,
       unitNote: "片",
-      priceDisplay: "列表 ¥12.9 红包价 / ¥19.9",
-      offerUrl: "https://shop01i188810v095.1688.com/",
+      priceDisplay: "含于 U-Shelf 整套发货（单备约 ¥12.9~¥19.9）",
+      offerUrl: "https://detail.1688.com/offer/1068369123719.html",
       isAutoAccessory: true,
     });
   }
 
-  // 3. 洞洞板与金属挂件五金 -> 极简汇家居
+  // 3. 洞洞板配件五金备注
   if (pegboardCount > 0) {
-    jijianhuiLines.push({
-      skuName: "拉丝不锈铁洞洞板（防指纹可磁吸）",
-      factoryRef: "极简汇家居 · 未分类爆款（已售200~300+件）",
-      quantity: pegboardCount,
-      unitNote: "块",
-      priceDisplay: "列表 ¥11~¥16 红包价（原价 ¥18~¥23）",
-      offerUrl: "https://jijianhui.1688.com/",
-    });
     const screwSets = Math.max(1, Math.ceil((pegboardCount + pillarCount) / 2));
     autoAccessoriesCount += screwSets;
     jijianhuiLines.push({
@@ -368,13 +574,12 @@ export function computeSupplyChainTrace(params: {
       unitNote: "套",
       priceDisplay: "管钩实采 ¥5.66（专用螺丝套待登录核价）",
       offerUrl: "https://detail.1688.com/offer/773174477613.html",
-      anomalyFlag: "773174477613 包装表多项填充 20×30×50cm / 1000g 占位符",
+      anomalyFlag: "出货前按实测尺寸复核外箱体积重",
       isAutoAccessory: true,
     });
-    anomalyWarnings.push(
-      "极简汇 773174477613 包装件重尺表多项零件均填报 20×30×50cm / 1000g，合箱物流预算须按实际铁板体积重核算。"
-    );
   }
+
+  const totalCostCny = purchaseLines.reduce((sum, l) => sum + l.lineCostCny, 0);
 
   // 4. 桌面主体与配套 -> 铝创/Rendly 基础桌搭线（仅含桌配置输出）
   if (params.hasDesk !== false) {
@@ -476,6 +681,9 @@ export function computeSupplyChainTrace(params: {
     luchuangLines,
     jijianhuiLines,
     customLines,
+    purchaseLines,
+    railSplitPlan,
+    totalCostCny,
     autoAccessoriesCount,
     anomalyWarnings,
     installSteps,

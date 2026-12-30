@@ -19,7 +19,7 @@ export function SnapGuides3D() {
 
   if (!dragSession) return null;
 
-  const guideColor = dragSession.isValid ? "#34483A" : "#C75B4B";
+  const guideColor = dragSession.isValid ? "#2F3E30" : "#C75B4B";
 
   // Pillar slot highlights for target existing section
   const targetBay =
@@ -44,7 +44,7 @@ export function SnapGuides3D() {
             args={[
               Math.max(2.4, deskLength / 100 + 0.2),
               Math.max(16, Math.round(deskLength / 10)),
-              "#71816E",
+              "#4A5D4B",
               "#CFC8BA",
             ]}
             position={[deskOffsetXCm / 100, DESK_HEIGHT_M + 0.003, DESK_Z_M]}
@@ -136,7 +136,7 @@ export function SnapGuides3D() {
                   >
                     <circleGeometry args={[0.0065, 14]} />
                     <meshBasicMaterial
-                      color={dragSession.isValid ? "#4F7A5B" : "#C75B4B"}
+                      color={dragSession.isValid ? "#2F3E30" : "#C75B4B"}
                       transparent
                       opacity={0.95}
                       depthWrite={false}
@@ -166,7 +166,7 @@ export function SnapGuides3D() {
                   BACK_WALL_Z_M + 0.045,
                 ],
               ]}
-              color="#71816E"
+              color="#4A5D4B"
               lineWidth={1.6}
               dashed
               dashSize={0.045}

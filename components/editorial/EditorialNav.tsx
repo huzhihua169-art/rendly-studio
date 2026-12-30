@@ -53,7 +53,7 @@ export function EditorialNav() {
             href="#reserve"
             className={`whitespace-nowrap rounded-full px-3.5 py-1.5 transition-all ${
               scrolled
-                ? "bg-[#181A18] text-[#F5F2EB] hover:bg-[#2E3E33]"
+                ? "bg-[#2F3E30] text-[#FAF8F4] hover:bg-[#233024]"
                 : "bg-white/16 text-white backdrop-blur-sm hover:bg-white/28"
             }`}
           >

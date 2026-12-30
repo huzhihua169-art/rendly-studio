@@ -81,11 +81,11 @@ export function assessDeskFrameCompatibility(params: {
 }
 
 /**
- * Only shelves have 60cm SKUs (RND-SHF-60). Pegboard (RND-PEG-8040), Dual Drawers (RND-DRW-80)
- * and Glass Cabinet (RND-CAB-80) are physical 80cm-wide SKUs and require an 80cm section.
+ * U-Shelves, Slanted Display Shelves, Steel Pegboards (24"x24" / 31"x24"), and Bottom Rail Bars
+ * all ship in both 60cm (24") and 80cm (31") bays. Only legacy 80cm cabinets require 80cm sections.
  */
 export function needs80cmSection(type: WallModuleType): boolean {
-  return type !== "shelf";
+  return type === "drawer_cabinet" || type === "glass_cabinet";
 }
 
 /**
@@ -494,6 +494,9 @@ export function evaluateStageDropTarget(params: {
 
   const isWallMod =
     cat?.category === "overhead_shelf" ||
+    cat?.category === "u_shelf" ||
+    cat?.category === "slanted_shelf" ||
+    cat?.category === "rail_bar" ||
     cat?.category === "cabinet_drawer" ||
     cat?.category === "cabinet_glass" ||
     cat?.category === "pegboard";
@@ -523,13 +526,17 @@ export function evaluateStageDropTarget(params: {
     const { bays } = computeBayBoundsCm(wallBays);
     const bayCenterXCm = bays[bayIndex]?.centerCm ?? 0;
     const modType: WallModuleType =
-      cat.category === "overhead_shelf"
+      cat.category === "overhead_shelf" || cat.category === "u_shelf"
         ? "shelf"
-        : cat.category === "cabinet_drawer"
-          ? "drawer_cabinet"
-          : cat.category === "cabinet_glass"
-            ? "glass_cabinet"
-            : "pegboard";
+        : cat.category === "slanted_shelf"
+          ? "slanted_shelf"
+          : cat.category === "rail_bar"
+            ? "rail_bar"
+            : cat.category === "cabinet_drawer"
+              ? "drawer_cabinet"
+              : cat.category === "cabinet_glass"
+                ? "glass_cabinet"
+                : "pegboard";
 
     if (needs80cmSection(modType) && bay.widthCm < 80) {
       return {

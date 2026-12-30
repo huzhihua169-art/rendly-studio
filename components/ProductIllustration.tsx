@@ -274,18 +274,48 @@ export function ProductIllustration({
       );
     }
 
-    case "overhead_shelf": {
+    case "slanted_shelf": {
+      const fill = isWarmWhite ? "#F3EFE6" : isWood ? woodMid : metalBase;
+      const stroke = isWarmWhite ? "#C8C0B4" : isWood ? woodEdge : metalStroke;
+      return (
+        <svg viewBox="0 0 180 96" className={`w-full h-full select-none ${className}`} aria-label={item.name}>
+          <polygon points="28,16 152,16 164,74 16,74" fill={fill} stroke={stroke} strokeWidth="1.6" />
+          <rect x="44" y="24" width="44" height="44" rx="2" fill="#E8E1D3" stroke="#BDB4A4" strokeWidth="1" />
+          <rect x="52" y="34" width="28" height="10" rx="1" fill="#C77D5B" opacity="0.85" />
+          <rect x="98" y="28" width="38" height="40" rx="2" fill="#4A5D4B" opacity="0.88" />
+          <rect x="14" y="70" width="152" height="9" rx="2" fill={fill} stroke={stroke} strokeWidth="1.6" />
+        </svg>
+      );
+    }
+
+    case "rail_bar": {
+      const bar = isWarmWhite ? "#F3EFE6" : isSilver ? "#C9CDD1" : "#282A27";
+      const stroke = isWarmWhite ? "#BDB5A6" : isSilver ? "#8E949B" : "#121212";
+      return (
+        <svg viewBox="0 0 200 68" className={`w-full h-full select-none ${className}`} aria-label={item.name}>
+          <rect x="18" y="18" width="10" height="24" rx="2" fill={bar} stroke={stroke} strokeWidth="1.2" />
+          <rect x="172" y="18" width="10" height="24" rx="2" fill={bar} stroke={stroke} strokeWidth="1.2" />
+          <rect x="22" y="27" width="156" height="8" rx="4" fill={bar} stroke={stroke} strokeWidth="1.2" />
+          {[56, 100, 144].map((x) => (
+            <path key={x} d={`M ${x} 35 L ${x} 46 C ${x} 52, ${x - 6} 54, ${x - 6} 48`} fill="none" stroke="#6E6A63" strokeWidth="2.2" strokeLinecap="round" />
+          ))}
+        </svg>
+      );
+    }
+
+    case "overhead_shelf":
+    case "u_shelf": {
       const isCompact = item.dimensionsCm.w < 80;
-      const shelfFill = isWood ? woodMid : metalBase;
-      const shelfTop = isWood ? woodTop : metalLight;
-      const shelfStroke = isWood ? woodEdge : metalStroke;
+      const shelfFill = isWarmWhite ? "#F3EFE6" : isWood ? woodMid : metalBase;
+      const shelfTop = isWarmWhite ? "#FAF8F4" : isWood ? woodTop : metalLight;
+      const shelfStroke = isWarmWhite ? "#C8C0B4" : isWood ? woodEdge : metalStroke;
       const w = isCompact ? 168 : 236;
       const xStart = isCompact ? 16 : 12;
       const vw = isCompact ? 200 : 260;
 
       return (
         <svg
-          viewBox={`0 0 ${vw} 54`}
+          viewBox={`0 0 ${vw} 62`}
           className={`w-full h-full select-none ${className}`}
           aria-label={item.name}
         >
@@ -296,15 +326,17 @@ export function ProductIllustration({
               <stop offset="100%" stopColor={shelfStroke} />
             </linearGradient>
             <clipPath id={`shf-clip-${uid}`}>
-              <polygon points={`${xStart + 8},12 ${xStart + w - 8},12 ${xStart + w},24 ${xStart},24`} />
+              <polygon points={`${xStart + 8},20 ${xStart + w - 8},20 ${xStart + w},34 ${xStart},34`} />
             </clipPath>
           </defs>
-          {/* 底部隐藏L型托臂 */}
-          <path d={`M ${xStart + 22} 31 L ${xStart + 22} 44 L ${xStart + 29} 44 L ${xStart + 29} 31 Z`} fill="#1F1F1F" />
-          <path d={`M ${xStart + w - 29} 31 L ${xStart + w - 29} 44 L ${xStart + w - 22} 44 L ${xStart + w - 22} 31 Z`} fill="#1F1F1F" />
-          {/* 层板顶面 */}
+          {/* U-Shelf side return lips */}
+          <path d={`M ${xStart} 34 L ${xStart} 12 L ${xStart + 8} 8 L ${xStart + 8} 20 Z`} fill={shelfFill} stroke={shelfStroke} strokeWidth="0.9" />
+          <path d={`M ${xStart + w} 34 L ${xStart + w} 12 L ${xStart + w - 8} 8 L ${xStart + w - 8} 20 Z`} fill={shelfFill} stroke={shelfStroke} strokeWidth="0.9" />
+          {/* Rear folded flange */}
+          <rect x={xStart + 8} y="8" width={w - 16} height="12" fill={shelfTop} stroke={shelfStroke} strokeWidth="0.8" />
+          {/* Deck top */}
           <polygon
-            points={`${xStart + 8},12 ${xStart + w - 8},12 ${xStart + w},24 ${xStart},24`}
+            points={`${xStart + 8},20 ${xStart + w - 8},20 ${xStart + w},34 ${xStart},34`}
             fill={`url(#shf-${uid})`}
             stroke={shelfStroke}
             strokeWidth="0.9"
@@ -313,15 +345,14 @@ export function ProductIllustration({
             <WoodGrainLines
               isWalnut={isWalnut}
               x={xStart}
-              y={12}
+              y={20}
               w={w}
-              h={12}
+              h={14}
               clipId={`shf-clip-${uid}`}
             />
           )}
-          {/* 层板前立面 */}
-          <rect x={xStart} y="24" width={w} height="7.5" rx="1.2" fill={shelfFill} stroke={shelfStroke} strokeWidth="0.9" />
-          <line x1={xStart + 2} y1="24.8" x2={xStart + w - 2} y2="24.8" stroke="#FFF8EC" strokeOpacity="0.2" strokeWidth="0.7" />
+          {/* Front deck edge */}
+          <rect x={xStart} y="34" width={w} height="7.5" rx="1.2" fill={shelfFill} stroke={shelfStroke} strokeWidth="0.9" />
         </svg>
       );
     }
@@ -369,13 +400,21 @@ export function ProductIllustration({
             strokeWidth="0.7"
           />
           {rows.map((ry, ri) =>
-            cols.map((cx, ci) =>
-              ri === 2 && (ci === 2 || ci === 7) ? (
-                <rect key={`${ri}-${ci}`} x={cx - 5} y={ry - 2} width="10" height="4" rx="2" fill={holeFill} />
-              ) : (
-                <circle key={`${ri}-${ci}`} cx={cx} cy={ry} r="2.2" fill={holeFill} />
-              )
-            )
+            cols.map((cx, ci) => {
+              const xPos = cx + (ri % 2 === 1 ? 8 : 0);
+              if (xPos > 190) return null;
+              return (
+                <rect
+                  key={`${ri}-${ci}`}
+                  x={xPos - 1.4}
+                  y={ry - 4.2}
+                  width="2.8"
+                  height="8.4"
+                  rx="1.4"
+                  fill={holeFill}
+                />
+              );
+            })
           )}
         </svg>
       );
