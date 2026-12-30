@@ -5,6 +5,7 @@ import { StudioWorkspace } from "@/components/StudioWorkspace";
 import { BomDrawer } from "@/components/BomDrawer";
 import { PosterModal } from "@/components/PosterModal";
 import { LeadCaptureModal } from "@/components/LeadCaptureModal";
+import { CanvasContextMenu } from "@/components/studio-shell/CanvasContextMenu";
 
 export default function StudioPage() {
   return (
@@ -13,6 +14,7 @@ export default function StudioPage() {
       <BomDrawer />
       <PosterModal />
       <LeadCaptureModal />
+      <CanvasContextMenu />
     </div>
   );
 }

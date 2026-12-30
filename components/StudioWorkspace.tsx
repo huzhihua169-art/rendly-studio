@@ -418,13 +418,13 @@ export function StudioWorkspace() {
         </div>
       )}
 
-      {/* Contextual Single-Line On-Select Pill (desktop) + Tap-to-Place Prompt + Warning Pill */}
+      {/* Contextual Single-Line On-Select Pill (own row below top islands — zero 1280px collision) */}
       {!onboardingOpen && !bomDrawerOpen && !posterModalOpen && (
         <div
-          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[calc(100vw-24px)] md:max-w-[calc(100vw-580px)] ${
+          className={`pointer-events-none fixed left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 max-w-[calc(100vw-24px)] md:max-w-[calc(100vw-40px)] ${
             tapToPlaceSku
-              ? "top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] z-40"
-              : "top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] md:top-4 z-20"
+              ? "top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] md:top-[68px] z-40"
+              : "top-[max(4.25rem,calc(env(safe-area-inset-top)+3.5rem))] md:top-[68px] z-20"
           }`}
         >
           {tapToPlaceSku ? (

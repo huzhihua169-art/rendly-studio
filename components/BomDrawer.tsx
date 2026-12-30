@@ -267,12 +267,23 @@ export function BomDrawer() {
             )}
           </div>
 
-          {/* Hardware Included Guarantee */}
-          <div className="rounded-2xl border border-[#34483A]/25 bg-[#34483A]/8 px-4 py-3 flex items-center gap-2.5 text-[12px] font-medium text-[#34483A]">
-            <span className="w-5 h-5 rounded-full bg-[#34483A] text-[#F6F3EC] flex items-center justify-center shrink-0">
-              <Check className="w-3 h-3" aria-hidden="true" />
-            </span>
-            <span>All rails, brackets &amp; mounting hardware included</span>
+          {/* Honest Pre-Order Trust & Reassurance Notes */}
+          <div
+            data-trust-notes="true"
+            className="rounded-2xl border border-[#34483A]/22 bg-[#34483A]/7 px-4 py-3 space-y-2 text-[11.5px] leading-snug text-[#282A27]"
+          >
+            {[
+              "Free reservation — $0 charged today",
+              "All rails, brackets & mounting hardware included",
+              'Final specs, 16" stud compatibility & shipping timeline confirmed prior to payment',
+            ].map((note) => (
+              <div key={note} className="flex items-start gap-2">
+                <span className="mt-0.5 w-4 h-4 rounded-full bg-[#34483A] text-[#F6F3EC] flex items-center justify-center shrink-0">
+                  <Check className="w-2.5 h-2.5" aria-hidden="true" />
+                </span>
+                <span>{note}</span>
+              </div>
+            ))}
           </div>
 
           {/* Clean Wall Kit Summary (loose hardware SKUs intentionally hidden) */}

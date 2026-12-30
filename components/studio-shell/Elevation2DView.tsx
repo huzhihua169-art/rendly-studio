@@ -10,7 +10,10 @@ import {
   snap5Cm,
 } from "@/lib/sandbox";
 import { useMobileLayout } from "@/lib/useMobileLayout";
-import { useDeskStore } from "@/store/useDeskStore";
+import { formatLength } from "@/lib/units";
+import { useDeskStore, type SelectedTarget } from "@/store/useDeskStore";
+import { useContextMenuStore } from "@/store/useContextMenuStore";
+import { useLocaleStore } from "@/store/useLocaleStore";
 import type { DeskSpanCm } from "@/lib/supply-chain";
 
 const FINISH_HEX: Record<string, string> = {
@@ -73,6 +76,21 @@ export function Elevation2DView() {
   const addObstacle = useDeskStore((s) => s.addObstacle);
 
   const { isMobile } = useMobileLayout();
+  const unit = useLocaleStore((s) => s.unit);
+  const openContextMenu = useContextMenuStore((s) => s.openMenu);
+  const closeContextMenu = useContextMenuStore((s) => s.closeMenu);
+  const fmt = (cm: number) => formatLength(cm, unit, { compact: true });
+
+  const handle2DContextMenu = (
+    e: React.MouseEvent<SVGElement>,
+    target: NonNullable<SelectedTarget>
+  ) => {
+    if (isMobile) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedTarget(target);
+    openContextMenu({ x: e.clientX, y: e.clientY, target });
+  };
   const svgRef = useRef<SVGSVGElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragSession | null>(null);
@@ -217,19 +235,19 @@ export function Elevation2DView() {
       });
       const bayIndex = clientXToBayIndex(e.clientX);
       setWallModulePos(sess.moduleId, bayIndex, nextY);
-      setHoverSnapCm(`Section ${bayIndex + 1} · ${nextY}cm (5cm snap)`);
+      setHoverSnapCm(`Section ${bayIndex + 1} · ${fmt(nextY)} (${fmt(5)} snap)`);
     } else if (sess.kind === "obstacle") {
       const dxCm = clientDeltaToCm(e.clientX - sess.startClientX);
       const dyCm = -clientDeltaToCm(e.clientY - sess.startClientY);
       const nx = snap5Cm(sess.startXCm + dxCm);
       const ny = snap5Cm(sess.startYCm + dyCm);
       updateObstacle(sess.obstacleId, { xCm: nx, yCm: ny });
-      setHoverSnapCm(`X ${nx >= 0 ? `+${nx}` : nx}cm · Y ${ny}cm`);
+      setHoverSnapCm(`X ${nx >= 0 ? `+${fmt(nx)}` : `-${fmt(Math.abs(nx))}`} · Y ${fmt(ny)}`);
     } else if (sess.kind === "placed_item") {
       const dxCm = clientDeltaToCm(e.clientX - sess.startClientX);
       const nx = snap5Cm(sess.startXCm + dxCm);
       setPlacedItemMount(sess.instanceId, { xCm: nx });
-      setHoverSnapCm(`Offset ${nx >= 0 ? `+${nx}` : nx}cm (5cm snap)`);
+      setHoverSnapCm(`Offset ${nx >= 0 ? `+${fmt(nx)}` : `-${fmt(Math.abs(nx))}`} (${fmt(5)} snap)`);
     }
   };
 
@@ -239,9 +257,9 @@ export function Elevation2DView() {
   };
 
   const stepDeskSize = (dir: 1 | -1) => {
-    const sizes: DeskSpanCm[] = [120, 160, 180, 210, 220];
+    const sizes: DeskSpanCm[] = [120, 140, 160];
     const idx = sizes.indexOf(deskLength as DeskSpanCm);
-    const safeIdx = idx === -1 ? 2 : idx;
+    const safeIdx = idx === -1 ? 1 : idx;
     const next = sizes[Math.max(0, Math.min(sizes.length - 1, safeIdx + dir))];
     setDeskLength(next);
   };
@@ -280,8 +298,8 @@ export function Elevation2DView() {
             fontFamily="var(--font-poppins), sans-serif"
           >
             {isMobile
-              ? `${wallWidthCm} cm`
-              : `Room Wall: ${wallWidthCm}cm W × ${ceilingHeightCm}cm H`}
+              ? formatLength(wallWidthCm, unit)
+              : `Room Wall: ${fmt(wallWidthCm)} W × ${fmt(ceilingHeightCm)} H`}
           </text>
 
           {/* Mobile vertical ceiling-height ruler on the left edge */}
@@ -319,7 +337,7 @@ export function Elevation2DView() {
                 fontWeight="500"
                 fontFamily="var(--font-poppins), sans-serif"
               >
-                {ceilingHeightCm}cm
+                {fmt(ceilingHeightCm)}
               </text>
             </g>
           )}
@@ -357,7 +375,11 @@ export function Elevation2DView() {
                   e.stopPropagation();
                   setSelectedTarget({ type: "obstacle", obstacleId: obs.id });
                 }}
+                onContextMenu={(e) =>
+                  handle2DContextMenu(e, { type: "obstacle", obstacleId: obs.id })
+                }
                 onPointerDown={(e) => {
+                  if (e.button === 2) return;
                   e.stopPropagation();
                   setSelectedTarget({ type: "obstacle", obstacleId: obs.id });
                   dragRef.current = {
@@ -447,7 +469,7 @@ export function Elevation2DView() {
                   fontWeight="500"
                   fontFamily="var(--font-poppins), sans-serif"
                 >
-                  {totalWidthCm}cm Wide Track ({wallBays.map((b) => b.widthCm).join("+")})
+                  {fmt(totalWidthCm)} Wide Track ({wallBays.map((b) => fmt(b.widthCm)).join("+")})
                 </text>
               </g>
             );
@@ -491,8 +513,8 @@ export function Elevation2DView() {
                     fontFamily="var(--font-poppins), sans-serif"
                   >
                     {isMobile
-                      ? `S${bi + 1} · ${bay.widthCm}cm`
-                      : `Col ${bi + 1} · ${bay.widthCm}cm`}
+                      ? `S${bi + 1} · ${fmt(bay.widthCm)}`
+                      : `Col ${bi + 1} · ${fmt(bay.widthCm)}`}
                   </text>
                 </g>
               );
@@ -544,7 +566,11 @@ export function Elevation2DView() {
                   e.stopPropagation();
                   setSelectedTarget({ type: "wall_module", moduleId: mod.id });
                 }}
+                onContextMenu={(e) =>
+                  handle2DContextMenu(e, { type: "wall_module", moduleId: mod.id })
+                }
                 onPointerDown={(e) => {
+                  if (e.button === 2) return;
                   e.stopPropagation();
                   setSelectedTarget({ type: "wall_module", moduleId: mod.id });
                   dragRef.current = {
@@ -647,6 +673,7 @@ export function Elevation2DView() {
                   e.stopPropagation();
                   setSelectedTarget({ type: "desk_top" });
                 }}
+                onContextMenu={(e) => handle2DContextMenu(e, { type: "desk_top" })}
                 className="cursor-pointer"
               />
               <line
@@ -666,7 +693,7 @@ export function Elevation2DView() {
                 fontWeight="600"
                 fontFamily="var(--font-poppins), sans-serif"
               >
-                {deskLength}cm Desk Width × {deskDepthCm}cm Depth
+                {fmt(deskLength)} Ref Desk ($0) × {fmt(deskDepthCm)} Depth
               </text>
             </g>
           )}
@@ -706,6 +733,7 @@ export function Elevation2DView() {
             const isGhost = item.buyPhase === "phase_2";
 
             const dragStart = (e: React.PointerEvent<SVGElement>) => {
+              if (e.button === 2) return;
               e.stopPropagation();
               setSelectedTarget({ type: "instance", instanceId: item.instanceId });
               dragRef.current = {
@@ -715,6 +743,9 @@ export function Elevation2DView() {
                 startXCm: item.xCm,
               };
             };
+
+            const itemContextMenu = (e: React.MouseEvent<SVGElement>) =>
+              handle2DContextMenu(e, { type: "instance", instanceId: item.instanceId });
 
             if (item.skuId === "RND-RSR-120") {
               return (
@@ -730,6 +761,7 @@ export function Elevation2DView() {
                   strokeWidth={isSel ? "2" : "0.8"}
                   strokeDasharray={isGhost ? "4 3" : undefined}
                   onPointerDown={dragStart}
+                  onContextMenu={itemContextMenu}
                   onClick={(e) => e.stopPropagation()}
                   className="cursor-grab active:cursor-grabbing"
                 />
@@ -741,6 +773,7 @@ export function Elevation2DView() {
                 <g
                   key={item.instanceId}
                   onPointerDown={dragStart}
+                  onContextMenu={itemContextMenu}
                   onClick={(e) => e.stopPropagation()}
                   className="cursor-grab active:cursor-grabbing"
                 >
@@ -780,6 +813,7 @@ export function Elevation2DView() {
                   data-elevation-item={item.skuId}
                   data-variant-color={potColor}
                   onPointerDown={dragStart}
+                  onContextMenu={itemContextMenu}
                   onClick={(e) => e.stopPropagation()}
                   className="cursor-grab active:cursor-grabbing"
                 >
@@ -862,6 +896,7 @@ export function Elevation2DView() {
                 strokeWidth={isSel ? "2.2" : "1"}
                 strokeDasharray={isGhost ? "4 3" : undefined}
                 onPointerDown={dragStart}
+                onContextMenu={itemContextMenu}
                 onClick={(e) => e.stopPropagation()}
                 className="cursor-grab active:cursor-grabbing"
               />
@@ -926,7 +961,7 @@ export function Elevation2DView() {
                   <Minus className="w-3.5 h-3.5" />
                 </button>
                 <span className="flex-1 text-center text-[11px] font-semibold tabular-nums text-[#282A27]">
-                  {wallWidthCm}
+                  {fmt(wallWidthCm)}
                 </span>
                 <button
                   type="button"
@@ -957,7 +992,7 @@ export function Elevation2DView() {
                   <Minus className="w-3.5 h-3.5" />
                 </button>
                 <span className="flex-1 text-center text-[11px] font-semibold tabular-nums text-[#282A27]">
-                  {ceilingHeightCm}
+                  {fmt(ceilingHeightCm)}
                 </span>
                 <button
                   type="button"
@@ -988,7 +1023,7 @@ export function Elevation2DView() {
                   <Minus className="w-3.5 h-3.5" />
                 </button>
                 <span className="flex-1 text-center text-[11px] font-semibold tabular-nums text-[#282A27]">
-                  {deskLength}
+                  {fmt(deskLength)}
                 </span>
                 <button
                   type="button"
@@ -1036,20 +1071,27 @@ export function Elevation2DView() {
 
   return (
     <div
-      onClick={() => setSelectedTarget(null)}
+      onClick={() => {
+        setSelectedTarget(null);
+        closeContextMenu();
+      }}
+      onContextMenu={(e) => {
+        if (!isMobile) closeContextMenu();
+        if (e.target === e.currentTarget) return;
+      }}
       className="w-full h-full flex flex-col items-center justify-center bg-[#EAE6DD] px-3 sm:px-6 pt-20 pb-40 overflow-y-auto"
     >
       <div className="w-full max-w-[780px] rounded-[12px] border border-[#D8D2C7] bg-[#F6F3EC] p-4 sm:p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D8D2C7] pb-2.5 mb-2.5">
           <div>
             <div className="text-[10px] tracking-[0.14em] uppercase text-[#77766F]">
-              2D Room Blueprint · Drag items or click a column
+              2D Room Blueprint · Drag items, right-click for quick menu, or click a column
             </div>
             <div className="text-[13.5px] font-medium text-[#282A27] tabular-nums">
-              {wallWidthCm}×{ceilingHeightCm}cm Wall
-              {hasDesk ? ` · ${deskLength}×${deskDepthCm}cm Desk` : " · Wall-Only Layout"}
+              {fmt(wallWidthCm)}×{fmt(ceilingHeightCm)} Wall
+              {hasDesk ? ` · ${fmt(deskLength)}×${fmt(deskDepthCm)} Ref Desk ($0)` : " · Wall-Only Layout"}
               {wallBays.length > 0
-                ? ` · ${wallBays.map((b) => `${b.widthCm}cm`).join("+")} Columns`
+                ? ` · ${wallBays.map((b) => fmt(b.widthCm)).join("+")} Columns`
                 : " · Open Wall"}
             </div>
           </div>
@@ -1065,8 +1107,8 @@ export function Elevation2DView() {
               {wallBays.length === 0
                 ? "No Wall Track"
                 : mountMode === "floor_tension"
-                  ? `${totalWidthCm}cm W · ${ceilingHeightCm}cm Tension Uprights`
-                  : `${totalWidthCm}cm W · ${pillarHeightCm}cm Wall Uprights`}
+                  ? `${fmt(totalWidthCm)} W · ${fmt(ceilingHeightCm)} Tension Uprights`
+                  : `${fmt(totalWidthCm)} W · ${fmt(pillarHeightCm)} Wall Uprights`}
             </span>
           </div>
         </div>

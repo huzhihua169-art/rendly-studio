@@ -215,7 +215,7 @@ export function FloatingModuleInspector() {
             <ArrowLeft className="w-3.5 h-3.5" />
           </button>
           <span className="text-[11.5px] text-[#77766F] w-14 text-center">
-            {obs.widthCm}cm
+            {formatLength(obs.widthCm, unit, { compact: true })}
           </span>
           <button
             type="button"

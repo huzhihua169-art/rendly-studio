@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import { catalogData, catalogItemsBySku, getVariant } from "@/lib/catalog";
 import {
   evaluateStageDropTarget,
@@ -66,6 +66,8 @@ export function BottomComponentLibrary({
   const [activeCat, setActiveCat] = useState<BottomCategoryId>("furniture");
   const [dragState, setDragState] = useState<DragState | null>(null);
   const railRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
   const { isMobile, isTouchUi } = useMobileLayout();
   const unit = useLocaleStore((s) => s.unit);
   const locale = useLocaleStore((s) => s.locale);
@@ -108,6 +110,46 @@ export function BottomComponentLibrary({
       matchesBottomCategory(item, activeCat)
     );
   }, [activeCat]);
+
+  // Native non-passive horizontal wheel scrolling + left/right overflow state
+  useEffect(() => {
+    if (collapsed || activeCat === "room") return;
+    const el = railRef.current;
+    if (!el) return;
+
+    const updateEdges = () => {
+      setCanScrollLeft(el.scrollLeft > 4);
+      setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    };
+
+    updateEdges();
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("scroll", updateEdges, { passive: true });
+    const ro = new ResizeObserver(updateEdges);
+    ro.observe(el);
+    window.addEventListener("resize", updateEdges, { passive: true });
+
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("scroll", updateEdges);
+      ro.disconnect();
+      window.removeEventListener("resize", updateEdges);
+    };
+  }, [collapsed, activeCat, filteredItems.length]);
+
+  const scrollRailBy = (deltaPx: number) => {
+    const el = railRef.current;
+    if (!el) return;
+    el.scrollBy({ left: deltaPx, behavior: "smooth" });
+  };
 
   const isItemActive = (item: CatItem): boolean => {
     if (item.category === "desk_top" || item.category === "desk_frame") {
@@ -782,10 +824,27 @@ export function BottomComponentLibrary({
                 </div>
               </div>
             ) : (
-              <div
-                ref={railRef}
-                className="flex items-center gap-2 overflow-x-auto touch-pan-x no-scrollbar py-0.5"
-              >
+              <div className="relative">
+                {/* Left fade mask & scroll arrow when overflowing */}
+                {canScrollLeft && (
+                  <div className="pointer-events-none hidden md:flex items-center justify-start absolute inset-y-0 left-0 w-14 z-10 bg-gradient-to-r from-[#F6F3EC]/95 via-[#F6F3EC]/70 to-transparent rounded-l-xl">
+                    <button
+                      type="button"
+                      data-tray-scroll-left="true"
+                      aria-label="Scroll items left"
+                      onClick={() => scrollRailBy(-280)}
+                      className="pointer-events-auto cursor-pointer ml-1 w-7 h-7 rounded-full border border-[#D8D2C7] bg-[#F6F3EC] text-[#282A27] shadow-sm hover:border-[#34483A] hover:text-[#34483A] inline-flex items-center justify-center transition-colors"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+
+                <div
+                  ref={railRef}
+                  data-tray-scroll-rail="true"
+                  className="flex items-center gap-2 overflow-x-auto touch-pan-x no-scrollbar py-0.5 scroll-smooth"
+                >
                 {filteredItems.map((item) => {
                   const isMergedDeskTop = item.category === "desk_top";
                   const isMergedShelf = item.category === "overhead_shelf";
@@ -877,6 +936,22 @@ export function BottomComponentLibrary({
                     </button>
                   );
                 })}
+                </div>
+
+                {/* Right fade mask & scroll arrow when overflowing */}
+                {canScrollRight && (
+                  <div className="pointer-events-none hidden md:flex items-center justify-end absolute inset-y-0 right-0 w-14 z-10 bg-gradient-to-l from-[#F6F3EC]/95 via-[#F6F3EC]/70 to-transparent rounded-r-xl">
+                    <button
+                      type="button"
+                      data-tray-scroll-right="true"
+                      aria-label="Scroll items right"
+                      onClick={() => scrollRailBy(280)}
+                      className="pointer-events-auto cursor-pointer mr-1 w-7 h-7 rounded-full border border-[#D8D2C7] bg-[#F6F3EC] text-[#282A27] shadow-sm hover:border-[#34483A] hover:text-[#34483A] inline-flex items-center justify-center transition-colors"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
